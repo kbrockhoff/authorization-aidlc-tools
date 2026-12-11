@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: proposed  # shortlist confirmed 2026-12-11; spikes in progress
 date: 2026-12-11
 decision-makers: Kevin Brockhoff
 ---
@@ -90,16 +90,33 @@ higher W1 wins. If W1 is also tied, the higher W2 total wins.
 Each option is assessed against the gates in authztools-n1f.3 and
 spiked if shortlisted.
 
-| Option | Category | Gates | Shortlisted | Spike |
-|---|---|---|---|---|
-| XACML 3.0 + ALFA | Standard (OASIS) | TBD | TBD | `spikes/policy-language/xacml-alfa/` |
-| Cedar | Open source (AWS-originated); native to AgentCore | TBD | TBD | `spikes/policy-language/cedar/` |
-| NGAC | Standard (NIST / ANSI INCITS 565) | TBD | TBD | `spikes/policy-language/ngac/` |
-| ODRL | Standard (W3C Recommendation) | TBD | TBD | `spikes/policy-language/odrl/` |
-| OPA / Rego | De-facto (CNCF graduated) | TBD | TBD | `spikes/policy-language/opa-rego/` |
-| OpenFGA | De-facto (CNCF), Zanzibar-style ReBAC | TBD | TBD | `spikes/policy-language/openfga/` |
-| SAPL | Open source | TBD | TBD | `spikes/policy-language/sapl/` |
-| Cerbos | Open source | TBD | TBD | `spikes/policy-language/cerbos/` |
+Desk research for each candidate: `docs/research/candidates/<slug>.md`.
+Scores are preliminary until the spikes confirm them.
+
+| Option | Category | GATE-1 semantics | GATE-2 expressive | GATE-3 analyzable | GATE-4 open | Prelim. W1 | Shortlist (proposed) |
+|---|---|---|---|---|---|---|---|
+| [Cedar](../research/candidates/cedar.md) | CNCF Sandbox (2025-10); native to AgentCore | PASS (Lean formal spec) | PASS (rank ints; columns/rows as entities; row filters via experimental partial eval) | PASS (SymCC + cvc5, proven sound and complete in Lean) | PASS (Apache-2.0) | **5** | **Yes** |
+| [XACML 3.0 + ALFA](../research/candidates/xacml-alfa.md) | OASIS standard (XACML); ALFA only a 2015 WD, IETF draft expired | PASS | PASS (rank ints; per-request row/column) | PASS, provisional (published SMT encodings, none maintained) | PASS (AuthzForce Apache-2.0; open ALFA tooling thin) | **4** | **Yes**. Also decide ALFA→XACML 3.0 vs ALFA→ACAL 1.0 (CSD, 2026) |
+| [OPA / Rego](../research/candidates/opa-rego.md) | De-facto (CNCF graduated) | UNCERTAIN (no formal semantics; conformance suite) | PASS (partial eval → SQL filters fits P4) | UNCERTAIN (restricted subset plausible; encoder would be ours) | PASS | 2 | **Yes**, as the tooling and expressiveness comparator |
+| [Cerbos](../research/candidates/cerbos.md) | Vendor-led open source (pre-1.0) | PASS, marginal (CEL spec; combining in prose) | PASS (PlanResources filter fits P4) | UNCERTAIN, leaning pass (CEL subset; Google CEL Verifier, Z3) | PASS | 2 (→3) | **Yes**, as the CEL comparator (W2c, W9) |
+| [NGAC](../research/candidates/ngac.md) | NIST / ANSI INCITS 565 | PASS | UNCERTAIN, likely FAIL (no attribute-value comparison, so A2 bounds can't be stated) | UNCERTAIN | UNCERTAIN (normative standard is sold) | 3 | No. Hits a GATE-2 blocker on A2 |
+| [OpenFGA](../research/candidates/openfga.md) | CNCF Incubating | UNCERTAIN | UNCERTAIN, leaning FAIL (no row filters; denies fail open on missing tuples) | UNCERTAIN (holes depend on tuple data) | PASS | 2 | No |
+| [SAPL](../research/candidates/sapl.md) | Single-maintainer open source | PASS, marginal (prose) | PASS | UNCERTAIN (must ban its distinctive features) | PASS | 2 | No. Dominated by XACML/ALFA |
+| [ODRL](../research/candidates/odrl.md) | W3C Recommendation | UNCERTAIN, leaning FAIL (formal semantics unfinished) | UNCERTAIN (custom Profile needed for nearly everything) | UNCERTAIN, leaning FAIL (no solver analysis) | PASS | 2 | No |
+
+**Spike-design notes from desk research:**
+- **Cedar:** check SymCC coverage of the PII/row invariants; whether the
+  partial-eval residual can become a Lake Formation data cells filter;
+  a proof that the AgentCore-restricted output is a subset of the source
+  policy; and solver performance.
+- **XACML/ALFA:** our SMT encoding must be cross-checked against
+  AuthzForce on the same requests.
+- **OPA:** structural deny-overrides enforced by lint; encoding of
+  undefined values and conflict errors; and how much effort the encoder
+  takes.
+- **Cerbos:** deny overrides only within the same role, so P6 needs
+  `roles: ["*"]` enforced by lint. The spike must show the
+  counterexample when it is missing.
 
 ## Evaluation Matrix
 

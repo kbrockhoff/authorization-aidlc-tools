@@ -238,7 +238,10 @@ Reasons:
   subject/resource/action/environment attributes, combining algorithms,
   and obligations.
 - ALFA is far easier to read and write than XACML XML, and it maps 1:1 to
-  XACML.
+  XACML. **Correction:** ALFA itself was never ratified: it is an OASIS
+  2015 Working Draft, and its IETF draft has expired. Only XACML 3.0 is
+  a standard. Its successor, ACAL 1.0, is at Committee Spec Draft stage
+  (see `docs/research/candidates/xacml-alfa.md`).
 - Defined semantics make formal analysis possible.
 
 Alternatives to decide on (see Open Questions):
