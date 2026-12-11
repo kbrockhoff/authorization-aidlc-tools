@@ -1,2 +1,4 @@
-# authorization-aidlc-tools
-Fine-grained authorization tooling for use by coding agents and software factories
+# Brockhoff Cloud Fine-Grained Authorization AI-DLC Tooling
+
+Provides tools for agents and humans to systematically define and validate
+fine-grained authorization.
