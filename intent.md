@@ -52,8 +52,11 @@ policy language. Tooling then:
      plus the gateway's authorization policies.
 
    The non-AWS target is there on purpose. It shows that the source policy
-   and IR are not just Cedar or AWS concepts in disguise, and that the
-   same agent tool policy produces the same decisions on two clouds.
+   and IR are not just Cedar or AWS concepts in disguise. It also shows
+   that targets of very different expressiveness are handled honestly:
+   Google's gateway can't condition on the end user or on tool
+   arguments, so the tool must report exactly which rules it can't
+   enforce there, instead of approximating them.
 
    One policy can then govern both what data a person or workload can
    query and which tools, with which parameters, an AI agent may call on
@@ -162,14 +165,18 @@ checks, review a human-readable access diff, then apply.
 - **G4c – Translate to Google Cloud Gemini Enterprise Agent Platform.**
   Generate:
   - IAM Unified Access Policies with ALLOW/DENY rules granting
-    `egressViaIAP` to Agent Identity principals (SPIFFE-based
-    `principal://agents.global.…` IDs). Each rule has CEL conditions on
-    the MCP server, method, tool name, and tool annotations (for example
+    `iap.googleapis.com/resources.egressViaIAP` to Agent Identity
+    principals (`principal://…` or `principalSet://…`, with
+    `excludedPrincipals`). Each rule has CEL conditions on the MCP server,
+    method, tool name, and tool annotations (for example
     `read_only_hint`, `destructive_hint`)
-  - policy bindings to the project or to a specific Agent Gateway
-  - Agent Gateway authorization policies (`REQUEST_AUTHZ`) where the rule
-    needs MCP method or tool parameter matching that UAP conditions
-    cannot express
+  - policy bindings to the project or to a specific Agent Gateway, split
+    as needed to stay within UAP limits
+  - Agent Gateway authorization policies (`mcp` method and tool-name
+    matching) only where they add precision UAPs lack
+  - a per-rule **untranslatable report** for conditions this target can't
+    enforce at the gateway: end-user attributes, and tool-argument
+    values
   - a rollout path from `DRY_RUN` to `ENFORCED`
   - registration of in-scope MCP servers in Agent Registry, so rules can
     refer to them by registered name instead of host or path
@@ -264,29 +271,39 @@ translation run on the IR.
 
 ### 7b. Amazon Bedrock AgentCore Policy and Gateway
 
+Details and sources: [docs/research/agentcore-policy.md](docs/research/agentcore-policy.md).
+Policy in AgentCore has been GA since 2026-03-03.
+
 | Source policy concept | AgentCore realization |
 |---|---|
-| Subject attribute / role | `AgentCore::OAuthUser` with JWT-claim tags (`principal.getTag("role")`), or `AgentCore::IamEntity` (IAM ARN) |
-| Action | Gateway tool, `AgentCore::Action::"<Target>___<tool>"` |
-| Resource | `AgentCore::Gateway::"<gateway ARN>"`. The data the tool reaches is out of the gateway's view, so it must be governed by the matching data-plane policy (7a) |
-| Condition on request data | `when { context.input.<param> … }` on tool input parameters |
-| Permit / deny | Cedar `permit` / `forbid`. Default deny, and forbid overrides permit. This matches the source semantics natively, unlike LF |
-| Rollout safety | Engine attachment `mode`: `LOG_ONLY` first, then `ENFORCE` |
-| Administrative policy | IAM on `bedrock-agentcore-control` policy, policy-engine, and gateway APIs |
+| Subject attribute / role | `AgentCore::OAuthUser`: `sub` becomes the ID, and every other JWT claim (including `iss`) becomes a **string** tag (`principal.getTag("role")`). Numbers and booleans are stringified, arrays and objects are JSON-encoded, nested paths can't be addressed, and null claims produce no tag. `AgentCore::IamEntity` has `id` (role ARN without session) and no tags. No custom attributes or new entity types |
+| Action | Gateway tool, `AgentCore::Action::"<Target>___<tool>"`. No wildcards in action names |
+| Resource | `AgentCore::Gateway::"<gateway ARN>"`. A specific action must be paired with `resource ==` a gateway ARN; an unconstrained action needs `resource is AgentCore::Gateway`, which spans **every gateway attached to the engine**. The data the tool reaches is outside the gateway's view, so it must be governed by the matching data-plane policy (7a) |
+| Condition on request data | `when { context.input.<param> … }` only. JSON `number` becomes Cedar `decimal` (max 4 places, no floats). No regex, only `like`. Optional parameters must be guarded with `has` or creation fails |
+| Permit / deny | Cedar `permit` / `forbid`, one statement per policy. Default deny, forbid overrides permit, and an engine with no policies denies everything. This matches source semantics natively, unlike LF. `tools/list` is filtered to permitted tools |
+| Non-standard extensions | Dogwood: `when guardrails` (non-deterministic) and `when temporal` (scoped to a caller-chosen session) conditions, plus output effects (`suppressOutput`, `interruptOutput`, `redactOutput`, `redactInput`). Not used by the MVP translator |
+| Rollout safety | **Two levels.** Engine attachment `mode` is `LOG_ONLY` or `ENFORCE`; engine-level LOG_ONLY lets every call through. Each policy also has `enforcementMode` `ACTIVE` or `LOG_ONLY`, and a LOG_ONLY policy never affects decisions. One engine per gateway; one engine may serve many gateways |
+| Administrative policy | IAM `bedrock-agentcore:{Create,Update,Delete}Policy`, `…PolicyEngine`, `UpdateGateway`; permission-only gates `ManageResourceScopedPolicy` vs `ManageAdminPolicy` (wildcard-resource policies). The gateway execution role needs `AuthorizeAction`, `PartiallyAuthorizeActions`, `GetPolicyEngine` |
+| Built-in analysis | Runs only on create/update of a policy, against the other policies in the engine. It can be skipped per policy (`IGNORE_ALL_FINDINGS`), and results come back only as free text in `statusReasons`. Treated as a secondary signal only; our verifier is authoritative |
 
 ### 7c. Google Cloud Gemini Enterprise Agent Platform (Agent Gateway)
 
+Details and sources: [docs/research/gcp-agent-gateway.md](docs/research/gcp-agent-gateway.md).
+
 | Source policy concept | Agent Gateway realization |
 |---|---|
-| Subject attribute / role | Agent Identity principal (`principal://agents.global.org-…/resources/…`). End users only through delegated (3LO) identity brokered by the Agent Identity auth manager. Role-like grouping must be expanded into explicit principal sets |
-| Action | `egressViaIAP` permission, refined in CEL by `destination.agent_registry.mcp_server.method` and `.tool.name` |
-| Resource | Registered MCP server / tool / agent / endpoint in Agent Registry (`destination.agent_registry.*`); unregistered destinations matched on host/path/method |
-| Condition on tool metadata | `tool.annotations.read_only_hint`, `destructive_hint`, `idempotent_hint`, `open_world_hint` |
-| Condition on tool input parameters | **Not available in UAP CEL.** Use an Agent Gateway authz policy with an MCP `params` match, or a custom `REQUEST_AUTHZ` / `CONTENT_AUTHZ` extension. If neither can express it exactly, compilation fails |
-| Permit / deny | UAP ALLOW / DENY rules. Default deny, and deny overrides allow. This matches the source semantics natively |
-| Outer boundary | Principal Access Boundary on the agent identity |
-| Rollout safety | `iamEnforcementMode: DRY_RUN` → `ENFORCED` |
-| Administrative policy | `roles/iam.accessPolicyAdmin`, `networkservices.agentGateways.use`, and Agent Registry write access |
+| Subject attribute / role | **Agent identity only.** One agent is `principal://agents.global.org-ORG.system.id.goog/resources/SERVICE/PATH` (or `proj-N` trust domain). Groups of agents are `principalSet://TD/*`, `…/attribute.container/projects/N`, or `…/attribute.platformContainer/SERVICE/projects/N`, and `excludedPrincipals` is supported. Egress IAM is evaluated **strictly against the agent identity**: rules **can't condition on the end user**. End-user limits apply only downstream, through the scopes of the delegated (3LO) token, or at ingress (`CLIENT_TO_AGENT`) authz policies |
+| Action | Permission `iap.googleapis.com/resources.egressViaIAP` (classic name `iap.resources.egressViaIAP`, which is what dry-run logs show), refined in CEL by `destination.agent_registry.mcp_server.method` and `.tool.name`. UAP rules also accept `role:` entries and wildcards (`iap.googleapis.com/*.*`) that grant egress implicitly |
+| Resource | Registered MCP server / tool / prompt / resource / agent / endpoint in Agent Registry (`destination.agent_registry.*`, `destination.is_registered`); unregistered destinations matched on host/path/method |
+| CEL expressiveness | `==`, `!=`, `in`, `&&`, `\|\|`, `!` only. `startsWith`/`endsWith`/`contains` only on unregistered host/path. No numeric comparison, regex, or argument attributes. Decidable (SMT over strings and booleans, plus a finite set of registered tools) |
+| Condition on tool metadata | `tool.annotations.read_only_hint`, `destructive_hint`, `idempotent_hint`, `open_world_hint` (booleans, `==`/`!=`) |
+| Condition on tool input parameters | **Not expressible.** UAP CEL has no argument attributes. Authz policy `mcp.methods[].params` matches parameter **names**, such as the tool name under `tools/call`, not argument values. Only a custom `CONTENT_AUTHZ` ext_proc extension could inspect arguments, and that is outside what we can verify. Such rules are reported as untranslatable |
+| Authz policy tool matching | `mcp` block: methods (`tools/list`, `tools/call`, …) and `params` with exact / prefix / suffix / contains and `ignoreCase`. Evaluated CUSTOM → DENY → ALLOW. Up to 4 policies per egress gateway; 5 httpRules, 10 methods, 10 params per policy |
+| Permit / deny | IAM order: PAB eligibility, then any DENY (deny policies and UAP DENY rules, bound or inherited), then any ALLOW (UAP ALLOW **or** a classic allow policy granting `roles/iap.egressor`; the V2 interaction of the latter is unverified). Egress default deny. **Ingress is not default-deny.** Effective model: `PAB ∧ ¬DENY ∧ (UAP ALLOW ∨ egressor) ∧ authz-layer` |
+| Gateway evaluation order | `REQUEST_AUTHZ` (IAP/UAP) first, failing fast, then `CONTENT_AUTHZ` (Model Armor, semantic governance) |
+| Outer boundary | Principal Access Boundary on the agent identity. It restricts egress only with enforcement version ≥ 2, and only at org/folder/project granularity |
+| Rollout safety | UAP `iamEnforcementMode: DRY_RUN` → `ENFORCED` (DRY_RUN while the metadata key is present). Authz extensions default to `failOpen: false`; `timeout` is required (10–10000 ms) |
+| Administrative policy | `roles/iam.accessPolicyAdmin`, policy-binding admin, `networkservices.agentGateways.use`, Agent Registry write, and the org constraint `iam.managed.disableAccessPolicyBindings` (must be off for bindings) |
 
 ## 8. Hole Classes the Verifier Must Catch
 
@@ -312,16 +329,24 @@ At minimum, beyond the logic checks on the source policy.
 
 ### 8b. AgentCore Policy / Gateway
 
-1. Gateways in scope with **no policy engine attached**, or still in
-   `LOG_ONLY` mode when the policy says they should be enforced.
-2. Permits with an unconstrained `action` or `resource`. These
-   automatically cover tools added to a target, or gateways attached to
-   the same engine, later.
+1. Gateways in scope with **no policy engine attached** (including an
+   engine detached by a full-replace `UpdateGateway` that omits
+   `policyEngineConfiguration`, which is unverified), an engine attached
+   in `LOG_ONLY` where enforcement is required, or **forbid policies set
+   to per-policy `LOG_ONLY`**, which silently stop denying.
+2. Over-broad scope. Examples: a permit with an unconstrained action
+   over `resource is AgentCore::Gateway`, which spans every gateway
+   attached to the engine; one engine shared by gateways with different
+   trust levels; and conditions that match on target or tool-name
+   patterns, so tools added later are covered automatically.
 3. Policies whose `when` conditions are always true (always-allow) or
-   unsatisfiable (dead rules). Cross-check our verifier's results against
-   the analysis AgentCore Policy provides itself.
+   unsatisfiable (dead rules). AgentCore's own analysis is weak and can
+   be bypassed (`IGNORE_ALL_FINDINGS`), so our verifier must find these
+   independently.
 4. Principal tags drawn from JWT claims the end user or an untrusted IdP
-   can influence.
+   can influence. This includes `like` patterns over stringified array
+   claims that over-match (`*admin*` matches `not-admin`), and policies
+   that do not pin `iss`.
 5. Tools reachable **without going through the gateway**. Examples: the
    agent's role can invoke the target Lambda directly, or the MCP server
    or API is reachable on the network.
@@ -330,8 +355,16 @@ At minimum, beyond the logic checks on the source policy.
 7. Agent-to-data escalation: a permitted tool queries Lake Formation
    data as a service role broader than the calling principal's own data
    access (a confused deputy between the two targets).
-8. Policies or engines changed outside the tool (drift), including
-   policies created with NL authoring in the console.
+8. Drift: policies, engines, `enforcementMode`, or `validationMode`
+   changed outside the tool, including policies created with natural-
+   language authoring in the console. Terraform can't set per-policy
+   `enforcementMode`, which is an IaC gap.
+9. Permits that rely on Dogwood `guardrails` or `temporal` conditions.
+   Their outcomes can't be predicted, so the verifier treats them as
+   free booleans, which over-approximates access. Temporal limits reset
+   with a new session ID the caller chooses.
+10. Gateway execution-role misconfiguration. For example, a missing
+    `GetPolicyEngine` permission makes LOG_ONLY fail silently.
 
 ### 8c. Gemini Enterprise Agent Platform / Agent Gateway
 
@@ -339,8 +372,9 @@ At minimum, beyond the logic checks on the source policy.
    **without going through Agent Gateway**. This includes egress paths
    that skip the gateway, and service-account credentials used
    alongside the agent identity.
-2. Bindings left at `DRY_RUN` where the policy says they should be
-   enforced, or authz extensions configured to fail open.
+2. Bindings left at `DRY_RUN` (the metadata key still present) where the
+   policy says they should be enforced, or authz extensions set to
+   `failOpen: true`.
 3. UAP allow rules that match on unregistered host/path patterns
    (`startsWith`, `contains`) and so cover more destinations than
    intended.
@@ -353,11 +387,30 @@ At minimum, beyond the logic checks on the source policy.
    deleting or redeploying an agent leaves orphaned principals in bindings.
 7. Delegated (3LO) end-user tokens with scopes wider than the permitted
    tool calls need.
-8. The `iam.managed.disableAccessPolicyBindings` constraint, or org-level
-   bindings, overriding or shadowing the generated project/gateway
-   bindings.
+8. The `iam.managed.disableAccessPolicyBindings` constraint, or UAPs
+   inherited from folder/org bindings, overriding or shadowing the
+   generated project/gateway bindings. The drift check must walk up the
+   hierarchy, because binding searches return only direct bindings.
 9. Drift: policies, bindings, or Agent Registry entries changed outside
    the tool.
+10. **Parallel grant path:** a classic IAM allow policy granting
+    `roles/iap.egressor` to an agent, outside the generated UAPs.
+11. **Implicit grants:** UAP rules that use `role:` entries or permission
+    wildcards (`iap.googleapis.com/*.*`), which grant egress without
+    naming it. The verifier expands them before analysis.
+12. **Default-allow ingress:** client-to-agent gateways with no authz
+    policy.
+13. **Loose tool-name matching** in authz policies (prefix, suffix,
+    contains, `ignoreCase`), which covers tools added later.
+14. PAB policies with enforcement version below 2, which don't restrict
+    agent egress at all.
+15. Treating Semantic Governance or Model Armor as an access control.
+    These are LLM-evaluated and must never be counted toward the
+    invariants.
+16. **Unenforced end-user and argument rules:** a source rule that
+    conditions on the end user or on tool arguments, deployed to Google
+    without a compensating control. The compiler must report these, and
+    the audit report lists them as gaps.
 
 ## 9. Workflow
 
@@ -394,10 +447,12 @@ and diffs), so CI systems and AI agents can act on the results.
   calls in an expected-decisions test suite.
 - The same agent policy compiles to Google Cloud UAPs and Agent Gateway
   authz policies. Bound to a test Agent Gateway in `ENFORCED` mode, it
-  produces **the same decisions** as the AgentCore deployment on the
-  same expected-decisions suite. Any test case that can't be expressed
-  on one target is reported as an error at compile time, not found by
-  a test failure.
+  produces the same decisions as the AgentCore deployment on every case
+  that Google **can** express. Cases that depend on the end user's role
+  or on tool-argument values (the reference scenario's A0–A2) are
+  reported as untranslatable at compile time and listed as gaps in the
+  audit report, unless a compensating design is chosen (open question
+  #8). They are never found by a failing test.
 - The no-holes invariants and translation soundness for the reference
   policy are **formally proven** for all three targets. Any property that
   only reaches exhaustive or tested assurance is listed in the audit
@@ -430,20 +485,48 @@ and diffs), so CI systems and AI agents can act on the results.
   from a catalog snapshot or IaC inventory.
 - AgentCore Gateway is the only path agents use to reach tools in scope.
   Gateway tool definitions are available at compile time, from IaC or by
-  reading the live gateway, so policies can be checked against the
-  engine's generated schema.
-- AgentCore Policy constraints apply: engine and policy names must match
-  `[A-Za-z][A-Za-z0-9_]*` and be at most 48 characters, and the
-  `<Target>___<tool>` action naming is fixed. The feature's GA/preview
-  status and regional availability must be confirmed.
+  reading the live gateway.
+- AgentCore's generated Cedar schema **can't be exported**. We rebuild
+  it (AWS's open-source `cedar-policy-mcp-schema-generator` plus an
+  AgentCore stub) and check the rebuild against real `CreatePolicy`
+  validation in CI. Offline Cedar validation and analysis then run
+  against the rebuilt schema.
+- Policy in AgentCore is GA (2026-03-03) in the listed commercial
+  Regions and GovCloud (US-West), but not China. Guardrails in policy
+  are GA (2026-06-17); temporal policies have a narrower Region list;
+  IAM origin identity is still Preview.
+- AgentCore quotas (not adjustable): 1,000 engines per Region; 1,000
+  policies per engine; 10 KB per policy and 200 KB total per resource;
+  a 400 KB schema per engine, summed across attached gateways.
+  Engine and policy names must match `[A-Za-z][A-Za-z0-9_]*`, at most
+  48 characters, and policy names may need to be unique within the
+  account. The `<Target>___<tool>` action naming is fixed.
+- Deployment order and API behavior: gateways must exist before
+  policies, because policies refer to gateway ARNs. Policy creation is
+  asynchronous (202, then poll for `ACTIVE` or `CREATE_FAILED`).
+  CloudFormation covers engines, policies (Cedar/Dogwood,
+  `EnforcementMode`) and gateway attachment. Terraform (aws provider
+  ≥ 6.75) covers engines and policies but supports Cedar only, with no
+  `enforcement_mode`.
 - Google Cloud: agents run on a service that supports Agent Identity
   (Agent Runtime, Gemini Enterprise, Cloud Run, GKE), and every in-scope
-  tool call goes through Agent Gateway. Much of this stack is Preview:
-  UAPs (GA only when they contain nothing but `egressViaIAP`), Semantic
-  Governance, and Agent Gateway for GKE and Cloud Run. The UAP API is
-  `v3beta`, and the docs are inconsistent about the exact permission
-  string and principal format. The translator pins to tested API
-  versions.
+  tool call goes through Agent Gateway.
+- Google Cloud status: Agent Gateway has been GA since 2026-06-18 (GKE
+  is Preview, cross-cloud is Limited Preview, ALB-as-gateway is
+  Preview). Agent Identity has been GA since 2026-04-22, but its API is
+  Preview. UAPs for Agent Platform have been GA since 2026-08-31, though
+  the UAP overview still describes only egress-only policies as GA.
+  Semantic Governance is Preview. Access policies exist in both the
+  `v3` and `v3beta` APIs (the Agent Platform docs use v3beta); the
+  translator pins to tested versions.
+- Google Cloud limits: at most 100 rules and 500 principals per UAP; at
+  most 5 UAPs per resource and 5 bindings per UAP. Binding conditions
+  are allowed only on PAB bindings. The translator splits or rejects
+  output that exceeds these limits.
+- Google Cloud IaC: Terraform `google`/`google-beta` covers UAPs
+  (`google_iam_*_access_policy`, `google_iam_*_policy_binding`), PAB,
+  Agent Gateway, authz extensions and policies, Agent Registry, and
+  Agent Identity auth providers. It has nothing for Semantic Governance.
 - The tool never needs write credentials. Apply goes through the user's
   existing IaC pipeline. Drift checks need read-only credentials.
 
@@ -457,7 +540,7 @@ and diffs), so CI systems and AI agents can act on the results.
 | LF semantics are under-documented (inheritance, precedence of named vs tag grants) | Build an LF semantics model backed by integration tests against a real account. Treat any mismatch as a bug |
 | The choice of standard proves wrong | IR decouples front end from verifier and translators |
 | AgentCore Policy is new and its semantics or APIs may still change | Pin to documented behavior. Add integration tests that run against a real gateway in CI. Keep that translator isolated behind the target interface |
-| Google's UAP CEL can't see tool input parameters, so parameter-bounded rules need authz policies or a custom extension | Compile parameter conditions to the narrowest exact mechanism. Otherwise fail, and report the gap per rule. Consider shipping our own `REQUEST_AUTHZ` extension PDP (see open question #8) |
+| Google's gateway can't condition on the end user or on tool-argument values | The IR carries per-target capability flags. Unsupported conditions fail compilation and are listed per rule in the audit report, never widened. Compensating designs are open question #8 |
 | The targets model principals differently (IAM roles, JWT claims, SPIFFE agent identities) | A principal-mapping layer in the IR, verified so a person's agent never exceeds that person's data access |
 
 ## 13. Open Questions
@@ -486,10 +569,18 @@ and diffs), so CI systems and AI agents can act on the results.
    user's access" checked across targets? Google ties agent identity to
    the hosting resource, with end-user access only through 3LO
    delegation. AWS supports both OAuth-user and IAM principals.
-8. **Google parameter-level rules:** Compile them to Agent Gateway authz
-   policies (MCP `params` match), or ship a custom `REQUEST_AUTHZ`
-   extension that evaluates the IR/source policy directly? The second
-   makes us run a policy decision point, which §5 currently rules out.
+8. **Google end-user and argument rules:** Google's gateway sees only
+   the agent identity and can't read argument values. Options:
+   - (a) Accept the gap: report it and rely on the downstream 3LO scopes
+     and the tool's own checks, listed as assumptions in the audit
+     report.
+   - (b) Split agent identities per role class, so the agent identity
+     stands in for the user's role. This handles A0/A1 but not argument
+     bounds.
+   - (c) Ship our own `CONTENT_AUTHZ` extension that evaluates the IR.
+     This makes us run a policy decision point, which §5 rules out.
+   - (d) Ingress authz policies on client-to-agent gateways for
+     end-user checks.
 9. **Audit report format:** Which standards or frameworks should it map
    to (for example SOC 2 CC6, ISO 27001 A.5.15/A.8.3, NIST 800-53 AC)?
    Should it be signed (for example with Sigstore/in-toto attestations)?
