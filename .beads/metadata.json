@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "embedded",
+  "dolt_database": "authztools",
+  "project_id": "b392e2cc-b17d-4804-a09b-9ccde657dafc"
+}
