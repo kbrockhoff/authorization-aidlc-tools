@@ -1,0 +1,13 @@
+# policy_deployer is administrative, not a data principal (scenario §3).
+# Principal policies are evaluated first and an explicit decision is final,
+# so this explicit DENY pins it out of every data and tool kind.
+apiVersion: api.cerbos.dev/v1
+principalPolicy:
+  principal: policy_deployer
+  version: default
+  rules:
+    - resource: "*"
+      actions:
+        - name: deployer_no_data_access
+          action: "*"
+          effect: EFFECT_DENY

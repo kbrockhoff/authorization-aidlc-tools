@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Data/agent principal attributes (scenario.md §1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["domains", "clearance", "regions", "pii_access", "employment", "can_write"],
+  "properties": {
+    "domains":    {"type": "array", "items": {"enum": ["sales", "finance", "hr"]}, "uniqueItems": true},
+    "clearance":  {"enum": ["public", "internal", "confidential"]},
+    "regions":    {"type": "array", "items": {"enum": ["US", "EU", "ALL"]}, "uniqueItems": true, "minItems": 1},
+    "pii_access": {"type": "boolean"},
+    "employment": {"enum": ["employee", "contractor"]},
+    "can_write":  {"type": "boolean"}
+  }
+}

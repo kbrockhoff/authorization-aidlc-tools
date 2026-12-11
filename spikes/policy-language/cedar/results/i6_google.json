@@ -1,0 +1,171 @@
+{
+ "soundness": "exhaustive-pass",
+ "requests_checked": 63,
+ "unsound": [],
+ "completeness_gaps": [
+  {
+   "role": "sales_analyst_us",
+   "tool": "lookup_customer",
+   "input": {
+    "customer_id": "C-100"
+   }
+  },
+  {
+   "role": "sales_analyst_us",
+   "tool": "issue_refund",
+   "input": {
+    "amount": 500,
+    "order_id": "O-1"
+   }
+  },
+  {
+   "role": "sales_analyst_us",
+   "tool": "issue_refund",
+   "input": {
+    "amount": 10,
+    "order_id": "O-1"
+   }
+  },
+  {
+   "role": "sales_analyst_eu",
+   "tool": "lookup_customer",
+   "input": {
+    "customer_id": "C-100"
+   }
+  },
+  {
+   "role": "sales_analyst_eu",
+   "tool": "issue_refund",
+   "input": {
+    "amount": 500,
+    "order_id": "O-1"
+   }
+  },
+  {
+   "role": "sales_analyst_eu",
+   "tool": "issue_refund",
+   "input": {
+    "amount": 10,
+    "order_id": "O-1"
+   }
+  },
+  {
+   "role": "finance_analyst",
+   "tool": "issue_refund",
+   "input": {
+    "amount": 500,
+    "order_id": "O-1"
+   }
+  },
+  {
+   "role": "finance_analyst",
+   "tool": "issue_refund",
+   "input": {
+    "amount": 500.01,
+    "order_id": "O-1"
+   }
+  },
+  {
+   "role": "finance_analyst",
+   "tool": "issue_refund",
+   "input": {
+    "amount": 9999,
+    "order_id": "O-1"
+   }
+  },
+  {
+   "role": "finance_analyst",
+   "tool": "issue_refund",
+   "input": {
+    "amount": 10,
+    "order_id": "O-1"
+   }
+  }
+ ],
+ "agent_cases": [
+  {
+   "id": "T-001",
+   "expected": "allow",
+   "source": "allow",
+   "agentcore": "allow",
+   "google": "deny"
+  },
+  {
+   "id": "T-002",
+   "expected": "deny",
+   "source": "deny",
+   "agentcore": "deny",
+   "google": "deny"
+  },
+  {
+   "id": "T-003",
+   "expected": "deny",
+   "source": "deny",
+   "agentcore": "deny",
+   "google": "deny"
+  },
+  {
+   "id": "T-010",
+   "expected": "allow",
+   "source": "allow",
+   "agentcore": "allow",
+   "google": "deny"
+  },
+  {
+   "id": "T-011",
+   "expected": "deny",
+   "source": "deny",
+   "agentcore": "deny",
+   "google": "deny"
+  },
+  {
+   "id": "T-012",
+   "expected": "allow",
+   "source": "allow",
+   "agentcore": "allow",
+   "google": "deny"
+  },
+  {
+   "id": "T-013",
+   "expected": "deny",
+   "source": "deny",
+   "agentcore": "deny",
+   "google": "deny"
+  },
+  {
+   "id": "T-014",
+   "expected": "deny",
+   "source": "deny",
+   "agentcore": "deny",
+   "google": "deny"
+  },
+  {
+   "id": "T-015",
+   "expected": "deny",
+   "source": "deny",
+   "agentcore": "deny",
+   "google": "deny"
+  },
+  {
+   "id": "T-020",
+   "expected": "deny",
+   "source": "deny",
+   "agentcore": "deny",
+   "google": "deny"
+  },
+  {
+   "id": "T-021",
+   "expected": "deny",
+   "source": "deny",
+   "agentcore": "deny",
+   "google": "deny"
+  },
+  {
+   "id": "T-030",
+   "expected": "deny",
+   "source": "deny",
+   "agentcore": "deny",
+   "google": "deny"
+  }
+ ]
+}

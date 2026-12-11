@@ -1,0 +1,200 @@
+{
+ "validates": true,
+ "soundness": "proved",
+ "queries": [
+  {
+   "env": [
+    "AgentCore::OAuthUser",
+    "AgentCore::Action::\"crm___delete_customer\"",
+    "AgentCore::Gateway"
+   ],
+   "query": "implies",
+   "status": "proved",
+   "seconds": 0.007,
+   "counterexample": null,
+   "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED",
+   "cmd": "cedar symcc --cvc5-path $CVC5 --principal-type AgentCore::OAuthUser --action 'AgentCore::Action::\"crm___delete_customer\"' --resource-type AgentCore::Gateway -s out/agentcore_bridge.cedarschema --counterexample implies --policies1 out/agentcore_plus_assumptions.cedar --policies2 out/source_agent_in_bridge.cedar"
+  },
+  {
+   "env": [
+    "AgentCore::OAuthUser",
+    "AgentCore::Action::\"crm___future_destructive_tool\"",
+    "AgentCore::Gateway"
+   ],
+   "query": "implies",
+   "status": "proved",
+   "seconds": 0.007,
+   "counterexample": null,
+   "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED",
+   "cmd": "cedar symcc --cvc5-path $CVC5 --principal-type AgentCore::OAuthUser --action 'AgentCore::Action::\"crm___future_destructive_tool\"' --resource-type AgentCore::Gateway -s out/agentcore_bridge.cedarschema --counterexample implies --policies1 out/agentcore_plus_assumptions.cedar --policies2 out/source_agent_in_bridge.cedar"
+  },
+  {
+   "env": [
+    "AgentCore::OAuthUser",
+    "AgentCore::Action::\"crm___future_readonly_tool\"",
+    "AgentCore::Gateway"
+   ],
+   "query": "implies",
+   "status": "proved",
+   "seconds": 0.007,
+   "counterexample": null,
+   "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED",
+   "cmd": "cedar symcc --cvc5-path $CVC5 --principal-type AgentCore::OAuthUser --action 'AgentCore::Action::\"crm___future_readonly_tool\"' --resource-type AgentCore::Gateway -s out/agentcore_bridge.cedarschema --counterexample implies --policies1 out/agentcore_plus_assumptions.cedar --policies2 out/source_agent_in_bridge.cedar"
+  },
+  {
+   "env": [
+    "AgentCore::OAuthUser",
+    "AgentCore::Action::\"crm___future_tool\"",
+    "AgentCore::Gateway"
+   ],
+   "query": "implies",
+   "status": "proved",
+   "seconds": 0.007,
+   "counterexample": null,
+   "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED",
+   "cmd": "cedar symcc --cvc5-path $CVC5 --principal-type AgentCore::OAuthUser --action 'AgentCore::Action::\"crm___future_tool\"' --resource-type AgentCore::Gateway -s out/agentcore_bridge.cedarschema --counterexample implies --policies1 out/agentcore_plus_assumptions.cedar --policies2 out/source_agent_in_bridge.cedar"
+  },
+  {
+   "env": [
+    "AgentCore::OAuthUser",
+    "AgentCore::Action::\"crm___issue_refund\"",
+    "AgentCore::Gateway"
+   ],
+   "query": "implies",
+   "status": "proved",
+   "seconds": 0.019,
+   "counterexample": null,
+   "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED",
+   "cmd": "cedar symcc --cvc5-path $CVC5 --principal-type AgentCore::OAuthUser --action 'AgentCore::Action::\"crm___issue_refund\"' --resource-type AgentCore::Gateway -s out/agentcore_bridge.cedarschema --counterexample implies --policies1 out/agentcore_plus_assumptions.cedar --policies2 out/source_agent_in_bridge.cedar"
+  },
+  {
+   "env": [
+    "AgentCore::OAuthUser",
+    "AgentCore::Action::\"crm___lookup_customer\"",
+    "AgentCore::Gateway"
+   ],
+   "query": "implies",
+   "status": "proved",
+   "seconds": 0.021,
+   "counterexample": null,
+   "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED",
+   "cmd": "cedar symcc --cvc5-path $CVC5 --principal-type AgentCore::OAuthUser --action 'AgentCore::Action::\"crm___lookup_customer\"' --resource-type AgentCore::Gateway -s out/agentcore_bridge.cedarschema --counterexample implies --policies1 out/agentcore_plus_assumptions.cedar --policies2 out/source_agent_in_bridge.cedar"
+  }
+ ],
+ "i4": [
+  {
+   "env": [
+    "AgentCore::OAuthUser",
+    "AgentCore::Action::\"crm___delete_customer\"",
+    "AgentCore::Gateway"
+   ],
+   "query": "always-denies",
+   "status": "proved",
+   "seconds": 0.006,
+   "counterexample": null,
+   "raw": "\u2713 Policy set always denies: VERIFIED",
+   "cmd": "cedar symcc --cvc5-path $CVC5 --principal-type AgentCore::OAuthUser --action 'AgentCore::Action::\"crm___delete_customer\"' --resource-type AgentCore::Gateway -s out/agentcore_with_sentinels.cedarschema --counterexample always-denies -p out/agentcore_all.cedar"
+  },
+  {
+   "env": [
+    "AgentCore::OAuthUser",
+    "AgentCore::Action::\"crm___future_destructive_tool\"",
+    "AgentCore::Gateway"
+   ],
+   "query": "always-denies",
+   "status": "proved",
+   "seconds": 0.007,
+   "counterexample": null,
+   "raw": "\u2713 Policy set always denies: VERIFIED",
+   "cmd": "cedar symcc --cvc5-path $CVC5 --principal-type AgentCore::OAuthUser --action 'AgentCore::Action::\"crm___future_destructive_tool\"' --resource-type AgentCore::Gateway -s out/agentcore_with_sentinels.cedarschema --counterexample always-denies -p out/agentcore_all.cedar"
+  },
+  {
+   "env": [
+    "AgentCore::OAuthUser",
+    "AgentCore::Action::\"crm___future_readonly_tool\"",
+    "AgentCore::Gateway"
+   ],
+   "query": "always-denies",
+   "status": "proved",
+   "seconds": 0.007,
+   "counterexample": null,
+   "raw": "\u2713 Policy set always denies: VERIFIED",
+   "cmd": "cedar symcc --cvc5-path $CVC5 --principal-type AgentCore::OAuthUser --action 'AgentCore::Action::\"crm___future_readonly_tool\"' --resource-type AgentCore::Gateway -s out/agentcore_with_sentinels.cedarschema --counterexample always-denies -p out/agentcore_all.cedar"
+  },
+  {
+   "env": [
+    "AgentCore::OAuthUser",
+    "AgentCore::Action::\"crm___future_tool\"",
+    "AgentCore::Gateway"
+   ],
+   "query": "always-denies",
+   "status": "proved",
+   "seconds": 0.007,
+   "counterexample": null,
+   "raw": "\u2713 Policy set always denies: VERIFIED",
+   "cmd": "cedar symcc --cvc5-path $CVC5 --principal-type AgentCore::OAuthUser --action 'AgentCore::Action::\"crm___future_tool\"' --resource-type AgentCore::Gateway -s out/agentcore_with_sentinels.cedarschema --counterexample always-denies -p out/agentcore_all.cedar"
+  }
+ ],
+ "report": [
+  {
+   "rule": "A1",
+   "status": "translated",
+   "tools": [
+    "crm___lookup_customer"
+   ],
+   "tags": [
+    "clearance",
+    "domains",
+    "employment"
+   ],
+   "notes": []
+  },
+  {
+   "rule": "A2.sales",
+   "status": "translated",
+   "tools": [
+    "crm___issue_refund"
+   ],
+   "tags": [
+    "role"
+   ],
+   "notes": []
+  },
+  {
+   "rule": "A2.finance",
+   "status": "translated",
+   "tools": [
+    "crm___issue_refund"
+   ],
+   "tags": [
+    "role"
+   ],
+   "notes": []
+  },
+  {
+   "rule": "A3",
+   "status": "translated",
+   "tools": [
+    "crm___delete_customer"
+   ],
+   "tags": [],
+   "notes": [
+    "action group expanded to current members; re-generate when tools change"
+   ]
+  },
+  {
+   "rule": "P6.agent",
+   "status": "translated",
+   "tools": [
+    "crm___delete_customer",
+    "crm___lookup_customer"
+   ],
+   "tags": [
+    "employment"
+   ],
+   "notes": [
+    "action group expanded to current members; re-generate when tools change"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xacml3:PolicySet xmlns:xacml3="urn:oasis:names:tc:xacml:3.0:core:schema:wd-17" PolicySetId="urn:example:scn:policy:main" PolicyCombiningAlgId="urn:oasis:names:tc:xacml:3.0:policy-combining-algorithm:deny-overrides" Version="1.0">
+  <xacml3:Target />
+  <xacml3:PolicyIdReference>urn:example:scn:policy:data-plane</xacml3:PolicyIdReference>
+  <xacml3:PolicyIdReference>urn:example:scn:policy:agent-plane</xacml3:PolicyIdReference>
+</xacml3:PolicySet>

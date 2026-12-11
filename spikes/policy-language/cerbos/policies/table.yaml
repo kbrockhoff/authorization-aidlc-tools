@@ -1,0 +1,46 @@
+# Table-level data-plane rules (scenario §5). Kind "table".
+apiVersion: api.cerbos.dev/v1
+resourcePolicy:
+  resource: table
+  version: default
+  constants:
+    import: [scenario_constants]
+  variables:
+    import: [scenario_vars]
+  schemas:
+    principalSchema: {ref: cerbos:///principal.json}
+    resourceSchema: {ref: cerbos:///table.json}
+  rules:
+    - name: P1_domain_read
+      actions: [read, describe]
+      effect: EFFECT_ALLOW
+      roles: ["*"]
+      condition:
+        match:
+          expr: V.domain_ok && V.clearance_ok
+    - name: P2_public_read
+      actions: [read, describe]
+      effect: EFFECT_ALLOW
+      roles: ["*"]
+      condition:
+        match:
+          expr: V.is_public
+    - name: P5_write
+      actions: [write]
+      effect: EFFECT_ALLOW
+      roles: ["*"]
+      condition:
+        match:
+          expr: V.write_ok
+    # P6 must use roles ["*"]: Cerbos resolves DENY-over-ALLOW per role only.
+    - name: P6_contractor_deny
+      actions: ["*"]
+      effect: EFFECT_DENY
+      roles: ["*"]
+      condition:
+        match:
+          expr: V.contractor_on_confidential
+    - name: P7_admin_deny
+      actions: [alter, drop, manage_tags, grant]
+      effect: EFFECT_DENY
+      roles: ["*"]

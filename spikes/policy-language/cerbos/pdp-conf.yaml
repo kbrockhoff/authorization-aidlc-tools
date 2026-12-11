@@ -1,0 +1,15 @@
+# Local PDP config for the spike (scripts/run_cases.py starts it).
+server:
+  httpListenAddr: "127.0.0.1:35920"
+  grpcListenAddr: "127.0.0.1:35930"
+storage:
+  driver: disk
+  disk:
+    directory: ./policies
+    watchForChanges: false
+schema:
+  enforcement: reject
+engine:
+  strictEvaluation: true
+audit:
+  enabled: false

@@ -1,0 +1,251 @@
+{
+  "exact": {
+    "cedar_cli_cases": [
+      {
+        "id": "T-001",
+        "expected": "allow",
+        "cedar": "allow",
+        "pass": true,
+        "cli": "ALLOW"
+      },
+      {
+        "id": "T-002",
+        "expected": "deny",
+        "cedar": "deny",
+        "pass": true,
+        "cli": "DENY"
+      },
+      {
+        "id": "T-003",
+        "expected": "deny",
+        "cedar": "deny",
+        "pass": true,
+        "cli": "DENY"
+      },
+      {
+        "id": "T-010",
+        "expected": "allow",
+        "cedar": "allow",
+        "pass": true,
+        "cli": "ALLOW"
+      },
+      {
+        "id": "T-011",
+        "expected": "deny",
+        "cedar": "deny",
+        "pass": true,
+        "cli": "DENY"
+      },
+      {
+        "id": "T-012",
+        "expected": "allow",
+        "cedar": "allow",
+        "pass": true,
+        "cli": "ALLOW"
+      },
+      {
+        "id": "T-013",
+        "expected": "deny",
+        "cedar": "deny",
+        "pass": true,
+        "cli": "DENY"
+      },
+      {
+        "id": "T-014",
+        "expected": "deny",
+        "cedar": "deny",
+        "pass": true,
+        "cli": "DENY"
+      },
+      {
+        "id": "T-015",
+        "expected": "deny",
+        "cedar": "deny",
+        "pass": true,
+        "cli": "DENY"
+      },
+      {
+        "id": "T-020",
+        "expected": "deny",
+        "cedar": "deny",
+        "pass": true,
+        "cli": "DENY"
+      },
+      {
+        "id": "T-021",
+        "expected": "deny",
+        "cedar": "deny",
+        "pass": true,
+        "cli": "DENY"
+      },
+      {
+        "id": "T-030",
+        "expected": "deny",
+        "cedar": "deny",
+        "pass": true,
+        "cli": "DENY"
+      }
+    ],
+    "cases_pass": 12,
+    "I6": {
+      "query": "exists user, tool (open String), input: CedarAllow and not XACMLPermit",
+      "result": "sat",
+      "counterexample": {
+        "tool": "crm.issue_refund",
+        "role": "finance_analyst",
+        "agentId": "sales_assistant",
+        "domains\u220bsales": "False",
+        "amount": "10000.0000999900?",
+        "amount_after_truncation": "10000"
+      },
+      "sound": false,
+      "completeness_gap_exists": "sat",
+      "completeness_gap_example": {
+        "tool": "crm.lookup_customer",
+        "role": "ABSENT",
+        "employment": "\"\"",
+        "clearanceRank": "3",
+        "agentId": "\"sales_assistant\"",
+        "domains\u220bsales": "True",
+        "tag.domains?": "True"
+      },
+      "completeness_gap_with_rank_domain": "unsat"
+    },
+    "Y3_LOG_ONLY": {
+      "query": "exists user, tool (open String), input: CedarAllow and not XACMLPermit",
+      "result": "sat",
+      "counterexample": {
+        "tool": "(str.++ \"\\u{2ffff}\" (str.power \"a\" 19))",
+        "domains\u220bsales": "False"
+      },
+      "sound": false,
+      "completeness_gap_exists": "unsat",
+      "completeness_gap_with_rank_domain": "unsat"
+    },
+    "untranslatable": []
+  },
+  "sound": {
+    "cedar_cli_cases": [
+      {
+        "id": "T-001",
+        "expected": "allow",
+        "cedar": "allow",
+        "pass": true,
+        "cli": "ALLOW"
+      },
+      {
+        "id": "T-002",
+        "expected": "deny",
+        "cedar": "deny",
+        "pass": true,
+        "cli": "DENY"
+      },
+      {
+        "id": "T-003",
+        "expected": "deny",
+        "cedar": "deny",
+        "pass": true,
+        "cli": "DENY"
+      },
+      {
+        "id": "T-010",
+        "expected": "allow",
+        "cedar": "deny",
+        "pass": false,
+        "cli": "DENY"
+      },
+      {
+        "id": "T-011",
+        "expected": "deny",
+        "cedar": "deny",
+        "pass": true,
+        "cli": "DENY"
+      },
+      {
+        "id": "T-012",
+        "expected": "allow",
+        "cedar": "allow",
+        "pass": true,
+        "cli": "ALLOW"
+      },
+      {
+        "id": "T-013",
+        "expected": "deny",
+        "cedar": "deny",
+        "pass": true,
+        "cli": "DENY"
+      },
+      {
+        "id": "T-014",
+        "expected": "deny",
+        "cedar": "deny",
+        "pass": true,
+        "cli": "DENY"
+      },
+      {
+        "id": "T-015",
+        "expected": "deny",
+        "cedar": "deny",
+        "pass": true,
+        "cli": "DENY"
+      },
+      {
+        "id": "T-020",
+        "expected": "deny",
+        "cedar": "deny",
+        "pass": true,
+        "cli": "DENY"
+      },
+      {
+        "id": "T-021",
+        "expected": "deny",
+        "cedar": "deny",
+        "pass": true,
+        "cli": "DENY"
+      },
+      {
+        "id": "T-030",
+        "expected": "deny",
+        "cedar": "deny",
+        "pass": true,
+        "cli": "DENY"
+      }
+    ],
+    "cases_pass": 11,
+    "I6": {
+      "query": "exists user, tool (open String), input: CedarAllow and not XACMLPermit",
+      "result": "unsat",
+      "sound": true,
+      "completeness_gap_exists": "sat",
+      "completeness_gap_example": {
+        "tool": "crm.issue_refund",
+        "amount": "10000",
+        "role": "\"finance_analyst\"",
+        "employment": "ABSENT",
+        "clearanceRank": "ABSENT",
+        "agentId": "\"sales_assistant\"",
+        "domains\u220bsales": "False",
+        "tag.domains?": "True"
+      },
+      "completeness_gap_with_rank_domain": "sat",
+      "completeness_gap_with_rank_domain_example": {
+        "tool": "crm.issue_refund",
+        "amount": "500",
+        "role": "\"sales_analyst_us\"",
+        "clearanceRank": "ABSENT"
+      }
+    },
+    "Y3_LOG_ONLY": {
+      "query": "exists user, tool (open String), input: CedarAllow and not XACMLPermit",
+      "result": "sat",
+      "counterexample": {
+        "tool": "(str.++ \"\\u{2ffff}\" (str.power \"a\" 19))",
+        "domains\u220bsales": "False"
+      },
+      "sound": false,
+      "completeness_gap_exists": "unsat",
+      "completeness_gap_with_rank_domain": "unsat"
+    },
+    "untranslatable": []
+  }
+}

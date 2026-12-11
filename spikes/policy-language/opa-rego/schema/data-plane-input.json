@@ -1,0 +1,41 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "data-plane-input",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["principal", "action", "resource"],
+  "properties": {
+    "principal": {"$ref": "#/definitions/principal"},
+    "action": {"type": "string", "enum": ["read", "describe", "write", "alter", "drop", "manage_tags", "grant"]},
+    "resource": {
+      "type": "object",
+      "required": ["kind", "domain", "classification"],
+      "properties": {
+        "kind": {"type": "string", "enum": ["table", "column"]},
+        "database": {"type": "string"},
+        "domain": {"type": "string", "enum": ["sales", "finance", "hr"]},
+        "classification": {"type": "string", "enum": ["public", "internal", "confidential"]},
+        "pii": {"type": "boolean"},
+        "row_region_column": {"type": "string"},
+        "columns": {"type": "array", "items": {"type": "object", "required": ["name"],
+          "properties": {"name": {"type": "string"}, "pii": {"type": "boolean"}}}}
+      }
+    },
+    "row": {"type": "object", "additionalProperties": {"type": "string"}}
+  },
+  "definitions": {
+    "principal": {
+      "type": "object",
+      "required": ["domains", "clearance", "regions", "pii_access", "employment", "can_write"],
+      "properties": {
+        "role": {"type": "string"},
+        "domains": {"type": "array", "items": {"type": "string", "enum": ["sales", "finance", "hr"]}},
+        "clearance": {"type": "string", "enum": ["public", "internal", "confidential"]},
+        "regions": {"type": "array", "items": {"type": "string", "enum": ["US", "EU", "ALL"]}},
+        "pii_access": {"type": "boolean"},
+        "employment": {"type": "string", "enum": ["employee", "contractor"]},
+        "can_write": {"type": "boolean"}
+      }
+    }
+  }
+}

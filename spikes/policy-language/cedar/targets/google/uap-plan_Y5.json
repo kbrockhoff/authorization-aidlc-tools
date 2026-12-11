@@ -1,0 +1,162 @@
+{
+ "format": "google-uap-plan/0.1 (spike prototype)",
+ "mode": "accept",
+ "policy": {
+  "displayName": "crm-agent-egress",
+  "parent": "projects/123",
+  "rules": [
+   {
+    "description": "[A3] deny destructive tools (annotation-based, covers tools added later)",
+    "effect": "DENY",
+    "principals": [
+     "principalSet://agents.global.org-123456789012.system.id.goog/*"
+    ],
+    "operation": {
+     "permissions": [
+      "iap.googleapis.com/resources.egressViaIAP"
+     ]
+    },
+    "conditions": {
+     "iap.googleapis.com": {
+      "expression": "destination.agent_registry.mcp_server.name == \"crm\" && destination.agent_registry.mcp_server.tool.annotations.destructive_hint == true"
+     }
+    },
+    "source_rule": "A3"
+   },
+   {
+    "description": "[A3] deny destructive tools by name (belt and braces for 8c.5)",
+    "effect": "DENY",
+    "principals": [
+     "principalSet://agents.global.org-123456789012.system.id.goog/*"
+    ],
+    "operation": {
+     "permissions": [
+      "iap.googleapis.com/resources.egressViaIAP"
+     ]
+    },
+    "conditions": {
+     "iap.googleapis.com": {
+      "expression": "destination.agent_registry.mcp_server.name == \"crm\" && destination.agent_registry.mcp_server.tool.name in [\"delete_customer\"]"
+     }
+    },
+    "source_rule": "A3"
+   }
+  ]
+ },
+ "binding": {
+  "target": "//networkservices.googleapis.com/projects/123/locations/us-central1/agentGateways/egress-gw",
+  "policyKind": "ACCESS",
+  "iamEnforcementMode": "DRY_RUN"
+ },
+ "agent_identities": {},
+ "untranslatable_report": [
+  {
+   "rule": "A1",
+   "status": "untranslatable",
+   "reads": [
+    "principal"
+   ],
+   "tools": [
+    "crm___lookup_customer"
+   ],
+   "reason": "condition on end-user attributes (A0); option #8a: accept gap",
+   "effect_on_target": "no ALLOW rule emitted: tool denied on Google (fail closed)"
+  },
+  {
+   "rule": "A2.sales",
+   "status": "untranslatable",
+   "reads": [
+    "context.input",
+    "principal"
+   ],
+   "tools": [
+    "crm___issue_refund"
+   ],
+   "reason": "condition on tool-argument values (and end user); UAP CEL has no argument attributes",
+   "effect_on_target": "no ALLOW rule emitted: tool denied on Google (fail closed)"
+  },
+  {
+   "rule": "A2.finance",
+   "status": "untranslatable",
+   "reads": [
+    "context.input",
+    "principal"
+   ],
+   "tools": [
+    "crm___issue_refund"
+   ],
+   "reason": "condition on tool-argument values (and end user); UAP CEL has no argument attributes",
+   "effect_on_target": "no ALLOW rule emitted: tool denied on Google (fail closed)"
+  },
+  {
+   "rule": "P6.agent",
+   "status": "untranslatable",
+   "reads": [
+    "principal"
+   ],
+   "reason": "condition on end user; Google egress sees only the agent identity",
+   "compensation": "sound only because every ALLOW rule it would narrow is itself withheld or restricted to role classes that do not satisfy it (checked exhaustively)"
+  }
+ ],
+ "translation_report": [
+  {
+   "rule": "A1",
+   "status": "untranslatable",
+   "reads": [
+    "principal"
+   ],
+   "tools": [
+    "crm___lookup_customer"
+   ],
+   "reason": "condition on end-user attributes (A0); option #8a: accept gap",
+   "effect_on_target": "no ALLOW rule emitted: tool denied on Google (fail closed)"
+  },
+  {
+   "rule": "A2.sales",
+   "status": "untranslatable",
+   "reads": [
+    "context.input",
+    "principal"
+   ],
+   "tools": [
+    "crm___issue_refund"
+   ],
+   "reason": "condition on tool-argument values (and end user); UAP CEL has no argument attributes",
+   "effect_on_target": "no ALLOW rule emitted: tool denied on Google (fail closed)"
+  },
+  {
+   "rule": "A2.finance",
+   "status": "untranslatable",
+   "reads": [
+    "context.input",
+    "principal"
+   ],
+   "tools": [
+    "crm___issue_refund"
+   ],
+   "reason": "condition on tool-argument values (and end user); UAP CEL has no argument attributes",
+   "effect_on_target": "no ALLOW rule emitted: tool denied on Google (fail closed)"
+  },
+  {
+   "rule": "A3",
+   "status": "translated",
+   "via": "UAP DENY on destructive_hint",
+   "flag_8c5": "relies on server-declared annotation; also expanded to the current tool list below"
+  },
+  {
+   "rule": "P6.agent",
+   "status": "untranslatable",
+   "reads": [
+    "principal"
+   ],
+   "reason": "condition on end user; Google egress sees only the agent identity",
+   "compensation": "sound only because every ALLOW rule it would narrow is itself withheld or restricted to role classes that do not satisfy it (checked exhaustively)"
+  }
+ ],
+ "assumptions": [
+  "UAP evaluation: DENY rules first, then ALLOW, default deny at egress",
+  "DRY_RUN binding enforces nothing",
+  "tool annotations are server-declared (hole class 8c.5): destructive tools are also denied by name",
+  "agent identities are illustrative strings"
+ ]
+}

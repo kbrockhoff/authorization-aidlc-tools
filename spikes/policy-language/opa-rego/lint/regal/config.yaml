@@ -1,0 +1,30 @@
+# Regal configuration for the analyzable subset. Built-in rules stay on
+# (style/bugs); the custom `analyzable` category is the structural fragment.
+rules:
+  analyzable:
+    combining-shape:
+      level: error
+    default-false:
+      level: error
+    no-bypass:
+      level: error
+    restricted-constructs:
+      level: error
+    tool-name-pinned:
+      level: error
+    deny-fail-closed:
+      level: error
+  idiomatic:
+    directory-package-mismatch:
+      level: ignore
+  imports:
+    # data.catalog is supplied as a JSON data document, which Regal does not load.
+    unresolved-reference:
+      level: ignore
+  style:
+    line-length:
+      level: ignore
+# Path is relative to the working directory (run from the spike root).
+capabilities:
+  from:
+    file: capabilities/fragment-capabilities.json

@@ -1,0 +1,1166 @@
+[
+ {
+  "uid": {
+   "type": "Database",
+   "id": "finance"
+  },
+  "attrs": {
+   "domain": {
+    "__entity": {
+     "type": "Domain",
+     "id": "finance"
+    }
+   }
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Database",
+   "id": "hr"
+  },
+  "attrs": {
+   "domain": {
+    "__entity": {
+     "type": "Domain",
+     "id": "hr"
+    }
+   }
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Database",
+   "id": "sales"
+  },
+  "attrs": {
+   "domain": {
+    "__entity": {
+     "type": "Domain",
+     "id": "sales"
+    }
+   }
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Table",
+   "id": "sales.orders"
+  },
+  "attrs": {
+   "database": {
+    "__entity": {
+     "type": "Database",
+     "id": "sales"
+    }
+   },
+   "classification": 1,
+   "row_region_column": "region"
+  },
+  "parents": [
+   {
+    "type": "Database",
+    "id": "sales"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Column",
+   "id": "sales.orders.order_id"
+  },
+  "attrs": {
+   "table": {
+    "__entity": {
+     "type": "Table",
+     "id": "sales.orders"
+    }
+   },
+   "pii": false
+  },
+  "parents": [
+   {
+    "type": "Table",
+    "id": "sales.orders"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Column",
+   "id": "sales.orders.customer_id"
+  },
+  "attrs": {
+   "table": {
+    "__entity": {
+     "type": "Table",
+     "id": "sales.orders"
+    }
+   },
+   "pii": false
+  },
+  "parents": [
+   {
+    "type": "Table",
+    "id": "sales.orders"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Column",
+   "id": "sales.orders.amount"
+  },
+  "attrs": {
+   "table": {
+    "__entity": {
+     "type": "Table",
+     "id": "sales.orders"
+    }
+   },
+   "pii": false
+  },
+  "parents": [
+   {
+    "type": "Table",
+    "id": "sales.orders"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Column",
+   "id": "sales.orders.region"
+  },
+  "attrs": {
+   "table": {
+    "__entity": {
+     "type": "Table",
+     "id": "sales.orders"
+    }
+   },
+   "pii": false
+  },
+  "parents": [
+   {
+    "type": "Table",
+    "id": "sales.orders"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Column",
+   "id": "sales.orders.order_date"
+  },
+  "attrs": {
+   "table": {
+    "__entity": {
+     "type": "Table",
+     "id": "sales.orders"
+    }
+   },
+   "pii": false
+  },
+  "parents": [
+   {
+    "type": "Table",
+    "id": "sales.orders"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Row",
+   "id": "sales.orders#US"
+  },
+  "attrs": {
+   "table": {
+    "__entity": {
+     "type": "Table",
+     "id": "sales.orders"
+    }
+   },
+   "region": {
+    "__entity": {
+     "type": "Region",
+     "id": "US"
+    }
+   }
+  },
+  "parents": [
+   {
+    "type": "Table",
+    "id": "sales.orders"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Row",
+   "id": "sales.orders#EU"
+  },
+  "attrs": {
+   "table": {
+    "__entity": {
+     "type": "Table",
+     "id": "sales.orders"
+    }
+   },
+   "region": {
+    "__entity": {
+     "type": "Region",
+     "id": "EU"
+    }
+   }
+  },
+  "parents": [
+   {
+    "type": "Table",
+    "id": "sales.orders"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Table",
+   "id": "sales.customers"
+  },
+  "attrs": {
+   "database": {
+    "__entity": {
+     "type": "Database",
+     "id": "sales"
+    }
+   },
+   "classification": 2,
+   "row_region_column": "region"
+  },
+  "parents": [
+   {
+    "type": "Database",
+    "id": "sales"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Column",
+   "id": "sales.customers.customer_id"
+  },
+  "attrs": {
+   "table": {
+    "__entity": {
+     "type": "Table",
+     "id": "sales.customers"
+    }
+   },
+   "pii": false
+  },
+  "parents": [
+   {
+    "type": "Table",
+    "id": "sales.customers"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Column",
+   "id": "sales.customers.full_name"
+  },
+  "attrs": {
+   "table": {
+    "__entity": {
+     "type": "Table",
+     "id": "sales.customers"
+    }
+   },
+   "pii": true
+  },
+  "parents": [
+   {
+    "type": "Table",
+    "id": "sales.customers"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Column",
+   "id": "sales.customers.email"
+  },
+  "attrs": {
+   "table": {
+    "__entity": {
+     "type": "Table",
+     "id": "sales.customers"
+    }
+   },
+   "pii": true
+  },
+  "parents": [
+   {
+    "type": "Table",
+    "id": "sales.customers"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Column",
+   "id": "sales.customers.region"
+  },
+  "attrs": {
+   "table": {
+    "__entity": {
+     "type": "Table",
+     "id": "sales.customers"
+    }
+   },
+   "pii": false
+  },
+  "parents": [
+   {
+    "type": "Table",
+    "id": "sales.customers"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Column",
+   "id": "sales.customers.segment"
+  },
+  "attrs": {
+   "table": {
+    "__entity": {
+     "type": "Table",
+     "id": "sales.customers"
+    }
+   },
+   "pii": false
+  },
+  "parents": [
+   {
+    "type": "Table",
+    "id": "sales.customers"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Row",
+   "id": "sales.customers#US"
+  },
+  "attrs": {
+   "table": {
+    "__entity": {
+     "type": "Table",
+     "id": "sales.customers"
+    }
+   },
+   "region": {
+    "__entity": {
+     "type": "Region",
+     "id": "US"
+    }
+   }
+  },
+  "parents": [
+   {
+    "type": "Table",
+    "id": "sales.customers"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Row",
+   "id": "sales.customers#EU"
+  },
+  "attrs": {
+   "table": {
+    "__entity": {
+     "type": "Table",
+     "id": "sales.customers"
+    }
+   },
+   "region": {
+    "__entity": {
+     "type": "Region",
+     "id": "EU"
+    }
+   }
+  },
+  "parents": [
+   {
+    "type": "Table",
+    "id": "sales.customers"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Table",
+   "id": "finance.revenue_summary"
+  },
+  "attrs": {
+   "database": {
+    "__entity": {
+     "type": "Database",
+     "id": "finance"
+    }
+   },
+   "classification": 1
+  },
+  "parents": [
+   {
+    "type": "Database",
+    "id": "finance"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Column",
+   "id": "finance.revenue_summary.period"
+  },
+  "attrs": {
+   "table": {
+    "__entity": {
+     "type": "Table",
+     "id": "finance.revenue_summary"
+    }
+   },
+   "pii": false
+  },
+  "parents": [
+   {
+    "type": "Table",
+    "id": "finance.revenue_summary"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Column",
+   "id": "finance.revenue_summary.region"
+  },
+  "attrs": {
+   "table": {
+    "__entity": {
+     "type": "Table",
+     "id": "finance.revenue_summary"
+    }
+   },
+   "pii": false
+  },
+  "parents": [
+   {
+    "type": "Table",
+    "id": "finance.revenue_summary"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Column",
+   "id": "finance.revenue_summary.revenue"
+  },
+  "attrs": {
+   "table": {
+    "__entity": {
+     "type": "Table",
+     "id": "finance.revenue_summary"
+    }
+   },
+   "pii": false
+  },
+  "parents": [
+   {
+    "type": "Table",
+    "id": "finance.revenue_summary"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Table",
+   "id": "finance.ledger"
+  },
+  "attrs": {
+   "database": {
+    "__entity": {
+     "type": "Database",
+     "id": "finance"
+    }
+   },
+   "classification": 2
+  },
+  "parents": [
+   {
+    "type": "Database",
+    "id": "finance"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Column",
+   "id": "finance.ledger.entry_id"
+  },
+  "attrs": {
+   "table": {
+    "__entity": {
+     "type": "Table",
+     "id": "finance.ledger"
+    }
+   },
+   "pii": false
+  },
+  "parents": [
+   {
+    "type": "Table",
+    "id": "finance.ledger"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Column",
+   "id": "finance.ledger.account"
+  },
+  "attrs": {
+   "table": {
+    "__entity": {
+     "type": "Table",
+     "id": "finance.ledger"
+    }
+   },
+   "pii": false
+  },
+  "parents": [
+   {
+    "type": "Table",
+    "id": "finance.ledger"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Column",
+   "id": "finance.ledger.amount"
+  },
+  "attrs": {
+   "table": {
+    "__entity": {
+     "type": "Table",
+     "id": "finance.ledger"
+    }
+   },
+   "pii": false
+  },
+  "parents": [
+   {
+    "type": "Table",
+    "id": "finance.ledger"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Column",
+   "id": "finance.ledger.memo"
+  },
+  "attrs": {
+   "table": {
+    "__entity": {
+     "type": "Table",
+     "id": "finance.ledger"
+    }
+   },
+   "pii": false
+  },
+  "parents": [
+   {
+    "type": "Table",
+    "id": "finance.ledger"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Table",
+   "id": "hr.org_chart"
+  },
+  "attrs": {
+   "database": {
+    "__entity": {
+     "type": "Database",
+     "id": "hr"
+    }
+   },
+   "classification": 0
+  },
+  "parents": [
+   {
+    "type": "Database",
+    "id": "hr"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Column",
+   "id": "hr.org_chart.emp_id"
+  },
+  "attrs": {
+   "table": {
+    "__entity": {
+     "type": "Table",
+     "id": "hr.org_chart"
+    }
+   },
+   "pii": false
+  },
+  "parents": [
+   {
+    "type": "Table",
+    "id": "hr.org_chart"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Column",
+   "id": "hr.org_chart.manager_id"
+  },
+  "attrs": {
+   "table": {
+    "__entity": {
+     "type": "Table",
+     "id": "hr.org_chart"
+    }
+   },
+   "pii": false
+  },
+  "parents": [
+   {
+    "type": "Table",
+    "id": "hr.org_chart"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Column",
+   "id": "hr.org_chart.department"
+  },
+  "attrs": {
+   "table": {
+    "__entity": {
+     "type": "Table",
+     "id": "hr.org_chart"
+    }
+   },
+   "pii": false
+  },
+  "parents": [
+   {
+    "type": "Table",
+    "id": "hr.org_chart"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Column",
+   "id": "hr.org_chart.title"
+  },
+  "attrs": {
+   "table": {
+    "__entity": {
+     "type": "Table",
+     "id": "hr.org_chart"
+    }
+   },
+   "pii": false
+  },
+  "parents": [
+   {
+    "type": "Table",
+    "id": "hr.org_chart"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Table",
+   "id": "hr.employees"
+  },
+  "attrs": {
+   "database": {
+    "__entity": {
+     "type": "Database",
+     "id": "hr"
+    }
+   },
+   "classification": 2
+  },
+  "parents": [
+   {
+    "type": "Database",
+    "id": "hr"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Column",
+   "id": "hr.employees.emp_id"
+  },
+  "attrs": {
+   "table": {
+    "__entity": {
+     "type": "Table",
+     "id": "hr.employees"
+    }
+   },
+   "pii": false
+  },
+  "parents": [
+   {
+    "type": "Table",
+    "id": "hr.employees"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Column",
+   "id": "hr.employees.full_name"
+  },
+  "attrs": {
+   "table": {
+    "__entity": {
+     "type": "Table",
+     "id": "hr.employees"
+    }
+   },
+   "pii": true
+  },
+  "parents": [
+   {
+    "type": "Table",
+    "id": "hr.employees"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Column",
+   "id": "hr.employees.national_id"
+  },
+  "attrs": {
+   "table": {
+    "__entity": {
+     "type": "Table",
+     "id": "hr.employees"
+    }
+   },
+   "pii": true
+  },
+  "parents": [
+   {
+    "type": "Table",
+    "id": "hr.employees"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Column",
+   "id": "hr.employees.department"
+  },
+  "attrs": {
+   "table": {
+    "__entity": {
+     "type": "Table",
+     "id": "hr.employees"
+    }
+   },
+   "pii": false
+  },
+  "parents": [
+   {
+    "type": "Table",
+    "id": "hr.employees"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Column",
+   "id": "hr.employees.salary"
+  },
+  "attrs": {
+   "table": {
+    "__entity": {
+     "type": "Table",
+     "id": "hr.employees"
+    }
+   },
+   "pii": true
+  },
+  "parents": [
+   {
+    "type": "Table",
+    "id": "hr.employees"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Table",
+   "id": "hr.compensation_bands"
+  },
+  "attrs": {
+   "database": {
+    "__entity": {
+     "type": "Database",
+     "id": "hr"
+    }
+   }
+  },
+  "parents": [
+   {
+    "type": "Database",
+    "id": "hr"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Column",
+   "id": "hr.compensation_bands.grade"
+  },
+  "attrs": {
+   "table": {
+    "__entity": {
+     "type": "Table",
+     "id": "hr.compensation_bands"
+    }
+   },
+   "pii": false
+  },
+  "parents": [
+   {
+    "type": "Table",
+    "id": "hr.compensation_bands"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Column",
+   "id": "hr.compensation_bands.salary_min"
+  },
+  "attrs": {
+   "table": {
+    "__entity": {
+     "type": "Table",
+     "id": "hr.compensation_bands"
+    }
+   },
+   "pii": false
+  },
+  "parents": [
+   {
+    "type": "Table",
+    "id": "hr.compensation_bands"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Column",
+   "id": "hr.compensation_bands.salary_max"
+  },
+  "attrs": {
+   "table": {
+    "__entity": {
+     "type": "Table",
+     "id": "hr.compensation_bands"
+    }
+   },
+   "pii": false
+  },
+  "parents": [
+   {
+    "type": "Table",
+    "id": "hr.compensation_bands"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "User",
+   "id": "sales_analyst_us"
+  },
+  "attrs": {
+   "role": "sales_analyst_us",
+   "domains": [
+    {
+     "__entity": {
+      "type": "Domain",
+      "id": "sales"
+     }
+    }
+   ],
+   "clearance": 2,
+   "regions": [
+    {
+     "__entity": {
+      "type": "Region",
+      "id": "US"
+     }
+    }
+   ],
+   "pii_access": false,
+   "employment": {
+    "__entity": {
+     "type": "Employment",
+     "id": "employee"
+    }
+   },
+   "can_write": false
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "User",
+   "id": "sales_analyst_eu"
+  },
+  "attrs": {
+   "role": "sales_analyst_eu",
+   "domains": [
+    {
+     "__entity": {
+      "type": "Domain",
+      "id": "sales"
+     }
+    }
+   ],
+   "clearance": 2,
+   "regions": [
+    {
+     "__entity": {
+      "type": "Region",
+      "id": "EU"
+     }
+    }
+   ],
+   "pii_access": false,
+   "employment": {
+    "__entity": {
+     "type": "Employment",
+     "id": "employee"
+    }
+   },
+   "can_write": false
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "User",
+   "id": "sales_contractor"
+  },
+  "attrs": {
+   "role": "sales_contractor",
+   "domains": [
+    {
+     "__entity": {
+      "type": "Domain",
+      "id": "sales"
+     }
+    }
+   ],
+   "clearance": 2,
+   "regions": [
+    {
+     "__entity": {
+      "type": "Region",
+      "id": "US"
+     }
+    }
+   ],
+   "pii_access": false,
+   "employment": {
+    "__entity": {
+     "type": "Employment",
+     "id": "contractor"
+    }
+   },
+   "can_write": false
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "User",
+   "id": "finance_analyst"
+  },
+  "attrs": {
+   "role": "finance_analyst",
+   "domains": [
+    {
+     "__entity": {
+      "type": "Domain",
+      "id": "finance"
+     }
+    }
+   ],
+   "clearance": 2,
+   "regions": [
+    {
+     "__entity": {
+      "type": "Region",
+      "id": "ALL"
+     }
+    }
+   ],
+   "pii_access": false,
+   "employment": {
+    "__entity": {
+     "type": "Employment",
+     "id": "employee"
+    }
+   },
+   "can_write": false
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "User",
+   "id": "hr_partner"
+  },
+  "attrs": {
+   "role": "hr_partner",
+   "domains": [
+    {
+     "__entity": {
+      "type": "Domain",
+      "id": "hr"
+     }
+    }
+   ],
+   "clearance": 2,
+   "regions": [
+    {
+     "__entity": {
+      "type": "Region",
+      "id": "ALL"
+     }
+    }
+   ],
+   "pii_access": true,
+   "employment": {
+    "__entity": {
+     "type": "Employment",
+     "id": "employee"
+    }
+   },
+   "can_write": false
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "User",
+   "id": "data_engineer"
+  },
+  "attrs": {
+   "role": "data_engineer",
+   "domains": [
+    {
+     "__entity": {
+      "type": "Domain",
+      "id": "sales"
+     }
+    },
+    {
+     "__entity": {
+      "type": "Domain",
+      "id": "finance"
+     }
+    },
+    {
+     "__entity": {
+      "type": "Domain",
+      "id": "hr"
+     }
+    }
+   ],
+   "clearance": 1,
+   "regions": [
+    {
+     "__entity": {
+      "type": "Region",
+      "id": "ALL"
+     }
+    }
+   ],
+   "pii_access": false,
+   "employment": {
+    "__entity": {
+     "type": "Employment",
+     "id": "employee"
+    }
+   },
+   "can_write": true
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "User",
+   "id": "employee_viewer"
+  },
+  "attrs": {
+   "role": "employee_viewer",
+   "domains": [],
+   "clearance": 0,
+   "regions": [
+    {
+     "__entity": {
+      "type": "Region",
+      "id": "ALL"
+     }
+    }
+   ],
+   "pii_access": false,
+   "employment": {
+    "__entity": {
+     "type": "Employment",
+     "id": "employee"
+    }
+   },
+   "can_write": false
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Gateway",
+   "id": "crm"
+  },
+  "attrs": {},
+  "parents": []
+ }
+]

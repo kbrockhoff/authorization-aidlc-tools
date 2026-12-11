@@ -1,5 +1,5 @@
 ---
-status: proposed  # shortlist confirmed 2026-12-11; spikes in progress
+status: proposed  # decision proposed 2026-12-11 (Cedar); awaiting owner acceptance
 date: 2026-12-11
 decision-makers: Kevin Brockhoff
 ---
@@ -120,33 +120,113 @@ Scores are preliminary until the spikes confirm them.
 
 ## Evaluation Matrix
 
-_Populated from spike `findings.md` files (authztools-n1f.5–.13)._
+Scores come from each spike's `findings.md`
+(`spikes/policy-language/<slug>/`). The orchestrator re-ran every
+spike's script and the headline results reproduced. Totals were
+recomputed from the per-criterion scores. Candidates not shortlisted
+were not spiked and are not scored.
 
-| Criterion (weight) | XACML/ALFA | Cedar | NGAC | ODRL | OPA | OpenFGA | SAPL | Cerbos |
-|---|---|---|---|---|---|---|---|---|
-| W1 (25) | | | | | | | | |
-| W2a (7) | | | | | | | | |
-| W2b (7) | | | | | | | | |
-| W2c (6) | | | | | | | | |
-| W3 (10) | | | | | | | | |
-| W4 (10) | | | | | | | | |
-| W5 (10) | | | | | | | | |
-| W6 (8) | | | | | | | | |
-| W7 (7) | | | | | | | | |
-| W8 (5) | | | | | | | | |
-| W9 (5) | | | | | | | | |
-| **Total (/500)** | | | | | | | | |
+| Criterion (weight) | Cedar | OPA/Rego | XACML/ALFA | Cerbos |
+|---|---|---|---|---|
+| W1 Formal analyzability (25) | **5** | 3 | 4 | 3 |
+| W2a Lake Formation (7) | 4 | 4 | 3 | 4 |
+| W2b AgentCore (7) | 4 | 3 | 3 | 3 |
+| W2c Google (6) | 3 | 3 | 3 | 4 |
+| W3 Audit evidence (10) | 4 | 3 | 3 | 3 |
+| W4 Standards/adoption (10) | 2 | 3 | 3 | 1 |
+| W5 Tooling (10) | 4 | 4 | 2 | 3 |
+| W6 Readability (8) | 3 | 3 | 3 | 3 |
+| W7 LLM authoring (7)† | 4 | 4 | 3 | 3 |
+| W8 Community (5) | 4 | 3 | 2 | 2 |
+| W9 Interop (5) | 3 | 2 | 3 | 3 |
+| **Total (/500)** | **386** | **319** | **310** | **288** |
+
+† W7 is a proxy in every spike (authoring iterations, plus one blind
+trial for OPA), not the fixed prompt-set measurement. Removing W7
+entirely leaves the ranking unchanged: Cedar 358, OPA 291, XACML 289,
+Cerbos 267.
+
+**Sensitivity.** Cedar leads by 67 points, well beyond the 25-point
+tie-break margin. If Cedar's W1 were 4, its total would be 361 and it
+would still lead. If W4 (standards) were doubled to 20 and W1 cut to 15,
+Cedar would still lead, at 356 vs XACML 300.
+
+### What every spike showed
+
+| | Cedar | OPA/Rego | XACML/ALFA | Cerbos |
+|---|---|---|---|---|
+| Expected decisions | 36/36 | 36/36 | 36/36 | 36/36 |
+| I1–I5 | proved | proved | proved | proved |
+| Analyzer | **Maintained SymCC + cvc5, Lean-proved** | Ours (~590 lines), restricted subset | Ours (~440 lines) | Ours (~730 lines) |
+| Agreement with real evaluator | n/a (analyzer is proved against the spec) | 36 + 2000 random | 127 + 2000 random | 88 + 3000 random |
+| I6 LF / AgentCore / Google | proof / proof / exhaustive | exhaustive / proof* / proof | exhaustive / proof* / proof | exhaustive / proof* / proof |
+| Defects X1–X6 | all | all | all | all (X1c/X1d only by proof) |
+| Notable hazard | Row filters via experimental partial evaluation; Rust-only analysis | Naturally written Rego escapes the subset; deny-overrides by convention | Ambiguous `and`/`or` spec; single-maintainer tools | Cross-role ALLOW beats DENY; erroring DENY fails open |
+
+\* Sound only if AgentCore numbers have at most 4 decimal places, or
+with a stricter bound. See the cross-cutting findings.
+
+### Cross-cutting findings (independent of the language)
+
+1. **AgentCore number handling.** If AgentCore truncates JSON numbers
+   to Cedar `decimal` (4 places), `amount ≤ 10000.0` admits
+   10000.00009. Three spikes found this; the Cedar spike's proof
+   assumed exact decimals. Tracked in `authztools-hl5`.
+2. **The platform models are the trust base.** Every I6 result depends
+   on hand-written models of Lake Formation, AgentCore and Google
+   semantics. They must be validated against live accounts.
+3. **Scenario gaps found by the solvers:** negative refund amounts are
+   allowed, and A2 keys on the role name rather than on attributes, so
+   a contractor with a sales role name can issue refunds.
+4. **Google:** A0–A2 were untranslatable in every spike, as expected.
+   The role-class design (#8b) recovers A1 only.
 
 ## Decision Outcome
 
-_Pending._
+**Proposed: Cedar is the source policy language**, behind a
+language-neutral IR. This is pending owner acceptance.
+
+Rationale:
+
+- It is the only candidate whose formal analysis is a **maintained,
+  formally verified tool** rather than an encoder we would write and
+  keep honest by differential testing. That matters most for G3, where
+  formal proof is preferred, and G3b, where the audit report needs a
+  credible trust base.
+- It is native to AgentCore. That target becomes an AST rewrite with a
+  SymCC-proved subset relation (I6), rather than a semantic compiler.
+- It has the highest total (386), and the margin holds under every
+  sensitivity variation tried.
 
 ### Consequences
 
-_Pending. Must cover: what is lost compared with the runner-up; how the
-IR keeps the decision reversible; whether more than one front end is
-supported; and effects on intent open questions #4 (verification
-engine) and #6 (implementation language)._
+- **Standards status is lost** (W4 = 2 vs 3 for XACML). Mitigation:
+  the IR keeps the front end replaceable. An ALFA/XACML front end could
+  be added later; the XACML spike shows it is feasible, at the cost of
+  owning an encoder.
+- **Implementation language → Rust** (intent open question #6).
+  SymCC, TPE and partial evaluation are Rust-only.
+- **Verification engine → SymCC + cvc5** for the policy and the
+  Cedar-expressible targets (open question #4). Our own encoders are
+  still needed for target models Cedar can't express: the Google UAP
+  CEL subset, and the Lake Formation and AgentCore semantics models.
+  These carry differential tests against the live platforms.
+- **Known gaps to engineer around:**
+  - Row filters come from experimental partial evaluation, outside
+    SymCC.
+  - A0 is enforced by restating data rules in agent rules (I3 checks
+    the restatement).
+  - Rules are written once per resource type (Table, Column, Row).
+  - SymCC is 0.x, exits 0 on a refuted property, and emits no proof
+    certificates. This limits G3b's independently checkable proofs.
+- **Reversibility:** moderate. The IR, test corpus, invariants and
+  target models are language-neutral and carry over to any front end.
+- **Follow-ups:**
+  - `authztools-hl5`: AgentCore number handling.
+  - `authztools-25e`: Google compensating design.
+  - Add the scenario gaps from finding 3 as invariants.
+  - Run the fixed W7 prompt-set measurement before acceptance, if the
+    owner wants it.
 
 ## More Information
 

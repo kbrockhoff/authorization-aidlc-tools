@@ -1,0 +1,49 @@
+# Agent-plane rules (scenario §6). Kind "mcp_tool", id "<server>.<tool>".
+# Principal = the END USER (A0); the calling agent is R.attr.agent.
+apiVersion: api.cerbos.dev/v1
+resourcePolicy:
+  resource: mcp_tool
+  version: default
+  constants:
+    import: [scenario_constants]
+  schemas:
+    principalSchema: {ref: cerbos:///principal.json}
+    resourceSchema: {ref: cerbos:///mcp_tool.json}
+  variables:
+    local:
+      # A0/A1: the end user may `read` sales.customers under P1 and is not
+      # excluded by P6. Instantiates table P1 ∧ ¬P6 with the dataset's catalog
+      # attributes (proved equal to the table policy by invariant I3).
+      user_reads_sales_customers: >-
+        C.datasets.sales_customers.domain in P.attr.domains &&
+        C.rank[C.datasets.sales_customers.classification] <= C.rank[P.attr.clearance] &&
+        !(P.attr.employment == "contractor" && C.datasets.sales_customers.classification == "confidential")
+  rules:
+    - name: A1_lookup_customer
+      actions: [invoke]
+      effect: EFFECT_ALLOW
+      roles: ["*"]
+      condition:
+        match:
+          expr: R.id == "crm.lookup_customer" && R.attr.agent == "sales_assistant" && V.user_reads_sales_customers
+    - name: A2_refund_sales
+      actions: [invoke]
+      effect: EFFECT_ALLOW
+      roles: [sales_analyst_us, sales_analyst_eu]
+      condition:
+        match:
+          expr: R.id == "crm.issue_refund" && R.attr.agent == "sales_assistant" && has(R.attr.input.amount) && R.attr.input.amount <= 500.0
+    - name: A2_refund_finance
+      actions: [invoke]
+      effect: EFFECT_ALLOW
+      roles: [finance_analyst]
+      condition:
+        match:
+          expr: R.id == "crm.issue_refund" && R.attr.agent == "sales_assistant" && has(R.attr.input.amount) && R.attr.input.amount <= 10000.0
+    - name: A3_destructive_deny
+      actions: ["*"]
+      effect: EFFECT_DENY
+      roles: ["*"]
+      condition:
+        match:
+          expr: R.attr.annotations.destructive_hint == true

@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xacml3:Policy xmlns:xacml3="urn:oasis:names:tc:xacml:3.0:core:schema:wd-17" PolicyId="urn:example:scn:policy:agent-plane" RuleCombiningAlgId="urn:oasis:names:tc:xacml:3.0:rule-combining-algorithm:deny-overrides" Version="1.0">
+  <xacml3:Description>------------------------------------------------------------------ agent plane</xacml3:Description>
+  <xacml3:Target>
+    <xacml3:AnyOf>
+      <xacml3:AllOf>
+        <xacml3:Match MatchId="urn:oasis:names:tc:xacml:1.0:function:string-equal">
+          <xacml3:AttributeValue DataType="http://www.w3.org/2001/XMLSchema#string">invoke</xacml3:AttributeValue>
+          <xacml3:AttributeDesignator AttributeId="urn:oasis:names:tc:xacml:1.0:action:action-id" Category="urn:oasis:names:tc:xacml:3.0:attribute-category:action" DataType="http://www.w3.org/2001/XMLSchema#string" MustBePresent="false" />
+        </xacml3:Match>
+        <xacml3:Match MatchId="urn:oasis:names:tc:xacml:1.0:function:string-equal">
+          <xacml3:AttributeValue DataType="http://www.w3.org/2001/XMLSchema#string">tool</xacml3:AttributeValue>
+          <xacml3:AttributeDesignator AttributeId="urn:example:scn:resource:type" Category="urn:oasis:names:tc:xacml:3.0:attribute-category:resource" DataType="http://www.w3.org/2001/XMLSchema#string" MustBePresent="false" />
+        </xacml3:Match>
+      </xacml3:AllOf>
+    </xacml3:AnyOf>
+  </xacml3:Target>
+  <xacml3:Rule Effect="Deny" RuleId="https://sr.ht/~gheartsfield/a2x/alfa/ident/scn/agentPlane/A3">
+    <xacml3:Description>A3 - destructive tools are denied for every agent and every user.</xacml3:Description>
+    <xacml3:Target />
+    <xacml3:Condition>
+      <xacml3:Apply FunctionId="urn:oasis:names:tc:xacml:1.0:function:boolean-is-in">
+        <xacml3:AttributeValue DataType="http://www.w3.org/2001/XMLSchema#boolean">true</xacml3:AttributeValue>
+        <xacml3:AttributeDesignator AttributeId="urn:example:scn:resource:tool-destructive-hint" Category="urn:oasis:names:tc:xacml:3.0:attribute-category:resource" DataType="http://www.w3.org/2001/XMLSchema#boolean" MustBePresent="false" />
+      </xacml3:Apply>
+    </xacml3:Condition>
+  </xacml3:Rule>
+  <xacml3:Rule Effect="Permit" RuleId="https://sr.ht/~gheartsfield/a2x/alfa/ident/scn/agentPlane/A1">
+    <xacml3:Description>Invariant I3 (smt/) proves this inlining equals the data-plane decision.</xacml3:Description>
+    <xacml3:Target>
+      <xacml3:AnyOf>
+        <xacml3:AllOf>
+          <xacml3:Match MatchId="urn:oasis:names:tc:xacml:1.0:function:string-equal">
+            <xacml3:AttributeValue DataType="http://www.w3.org/2001/XMLSchema#string">crm.lookup_customer</xacml3:AttributeValue>
+            <xacml3:AttributeDesignator AttributeId="urn:example:scn:resource:tool-name" Category="urn:oasis:names:tc:xacml:3.0:attribute-category:resource" DataType="http://www.w3.org/2001/XMLSchema#string" MustBePresent="false" />
+          </xacml3:Match>
+          <xacml3:Match MatchId="urn:oasis:names:tc:xacml:1.0:function:string-equal">
+            <xacml3:AttributeValue DataType="http://www.w3.org/2001/XMLSchema#string">sales_assistant</xacml3:AttributeValue>
+            <xacml3:AttributeDesignator AttributeId="urn:example:scn:agent:id" Category="urn:oasis:names:tc:xacml:1.0:subject-category:intermediary-subject" DataType="http://www.w3.org/2001/XMLSchema#string" MustBePresent="false" />
+          </xacml3:Match>
+        </xacml3:AllOf>
+      </xacml3:AnyOf>
+    </xacml3:Target>
+    <xacml3:Condition>
+      <xacml3:Apply FunctionId="urn:oasis:names:tc:xacml:1.0:function:and">
+        <xacml3:Apply FunctionId="urn:oasis:names:tc:xacml:1.0:function:string-is-in">
+          <xacml3:AttributeValue DataType="http://www.w3.org/2001/XMLSchema#string">sales</xacml3:AttributeValue>
+          <xacml3:AttributeDesignator AttributeId="urn:example:scn:subject:domains" Category="urn:oasis:names:tc:xacml:1.0:subject-category:access-subject" DataType="http://www.w3.org/2001/XMLSchema#string" MustBePresent="false" />
+        </xacml3:Apply>
+        <xacml3:Apply FunctionId="urn:oasis:names:tc:xacml:1.0:function:and">
+          <xacml3:Apply FunctionId="urn:oasis:names:tc:xacml:1.0:function:integer-less-than-or-equal">
+            <xacml3:AttributeValue DataType="http://www.w3.org/2001/XMLSchema#integer">2</xacml3:AttributeValue>
+            <xacml3:Apply FunctionId="urn:oasis:names:tc:xacml:1.0:function:integer-one-and-only">
+              <xacml3:AttributeDesignator AttributeId="urn:example:scn:subject:clearance-rank" Category="urn:oasis:names:tc:xacml:1.0:subject-category:access-subject" DataType="http://www.w3.org/2001/XMLSchema#integer" MustBePresent="false" />
+            </xacml3:Apply>
+          </xacml3:Apply>
+          <xacml3:Apply FunctionId="urn:oasis:names:tc:xacml:1.0:function:not">
+            <xacml3:Apply FunctionId="urn:oasis:names:tc:xacml:1.0:function:string-is-in">
+              <xacml3:AttributeValue DataType="http://www.w3.org/2001/XMLSchema#string">contractor</xacml3:AttributeValue>
+              <xacml3:AttributeDesignator AttributeId="urn:example:scn:subject:employment" Category="urn:oasis:names:tc:xacml:1.0:subject-category:access-subject" DataType="http://www.w3.org/2001/XMLSchema#string" MustBePresent="true" />
+            </xacml3:Apply>
+          </xacml3:Apply>
+        </xacml3:Apply>
+      </xacml3:Apply>
+    </xacml3:Condition>
+  </xacml3:Rule>
+  <xacml3:Rule Effect="Permit" RuleId="https://sr.ht/~gheartsfield/a2x/alfa/ident/scn/agentPlane/A2sales">
+    <xacml3:Description>A2 - refunds, bounded by amount (inclusive). Missing amount -&gt; Indeterminate -&gt; Deny.</xacml3:Description>
+    <xacml3:Target>
+      <xacml3:AnyOf>
+        <xacml3:AllOf>
+          <xacml3:Match MatchId="urn:oasis:names:tc:xacml:1.0:function:string-equal">
+            <xacml3:AttributeValue DataType="http://www.w3.org/2001/XMLSchema#string">crm.issue_refund</xacml3:AttributeValue>
+            <xacml3:AttributeDesignator AttributeId="urn:example:scn:resource:tool-name" Category="urn:oasis:names:tc:xacml:3.0:attribute-category:resource" DataType="http://www.w3.org/2001/XMLSchema#string" MustBePresent="false" />
+          </xacml3:Match>
+          <xacml3:Match MatchId="urn:oasis:names:tc:xacml:1.0:function:string-equal">
+            <xacml3:AttributeValue DataType="http://www.w3.org/2001/XMLSchema#string">sales_assistant</xacml3:AttributeValue>
+            <xacml3:AttributeDesignator AttributeId="urn:example:scn:agent:id" Category="urn:oasis:names:tc:xacml:1.0:subject-category:intermediary-subject" DataType="http://www.w3.org/2001/XMLSchema#string" MustBePresent="false" />
+          </xacml3:Match>
+        </xacml3:AllOf>
+      </xacml3:AnyOf>
+      <xacml3:AnyOf>
+        <xacml3:AllOf>
+          <xacml3:Match MatchId="urn:oasis:names:tc:xacml:1.0:function:string-equal">
+            <xacml3:AttributeValue DataType="http://www.w3.org/2001/XMLSchema#string">sales_analyst_us</xacml3:AttributeValue>
+            <xacml3:AttributeDesignator AttributeId="urn:example:scn:subject:role" Category="urn:oasis:names:tc:xacml:1.0:subject-category:access-subject" DataType="http://www.w3.org/2001/XMLSchema#string" MustBePresent="false" />
+          </xacml3:Match>
+        </xacml3:AllOf>
+        <xacml3:AllOf>
+          <xacml3:Match MatchId="urn:oasis:names:tc:xacml:1.0:function:string-equal">
+            <xacml3:AttributeValue DataType="http://www.w3.org/2001/XMLSchema#string">sales_analyst_eu</xacml3:AttributeValue>
+            <xacml3:AttributeDesignator AttributeId="urn:example:scn:subject:role" Category="urn:oasis:names:tc:xacml:1.0:subject-category:access-subject" DataType="http://www.w3.org/2001/XMLSchema#string" MustBePresent="false" />
+          </xacml3:Match>
+        </xacml3:AllOf>
+      </xacml3:AnyOf>
+    </xacml3:Target>
+    <xacml3:Condition>
+      <xacml3:Apply FunctionId="urn:oasis:names:tc:xacml:1.0:function:double-less-than-or-equal">
+        <xacml3:Apply FunctionId="urn:oasis:names:tc:xacml:1.0:function:double-one-and-only">
+          <xacml3:AttributeDesignator AttributeId="urn:example:scn:tool-input:amount" Category="urn:example:scn:attribute-category:tool-input" DataType="http://www.w3.org/2001/XMLSchema#double" MustBePresent="false" />
+        </xacml3:Apply>
+        <xacml3:AttributeValue DataType="http://www.w3.org/2001/XMLSchema#double">500.0</xacml3:AttributeValue>
+      </xacml3:Apply>
+    </xacml3:Condition>
+  </xacml3:Rule>
+  <xacml3:Rule Effect="Permit" RuleId="https://sr.ht/~gheartsfield/a2x/alfa/ident/scn/agentPlane/A2finance">
+    <xacml3:Target>
+      <xacml3:AnyOf>
+        <xacml3:AllOf>
+          <xacml3:Match MatchId="urn:oasis:names:tc:xacml:1.0:function:string-equal">
+            <xacml3:AttributeValue DataType="http://www.w3.org/2001/XMLSchema#string">crm.issue_refund</xacml3:AttributeValue>
+            <xacml3:AttributeDesignator AttributeId="urn:example:scn:resource:tool-name" Category="urn:oasis:names:tc:xacml:3.0:attribute-category:resource" DataType="http://www.w3.org/2001/XMLSchema#string" MustBePresent="false" />
+          </xacml3:Match>
+          <xacml3:Match MatchId="urn:oasis:names:tc:xacml:1.0:function:string-equal">
+            <xacml3:AttributeValue DataType="http://www.w3.org/2001/XMLSchema#string">sales_assistant</xacml3:AttributeValue>
+            <xacml3:AttributeDesignator AttributeId="urn:example:scn:agent:id" Category="urn:oasis:names:tc:xacml:1.0:subject-category:intermediary-subject" DataType="http://www.w3.org/2001/XMLSchema#string" MustBePresent="false" />
+          </xacml3:Match>
+          <xacml3:Match MatchId="urn:oasis:names:tc:xacml:1.0:function:string-equal">
+            <xacml3:AttributeValue DataType="http://www.w3.org/2001/XMLSchema#string">finance_analyst</xacml3:AttributeValue>
+            <xacml3:AttributeDesignator AttributeId="urn:example:scn:subject:role" Category="urn:oasis:names:tc:xacml:1.0:subject-category:access-subject" DataType="http://www.w3.org/2001/XMLSchema#string" MustBePresent="false" />
+          </xacml3:Match>
+        </xacml3:AllOf>
+      </xacml3:AnyOf>
+    </xacml3:Target>
+    <xacml3:Condition>
+      <xacml3:Apply FunctionId="urn:oasis:names:tc:xacml:1.0:function:double-less-than-or-equal">
+        <xacml3:Apply FunctionId="urn:oasis:names:tc:xacml:1.0:function:double-one-and-only">
+          <xacml3:AttributeDesignator AttributeId="urn:example:scn:tool-input:amount" Category="urn:example:scn:attribute-category:tool-input" DataType="http://www.w3.org/2001/XMLSchema#double" MustBePresent="false" />
+        </xacml3:Apply>
+        <xacml3:AttributeValue DataType="http://www.w3.org/2001/XMLSchema#double">10000.0</xacml3:AttributeValue>
+      </xacml3:Apply>
+    </xacml3:Condition>
+  </xacml3:Rule>
+</xacml3:Policy>

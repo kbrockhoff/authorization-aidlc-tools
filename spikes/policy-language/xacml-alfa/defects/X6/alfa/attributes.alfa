@@ -1,0 +1,98 @@
+// Attribute dictionary for the reference scenario (spikes/policy-language/inputs/scenario.md).
+// Approximations (see findings.md):
+//  - classification / clearance are encoded as integer ranks: public=0, internal=1, confidential=2.
+//  - regions = ALL is the sentinel string "ALL" inside the regions bag.
+//  - tool annotations are resource attributes supplied by the PIP from the MCP tool manifest.
+//  - tool arguments live in a custom category (tool-input).
+namespace scn {
+
+  category toolInputCat = "urn:example:scn:attribute-category:tool-input"
+
+  // ---- access-subject (the end user, also on agent calls) ----
+  attribute role {
+    id = "urn:example:scn:subject:role"
+    type = string
+    category = subjectCat
+  }
+  attribute domains {
+    id = "urn:example:scn:subject:domains"
+    type = string
+    category = subjectCat
+  }
+  attribute clearanceRank {
+    id = "urn:example:scn:subject:clearance-rank"
+    type = integer
+    category = subjectCat
+  }
+  attribute regions {
+    id = "urn:example:scn:subject:regions"
+    type = string
+    category = subjectCat
+  }
+  attribute piiAccess {
+    id = "urn:example:scn:subject:pii-access"
+    type = boolean
+    category = subjectCat
+  }
+  attribute employment {
+    id = "urn:example:scn:subject:employment"
+    type = string
+    category = subjectCat
+  }
+  attribute canWrite {
+    id = "urn:example:scn:subject:can-write"
+    type = boolean
+    category = subjectCat
+  }
+
+  // ---- intermediary-subject (the agent) ----
+  attribute agentId {
+    id = "urn:example:scn:agent:id"
+    type = string
+    category = intermediarySubjectCat
+  }
+
+  // ---- resource ----
+  attribute resourceType {
+    id = "urn:example:scn:resource:type"
+    type = string
+    category = resourceCat
+  }
+  attribute domain {
+    id = "urn:example:scn:resource:domain"
+    type = string
+    category = resourceCat
+  }
+  attribute classRank {
+    id = "urn:example:scn:resource:classification-rank"
+    type = integer
+    category = resourceCat
+  }
+  attribute pii {
+    id = "urn:example:scn:resource:pii"
+    type = boolean
+    category = resourceCat
+  }
+  attribute rowRegion {
+    id = "urn:example:scn:resource:row-region"
+    type = string
+    category = resourceCat
+  }
+  attribute toolName {
+    id = "urn:example:scn:resource:tool-name"
+    type = string
+    category = resourceCat
+  }
+  attribute destructiveHint {
+    id = "urn:example:scn:resource:tool-destructive-hint"
+    type = boolean
+    category = resourceCat
+  }
+
+  // ---- tool input (arguments of the MCP tools/call) ----
+  attribute amount {
+    id = "urn:example:scn:tool-input:amount"
+    type = double
+    category = toolInputCat
+  }
+}

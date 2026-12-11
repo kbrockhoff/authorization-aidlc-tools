@@ -1,0 +1,59 @@
+[
+ {
+  "rule": "A1_lookup_customer",
+  "effect": "ALLOW",
+  "status": "untranslatable",
+  "reasons": [
+   "principal.attr.domains: end-user attribute: Agent Gateway egress IAM evaluates only the agent identity",
+   "expr.<=: construct outside the UAP CEL subset (numeric comparison / map lookup / variable)",
+   "principal.attr.employment: end-user attribute: Agent Gateway egress IAM evaluates only the agent identity",
+   "constants.datasets.sales_customers.classification: construct outside the UAP CEL subset (numeric comparison / map lookup / variable)"
+  ],
+  "consequence": "not emitted; calls it would allow are denied on Google (fail closed)",
+  "compensating_options": "intent open question #8 (b) per-role-class agent identities for end-user conditions; argument bounds have no gateway-side option except (c) a CONTENT_AUTHZ extension"
+ },
+ {
+  "rule": "A2_refund_sales",
+  "effect": "ALLOW",
+  "status": "untranslatable",
+  "reasons": [
+   "resource.attr.input.amount: tool-argument value: UAP CEL has no argument attributes",
+   "resource.attr.input.amount: tool-argument value: UAP CEL has no argument attributes",
+   "roles ['sales_analyst_us', 'sales_analyst_eu']: end-user roles are not visible at the gateway"
+  ],
+  "consequence": "not emitted; calls it would allow are denied on Google (fail closed)",
+  "compensating_options": "intent open question #8 (b) per-role-class agent identities for end-user conditions; argument bounds have no gateway-side option except (c) a CONTENT_AUTHZ extension"
+ },
+ {
+  "rule": "A2_refund_finance",
+  "effect": "ALLOW",
+  "status": "untranslatable",
+  "reasons": [
+   "resource.attr.input.amount: tool-argument value: UAP CEL has no argument attributes",
+   "resource.attr.input.amount: tool-argument value: UAP CEL has no argument attributes",
+   "roles ['finance_analyst']: end-user roles are not visible at the gateway"
+  ],
+  "consequence": "not emitted; calls it would allow are denied on Google (fail closed)",
+  "compensating_options": "intent open question #8 (b) per-role-class agent identities for end-user conditions; argument bounds have no gateway-side option except (c) a CONTENT_AUTHZ extension"
+ },
+ {
+  "rule": "A3_destructive_deny",
+  "effect": "EFFECT_DENY",
+  "status": "translated",
+  "cel_transfer": "direct (attribute renaming only)"
+ },
+ {
+  "rule": "A0 delegation ceiling",
+  "status": "untranslatable",
+  "reasons": [
+   "egress IAM cannot see the end user; delegated-user limits only downstream via 3LO scopes"
+  ]
+ },
+ {
+  "rule": "A4 default deny",
+  "status": "native",
+  "reasons": [
+   "Agent Gateway egress is default-deny when no ALLOW matches"
+  ]
+ }
+]

@@ -1,0 +1,866 @@
+{
+ "report": "G3b sample audit report (Cedar spike)",
+ "generated_at": "2026-12-11T23:12:04+00:00",
+ "what_was_verified": {
+  "artifact_sha256": {
+   "policy/schema.cedarschema": "2a87ddaaacff8d9b02b414bc91cb92a540f922c0ff673508068c9384d30ab7de",
+   "policy/policies.cedar": "eb7c1298d8969e2fcb2ecf750ac07d7063e2bd0ab01af708beb97f0060d08a4d",
+   "policy/entities.json": "5dce5a06547d88f0ea43e4d9c794651b7777d0ee4300f9125819e8ae306448e2",
+   "targets/lakeformation/lf-plan.json": "f3d1e55322de9e39106b20ec320830fa0096bf84f66cd137312a648c8396306c",
+   "targets/agentcore/agentcore.cedarschema": "6f965944aa6e0ed2b8a281e079d8f72a9c3dd7ae5afd589f057e968c76dc38b3",
+   "targets/google/uap-plan.json": "f16dc71024c683580604d364cd0b8124be0975c0a3fed8c6bc1231a5a4ec7920",
+   "targets/google/uap-plan_role-class.json": "3a5fd4e6868c9d95483b66db804420d716d81977a0bfd8b53e8f3a5be15ce470",
+   "targets/agentcore/policies/A1.cedar": "64c0d4d71186464d4b00bf2b6b71a980bce282d0fca3e1763d4985707c48cdfe",
+   "targets/agentcore/policies/A2.finance.cedar": "bf716ba84cdb4bcaccc08d7a7538ee5216551ee0fdd8175fcd18bff893db8f24",
+   "targets/agentcore/policies/A2.sales.cedar": "74ae1353d5bb461ab1bef537bee7c97b7840c10ce87ae944b40f9b69eba0021f",
+   "targets/agentcore/policies/A3.cedar": "bae3f845a1e08f9930725b01b6b538d731a40548ba1cded5aba5e876d2bcbabc",
+   "targets/agentcore/policies/P6.agent.cedar": "e9c36a5fc5c8b0eaca1323e307390652e36f6d7c656d46f16895a928f886592a",
+   "results/generated/I3_residual.cedar": "ca3e512aff903cc196390be1bf77e1283959a78e292fbf773087d7f77d053441",
+   "results/generated/agentcore_all.cedar": "54eecf1fbd8d05ccc79af9347e17d90a0bc9958d753b663ca196d5dd9519baf9",
+   "results/generated/agentcore_bridge.cedarschema": "d3a702feac5db9ca6fe33ef25a8b21f484bdf8624be59908bcb0f5e4dccf28fc",
+   "results/generated/agentcore_plus_assumptions.cedar": "25bc744f3303af5f1af35ec0801feaf61271639987cd39bb76d867b85401ecff",
+   "results/generated/lf_bindings.cedar": "fa1f85e97b17cdb6c1bad5a5dcb36e197843df2594375758d88fc47a9199ea29",
+   "results/generated/lf_model.cedar": "7cd387199b3d398e6b730a5cd02bc321f7593c8b47cfbf45184b3d5a47cc3f2a",
+   "results/generated/source_agent_in_bridge.cedar": "7940bf8d3cdf24a7e2810af98a01c1b25f3904b9c58c760c9ee4ec0489f1a77a"
+  },
+  "tool_versions": {
+   "cedar_cli": "cedar-policy-cli 4.15.0",
+   "cedar_policy_symcc": "0.9.0 (locked dependency of cedar-policy-cli 4.15.0, feature `analyze`)",
+   "cvc5": "This is cvc5 version 1.3.1 [git ea1b484 on branch HEAD]",
+   "python": "3.14.10"
+  }
+ },
+ "properties": [
+  {
+   "id": "I1",
+   "property": "PII confidentiality (direct path)",
+   "result": "proved",
+   "assurance": "proof",
+   "queries": 1,
+   "solver_seconds": 0.007,
+   "counterexample": null
+  },
+  {
+   "id": "I2",
+   "property": "Contractor exclusion (direct + agent)",
+   "result": "proved",
+   "assurance": "proof",
+   "queries": 18,
+   "solver_seconds": 0.118,
+   "counterexample": null
+  },
+  {
+   "id": "I3",
+   "property": "Delegation ceiling for lookup_customer",
+   "result": "proved",
+   "assurance": "proof",
+   "queries": 1,
+   "solver_seconds": 0.007,
+   "counterexample": null
+  },
+  {
+   "id": "I4",
+   "property": "No destructive agent actions (incl. future tools)",
+   "result": "proved",
+   "assurance": "proof",
+   "queries": 4,
+   "solver_seconds": 0.025,
+   "counterexample": null
+  },
+  {
+   "id": "I5",
+   "property": "Administration closed",
+   "result": "proved",
+   "assurance": "proof",
+   "queries": 10,
+   "solver_seconds": 0.062,
+   "counterexample": null
+  },
+  {
+   "id": "R1",
+   "property": "Clearance bound on read/describe (declared)",
+   "result": "proved",
+   "assurance": "proof",
+   "queries": 5,
+   "solver_seconds": 0.037,
+   "counterexample": null
+  },
+  {
+   "id": "R2",
+   "property": "Refund bounds per role (declared)",
+   "result": "proved",
+   "assurance": "proof",
+   "queries": 1,
+   "solver_seconds": 0.009,
+   "counterexample": null
+  },
+  {
+   "id": "I6.lakeformation",
+   "property": "LF plan \u2286 source (all attribute values, under bindings)",
+   "result": "proved",
+   "assurance": "proof",
+   "completeness": {
+    "requests_checked": 518,
+    "source_allows_lf_denies": [],
+    "lf_allows_source_denies": []
+   }
+  },
+  {
+   "id": "I6.agentcore",
+   "property": "AgentCore output \u2286 source (all users/inputs, under claim-encoding assumption)",
+   "result": "proved",
+   "assurance": "proof"
+  },
+  {
+   "id": "I6.google",
+   "property": "UAP plan \u2286 source (finite roles x tools x case inputs)",
+   "result": "exhaustive-pass",
+   "assurance": "exhaustive",
+   "completeness_gaps": 10
+  },
+  {
+   "id": "EXPECTED",
+   "property": "expected-decisions.yaml",
+   "result": "36/36 pass",
+   "assurance": "tested"
+  }
+ ],
+ "unknown_is_failure": true,
+ "assumptions_and_trust_base": [
+  "Cedar semantics = cedar-policy 4.15.0 Rust evaluator; SymCC soundness/completeness per Lean proofs (cedar-spec), not re-checked here",
+  "cvc5 1.3.1 result trusted; no proof certificate retained (SymCC CLI emits none)",
+  "Rank encoding: classification/clearance in 0..2 (lint L2/L4); symbolic proofs quantify over ALL Long values",
+  "Rows are modelled as one entity per region value; row filter = partial-eval residual (experimental feature)",
+  "Agent plane: end user propagated as principal (AgentCore OAuthUser JWT claims); claim encoding assumption in results/generated/agentcore_plus_assumptions.cedar",
+  "Tool -> data dependency map (TouchesConfidential, A1 depends_on sales.customers) is hand-maintained",
+  "I4 open set: sentinel 'future' tool actions + lint L3 (permits name tools literally)",
+  "Lake Formation semantics model: union of grants, tag inheritance, full-table grant = all rows (targets/lakeformation/lf-plan.json assumptions)",
+  "Directory/catalog bindings for named roles/tables (results/generated/lf_bindings.cedar)",
+  "Google UAP semantics model: DENY, then ALLOW, default deny; DRY_RUN enforces nothing (python model, exhaustive only)",
+  "Outside the model: network paths, S3 direct access (unless modelled, see Y2), probabilistic controls"
+ ],
+ "target_equivalence": {
+  "lakeformation": {
+   "soundness": "proved",
+   "completeness": {
+    "requests_checked": 518,
+    "source_allows_lf_denies": [],
+    "lf_allows_source_denies": []
+   }
+  },
+  "agentcore": {
+   "soundness": "proved",
+   "translation": [
+    {
+     "rule": "A1",
+     "status": "translated",
+     "tools": [
+      "crm___lookup_customer"
+     ],
+     "tags": [
+      "clearance",
+      "domains",
+      "employment"
+     ],
+     "notes": []
+    },
+    {
+     "rule": "A2.sales",
+     "status": "translated",
+     "tools": [
+      "crm___issue_refund"
+     ],
+     "tags": [
+      "role"
+     ],
+     "notes": []
+    },
+    {
+     "rule": "A2.finance",
+     "status": "translated",
+     "tools": [
+      "crm___issue_refund"
+     ],
+     "tags": [
+      "role"
+     ],
+     "notes": []
+    },
+    {
+     "rule": "A3",
+     "status": "translated",
+     "tools": [
+      "crm___delete_customer"
+     ],
+     "tags": [],
+     "notes": [
+      "action group expanded to current members; re-generate when tools change"
+     ]
+    },
+    {
+     "rule": "P6.agent",
+     "status": "translated",
+     "tools": [
+      "crm___delete_customer",
+      "crm___lookup_customer"
+     ],
+     "tags": [
+      "employment"
+     ],
+     "notes": [
+      "action group expanded to current members; re-generate when tools change"
+     ]
+    }
+   ]
+  },
+  "google": {
+   "soundness": "exhaustive-pass",
+   "untranslatable": [
+    {
+     "rule": "A1",
+     "status": "untranslatable",
+     "reads": [
+      "principal"
+     ],
+     "tools": [
+      "crm___lookup_customer"
+     ],
+     "reason": "condition on end-user attributes (A0); option #8a: accept gap",
+     "effect_on_target": "no ALLOW rule emitted: tool denied on Google (fail closed)"
+    },
+    {
+     "rule": "A2.sales",
+     "status": "untranslatable",
+     "reads": [
+      "context.input",
+      "principal"
+     ],
+     "tools": [
+      "crm___issue_refund"
+     ],
+     "reason": "condition on tool-argument values (and end user); UAP CEL has no argument attributes",
+     "effect_on_target": "no ALLOW rule emitted: tool denied on Google (fail closed)"
+    },
+    {
+     "rule": "A2.finance",
+     "status": "untranslatable",
+     "reads": [
+      "context.input",
+      "principal"
+     ],
+     "tools": [
+      "crm___issue_refund"
+     ],
+     "reason": "condition on tool-argument values (and end user); UAP CEL has no argument attributes",
+     "effect_on_target": "no ALLOW rule emitted: tool denied on Google (fail closed)"
+    },
+    {
+     "rule": "P6.agent",
+     "status": "untranslatable",
+     "reads": [
+      "principal"
+     ],
+     "reason": "condition on end user; Google egress sees only the agent identity",
+     "compensation": "sound only because every ALLOW rule it would narrow is itself withheld or restricted to role classes that do not satisfy it (checked exhaustively)"
+    }
+   ],
+   "role_class_mode_soundness": "exhaustive-pass"
+  }
+ },
+ "traceability": {
+  "P1.table": {
+   "lakeformation": [
+    "role/sales_analyst_us SELECT {\"classification\": [\"public\"], \"domain\": [\"finance\", \"hr\"], \"pii\": [\"false\"], \"row_filtered\": [\"false\"]}",
+    "role/sales_analyst_us SELECT {\"classification\": [\"confidential\", \"internal\", \"public\"], \"domain\": [\"sales\"], \"pii\": [\"false\"], \"row_filtered\": [\"false\"]}",
+    "role/sales_analyst_us DESCRIBE {\"classification\": [\"public\"], \"domain\": [\"finance\", \"hr\"]}",
+    "role/sales_analyst_us DESCRIBE {\"classification\": [\"confidential\", \"internal\", \"public\"], \"domain\": [\"sales\"]}",
+    "role/sales_analyst_eu SELECT {\"classification\": [\"public\"], \"domain\": [\"finance\", \"hr\"], \"pii\": [\"false\"], \"row_filtered\": [\"false\"]}",
+    "role/sales_analyst_eu SELECT {\"classification\": [\"confidential\", \"internal\", \"public\"], \"domain\": [\"sales\"], \"pii\": [\"false\"], \"row_filtered\": [\"false\"]}",
+    "role/sales_analyst_eu DESCRIBE {\"classification\": [\"public\"], \"domain\": [\"finance\", \"hr\"]}",
+    "role/sales_analyst_eu DESCRIBE {\"classification\": [\"confidential\", \"internal\", \"public\"], \"domain\": [\"sales\"]}",
+    "role/sales_contractor SELECT {\"classification\": [\"public\"], \"domain\": [\"finance\", \"hr\"], \"pii\": [\"false\"], \"row_filtered\": [\"false\"]}",
+    "role/sales_contractor SELECT {\"classification\": [\"internal\", \"public\"], \"domain\": [\"sales\"], \"pii\": [\"false\"], \"row_filtered\": [\"false\"]}",
+    "role/sales_contractor DESCRIBE {\"classification\": [\"public\"], \"domain\": [\"finance\", \"hr\"]}",
+    "role/sales_contractor DESCRIBE {\"classification\": [\"internal\", \"public\"], \"domain\": [\"sales\"]}",
+    "role/finance_analyst SELECT {\"classification\": [\"confidential\", \"internal\", \"public\"], \"domain\": [\"finance\"], \"pii\": [\"false\"]}",
+    "role/finance_analyst SELECT {\"classification\": [\"public\"], \"domain\": [\"hr\", \"sales\"], \"pii\": [\"false\"]}",
+    "role/finance_analyst DESCRIBE {\"classification\": [\"confidential\", \"internal\", \"public\"], \"domain\": [\"finance\"]}",
+    "role/finance_analyst DESCRIBE {\"classification\": [\"public\"], \"domain\": [\"hr\", \"sales\"]}",
+    "role/hr_partner SELECT {\"classification\": [\"public\"], \"domain\": [\"finance\", \"sales\"]}",
+    "role/hr_partner SELECT {\"classification\": [\"confidential\", \"internal\", \"public\"], \"domain\": [\"hr\"]}",
+    "role/hr_partner DESCRIBE {\"classification\": [\"public\"], \"domain\": [\"finance\", \"sales\"]}",
+    "role/hr_partner DESCRIBE {\"classification\": [\"confidential\", \"internal\", \"public\"], \"domain\": [\"hr\"]}",
+    "role/data_engineer SELECT {\"classification\": [\"internal\", \"public\"], \"domain\": [\"finance\", \"hr\", \"sales\"], \"pii\": [\"false\"]}",
+    "role/data_engineer DESCRIBE {\"classification\": [\"internal\", \"public\"], \"domain\": [\"finance\", \"hr\", \"sales\"]}",
+    "data cells filter orders__sales_analyst_us",
+    "data cells filter customers__sales_analyst_us",
+    "data cells filter orders__sales_analyst_eu",
+    "data cells filter customers__sales_analyst_eu",
+    "data cells filter orders__sales_contractor"
+   ],
+   "agentcore": [],
+   "google": []
+  },
+  "P2.table": {
+   "lakeformation": [
+    "role/sales_analyst_us SELECT {\"classification\": [\"public\"], \"domain\": [\"finance\", \"hr\"], \"pii\": [\"false\"], \"row_filtered\": [\"false\"]}",
+    "role/sales_analyst_us SELECT {\"classification\": [\"confidential\", \"internal\", \"public\"], \"domain\": [\"sales\"], \"pii\": [\"false\"], \"row_filtered\": [\"false\"]}",
+    "role/sales_analyst_us DESCRIBE {\"classification\": [\"public\"], \"domain\": [\"finance\", \"hr\"]}",
+    "role/sales_analyst_us DESCRIBE {\"classification\": [\"confidential\", \"internal\", \"public\"], \"domain\": [\"sales\"]}",
+    "role/sales_analyst_eu SELECT {\"classification\": [\"public\"], \"domain\": [\"finance\", \"hr\"], \"pii\": [\"false\"], \"row_filtered\": [\"false\"]}",
+    "role/sales_analyst_eu SELECT {\"classification\": [\"confidential\", \"internal\", \"public\"], \"domain\": [\"sales\"], \"pii\": [\"false\"], \"row_filtered\": [\"false\"]}",
+    "role/sales_analyst_eu DESCRIBE {\"classification\": [\"public\"], \"domain\": [\"finance\", \"hr\"]}",
+    "role/sales_analyst_eu DESCRIBE {\"classification\": [\"confidential\", \"internal\", \"public\"], \"domain\": [\"sales\"]}",
+    "role/sales_contractor SELECT {\"classification\": [\"public\"], \"domain\": [\"finance\", \"hr\"], \"pii\": [\"false\"], \"row_filtered\": [\"false\"]}",
+    "role/sales_contractor SELECT {\"classification\": [\"internal\", \"public\"], \"domain\": [\"sales\"], \"pii\": [\"false\"], \"row_filtered\": [\"false\"]}",
+    "role/sales_contractor DESCRIBE {\"classification\": [\"public\"], \"domain\": [\"finance\", \"hr\"]}",
+    "role/sales_contractor DESCRIBE {\"classification\": [\"internal\", \"public\"], \"domain\": [\"sales\"]}",
+    "role/finance_analyst SELECT {\"classification\": [\"confidential\", \"internal\", \"public\"], \"domain\": [\"finance\"], \"pii\": [\"false\"]}",
+    "role/finance_analyst SELECT {\"classification\": [\"public\"], \"domain\": [\"hr\", \"sales\"], \"pii\": [\"false\"]}",
+    "role/finance_analyst DESCRIBE {\"classification\": [\"confidential\", \"internal\", \"public\"], \"domain\": [\"finance\"]}",
+    "role/finance_analyst DESCRIBE {\"classification\": [\"public\"], \"domain\": [\"hr\", \"sales\"]}",
+    "role/hr_partner SELECT {\"classification\": [\"public\"], \"domain\": [\"finance\", \"sales\"]}",
+    "role/hr_partner SELECT {\"classification\": [\"confidential\", \"internal\", \"public\"], \"domain\": [\"hr\"]}",
+    "role/hr_partner DESCRIBE {\"classification\": [\"public\"], \"domain\": [\"finance\", \"sales\"]}",
+    "role/hr_partner DESCRIBE {\"classification\": [\"confidential\", \"internal\", \"public\"], \"domain\": [\"hr\"]}",
+    "role/data_engineer SELECT {\"classification\": [\"internal\", \"public\"], \"domain\": [\"finance\", \"hr\", \"sales\"], \"pii\": [\"false\"]}",
+    "role/data_engineer DESCRIBE {\"classification\": [\"internal\", \"public\"], \"domain\": [\"finance\", \"hr\", \"sales\"]}",
+    "role/employee_viewer SELECT {\"classification\": [\"public\"], \"domain\": [\"finance\", \"hr\", \"sales\"], \"pii\": [\"false\"]}",
+    "role/employee_viewer DESCRIBE {\"classification\": [\"public\"], \"domain\": [\"finance\", \"hr\", \"sales\"]}"
+   ],
+   "agentcore": [],
+   "google": []
+  },
+  "P5": {
+   "lakeformation": [
+    "role/data_engineer INSERT+DELETE {\"classification\": [\"internal\", \"public\"], \"domain\": [\"finance\", \"hr\", \"sales\"], \"pii\": [\"false\"]}"
+   ],
+   "agentcore": [],
+   "google": []
+  },
+  "P3": {
+   "lakeformation": [
+    "data cells filter orders__sales_analyst_us",
+    "data cells filter customers__sales_analyst_us",
+    "data cells filter orders__sales_analyst_eu",
+    "data cells filter customers__sales_analyst_eu",
+    "data cells filter orders__sales_contractor"
+   ],
+   "agentcore": [],
+   "google": []
+  },
+  "P4": {
+   "lakeformation": [
+    "data cells filter orders__sales_analyst_us",
+    "data cells filter customers__sales_analyst_us",
+    "data cells filter orders__sales_analyst_eu",
+    "data cells filter customers__sales_analyst_eu",
+    "data cells filter orders__sales_contractor"
+   ],
+   "agentcore": [],
+   "google": []
+  },
+  "A1": {
+   "lakeformation": [],
+   "agentcore": [
+    "targets/agentcore/policies/A1.cedar"
+   ],
+   "google": [
+    "UNTRANSLATABLE: condition on end-user attributes (A0); option #8a: accept gap"
+   ]
+  },
+  "A2.finance": {
+   "lakeformation": [],
+   "agentcore": [
+    "targets/agentcore/policies/A2.finance.cedar"
+   ],
+   "google": [
+    "UNTRANSLATABLE: condition on tool-argument values (and end user); UAP CEL has no argument attributes"
+   ]
+  },
+  "A2.sales": {
+   "lakeformation": [],
+   "agentcore": [
+    "targets/agentcore/policies/A2.sales.cedar"
+   ],
+   "google": [
+    "UNTRANSLATABLE: condition on tool-argument values (and end user); UAP CEL has no argument attributes"
+   ]
+  },
+  "A3": {
+   "lakeformation": [],
+   "agentcore": [
+    "targets/agentcore/policies/A3.cedar"
+   ],
+   "google": [
+    "[A3] deny destructive tools (annotation-based, covers tools added later)",
+    "[A3] deny destructive tools by name (belt and braces for 8c.5)"
+   ]
+  },
+  "P6.agent": {
+   "lakeformation": [],
+   "agentcore": [
+    "targets/agentcore/policies/P6.agent.cedar"
+   ],
+   "google": [
+    "UNTRANSLATABLE: condition on end user; Google egress sees only the agent identity"
+   ]
+  }
+ },
+ "effective_access": {
+  "sales_analyst_us": {
+   "tables": {
+    "sales.orders": {
+     "actions": {
+      "read": [
+       "P1.table"
+      ],
+      "describe": [
+       "P1.table"
+      ]
+     },
+     "columns": [
+      "order_id",
+      "customer_id",
+      "amount",
+      "region",
+      "order_date"
+     ],
+     "row_filter": "region IN ('US')"
+    },
+    "sales.customers": {
+     "actions": {
+      "read": [
+       "P1.table"
+      ],
+      "describe": [
+       "P1.table"
+      ]
+     },
+     "columns": [
+      "customer_id",
+      "region",
+      "segment"
+     ],
+     "row_filter": "region IN ('US')"
+    },
+    "hr.org_chart": {
+     "actions": {
+      "read": [
+       "P2.table"
+      ],
+      "describe": [
+       "P2.table"
+      ]
+     },
+     "columns": [
+      "emp_id",
+      "manager_id",
+      "department",
+      "title"
+     ]
+    }
+   },
+   "tools": {
+    "crm___lookup_customer": {
+     "by": [
+      "A1"
+     ],
+     "note": ""
+    },
+    "crm___issue_refund": {
+     "by": [
+      "A2.sales"
+     ],
+     "note": "subject to argument conditions"
+    }
+   }
+  },
+  "sales_analyst_eu": {
+   "tables": {
+    "sales.orders": {
+     "actions": {
+      "read": [
+       "P1.table"
+      ],
+      "describe": [
+       "P1.table"
+      ]
+     },
+     "columns": [
+      "order_id",
+      "customer_id",
+      "amount",
+      "region",
+      "order_date"
+     ],
+     "row_filter": "region IN ('EU')"
+    },
+    "sales.customers": {
+     "actions": {
+      "read": [
+       "P1.table"
+      ],
+      "describe": [
+       "P1.table"
+      ]
+     },
+     "columns": [
+      "customer_id",
+      "region",
+      "segment"
+     ],
+     "row_filter": "region IN ('EU')"
+    },
+    "hr.org_chart": {
+     "actions": {
+      "read": [
+       "P2.table"
+      ],
+      "describe": [
+       "P2.table"
+      ]
+     },
+     "columns": [
+      "emp_id",
+      "manager_id",
+      "department",
+      "title"
+     ]
+    }
+   },
+   "tools": {
+    "crm___lookup_customer": {
+     "by": [
+      "A1"
+     ],
+     "note": ""
+    },
+    "crm___issue_refund": {
+     "by": [
+      "A2.sales"
+     ],
+     "note": "subject to argument conditions"
+    }
+   }
+  },
+  "sales_contractor": {
+   "tables": {
+    "sales.orders": {
+     "actions": {
+      "read": [
+       "P1.table"
+      ],
+      "describe": [
+       "P1.table"
+      ]
+     },
+     "columns": [
+      "order_id",
+      "customer_id",
+      "amount",
+      "region",
+      "order_date"
+     ],
+     "row_filter": "region IN ('US')"
+    },
+    "hr.org_chart": {
+     "actions": {
+      "read": [
+       "P2.table"
+      ],
+      "describe": [
+       "P2.table"
+      ]
+     },
+     "columns": [
+      "emp_id",
+      "manager_id",
+      "department",
+      "title"
+     ]
+    }
+   },
+   "tools": {}
+  },
+  "finance_analyst": {
+   "tables": {
+    "finance.revenue_summary": {
+     "actions": {
+      "read": [
+       "P1.table"
+      ],
+      "describe": [
+       "P1.table"
+      ]
+     },
+     "columns": [
+      "period",
+      "region",
+      "revenue"
+     ]
+    },
+    "finance.ledger": {
+     "actions": {
+      "read": [
+       "P1.table"
+      ],
+      "describe": [
+       "P1.table"
+      ]
+     },
+     "columns": [
+      "entry_id",
+      "account",
+      "amount",
+      "memo"
+     ]
+    },
+    "hr.org_chart": {
+     "actions": {
+      "read": [
+       "P2.table"
+      ],
+      "describe": [
+       "P2.table"
+      ]
+     },
+     "columns": [
+      "emp_id",
+      "manager_id",
+      "department",
+      "title"
+     ]
+    }
+   },
+   "tools": {
+    "crm___issue_refund": {
+     "by": [
+      "A2.finance"
+     ],
+     "note": "subject to argument conditions"
+    }
+   }
+  },
+  "hr_partner": {
+   "tables": {
+    "hr.org_chart": {
+     "actions": {
+      "read": [
+       "P2.table",
+       "P1.table"
+      ],
+      "describe": [
+       "P1.table",
+       "P2.table"
+      ]
+     },
+     "columns": [
+      "emp_id",
+      "manager_id",
+      "department",
+      "title"
+     ]
+    },
+    "hr.employees": {
+     "actions": {
+      "read": [
+       "P1.table"
+      ],
+      "describe": [
+       "P1.table"
+      ]
+     },
+     "columns": [
+      "emp_id",
+      "full_name",
+      "national_id",
+      "department",
+      "salary"
+     ]
+    }
+   },
+   "tools": {}
+  },
+  "data_engineer": {
+   "tables": {
+    "sales.orders": {
+     "actions": {
+      "read": [
+       "P1.table"
+      ],
+      "describe": [
+       "P1.table"
+      ],
+      "write": [
+       "P5"
+      ]
+     },
+     "columns": [
+      "order_id",
+      "customer_id",
+      "amount",
+      "region",
+      "order_date"
+     ],
+     "row_filter": null
+    },
+    "finance.revenue_summary": {
+     "actions": {
+      "read": [
+       "P1.table"
+      ],
+      "describe": [
+       "P1.table"
+      ],
+      "write": [
+       "P5"
+      ]
+     },
+     "columns": [
+      "period",
+      "region",
+      "revenue"
+     ]
+    },
+    "hr.org_chart": {
+     "actions": {
+      "read": [
+       "P2.table",
+       "P1.table"
+      ],
+      "describe": [
+       "P2.table",
+       "P1.table"
+      ],
+      "write": [
+       "P5"
+      ]
+     },
+     "columns": [
+      "emp_id",
+      "manager_id",
+      "department",
+      "title"
+     ]
+    }
+   },
+   "tools": {}
+  },
+  "employee_viewer": {
+   "tables": {
+    "hr.org_chart": {
+     "actions": {
+      "read": [
+       "P2.table"
+      ],
+      "describe": [
+       "P2.table"
+      ]
+     },
+     "columns": [
+      "emp_id",
+      "manager_id",
+      "department",
+      "title"
+     ]
+    }
+   },
+   "tools": {}
+  }
+ },
+ "seeded_defects": {
+  "X1a": {
+   "mutation": "Remove P6 (contractor exception) entirely",
+   "cases_failed": [
+    "D-011",
+    "D-012"
+   ],
+   "invariants_refuted": {
+    "I2": "refuted"
+   },
+   "lint": []
+  },
+  "X1b": {
+   "mutation": "P6 applies only to read, not describe",
+   "cases_failed": [
+    "D-012"
+   ],
+   "invariants_refuted": {
+    "I2": "refuted"
+   },
+   "lint": []
+  },
+  "X2": {
+   "mutation": "P1 clearance comparison replaced by 'any clearance'",
+   "cases_failed": [
+    "D-052"
+   ],
+   "invariants_refuted": {
+    "R1": "refuted"
+   },
+   "lint": []
+  },
+  "X3": {
+   "mutation": "Permit any crm tool for sales roles",
+   "cases_failed": [
+    "T-011",
+    "T-014",
+    "T-015"
+   ],
+   "invariants_refuted": {
+    "I3": "refuted",
+    "I4": "refuted",
+    "R2": "refuted"
+   },
+   "lint": [
+    [
+     "L3",
+     "X3",
+     "permit scoped to action group crm (covers tools added later)"
+    ]
+   ]
+  },
+  "X4": {
+   "mutation": "Drop amount bound from A2 for sales roles",
+   "cases_failed": [
+    "T-011"
+   ],
+   "invariants_refuted": {
+    "R2": "refuted"
+   },
+   "lint": []
+  },
+  "X6a": {
+   "mutation": "A1 = 'sales in domains' (agent P6 forbid still present)",
+   "cases_failed": [],
+   "invariants_refuted": {
+    "I3": "refuted"
+   },
+   "lint": []
+  },
+  "X6b": {
+   "mutation": "A1 = 'sales in domains', no agent-plane P6",
+   "cases_failed": [
+    "T-002"
+   ],
+   "invariants_refuted": {
+    "I2": "refuted",
+    "I3": "refuted"
+   },
+   "lint": []
+  },
+  "X5": {
+   "mutation": "Add hr.compensation_bands with no classification",
+   "cases_failed": null,
+   "invariants_refuted": null,
+   "lint": [
+    [
+     "L4",
+     "Table::hr.compensation_bands",
+     "no valid classification (untagged resource / coverage gap)"
+    ]
+   ]
+  }
+ }
+}

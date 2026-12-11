@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MCP tool call. Resource id = '<server>.<tool>'. The PEP (gateway adapter) normalises MCP annotations so both hints are always present.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["server", "agent", "annotations", "input"],
+  "properties": {
+    "server": {"type": "string"},
+    "agent":  {"type": "string"},
+    "annotations": {
+      "type": "object",
+      "required": ["read_only_hint", "destructive_hint"],
+      "properties": {
+        "read_only_hint":   {"type": "boolean"},
+        "destructive_hint": {"type": "boolean"}
+      }
+    },
+    "input": {"type": "object"}
+  }
+}

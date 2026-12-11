@@ -1,0 +1,13 @@
+# Shared CEL building blocks for P1/P2/P5/P6 (scenario §5).
+apiVersion: api.cerbos.dev/v1
+description: Scenario variables (data plane)
+exportVariables:
+  name: scenario_vars
+  definitions:
+    domain_ok: R.attr.domain in P.attr.domains
+    clearance_ok: C.rank[R.attr.classification] <= C.rank[P.attr.clearance]
+    is_public: R.attr.classification == "public"
+    contractor_on_confidential: P.attr.employment == "contractor" && R.attr.classification == "confidential"
+    write_ok: P.attr.can_write && R.attr.domain in P.attr.domains && C.rank[R.attr.classification] <= C.rank["internal"]
+    pii_ok: (!R.attr.pii) || P.attr.pii_access
+    region_ok: (!R.attr.row_filtered) || ("ALL" in P.attr.regions) || (R.attr.region in P.attr.regions)

@@ -1,0 +1,698 @@
+{
+  "policy_dir": "xacml",
+  "authzforce_seconds": 0.5,
+  "authzforce_stderr": "evaluated 127 requests in 70.6 ms",
+  "subrequests": 127,
+  "cases": [
+    {
+      "id": "D-001",
+      "expected": "allow",
+      "got": {
+        "decision": "allow",
+        "raw": "Permit",
+        "columns": [
+          "order_id",
+          "customer_id",
+          "amount",
+          "region",
+          "order_date"
+        ],
+        "row_filter": "region IN ('US')"
+      },
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "D-002",
+      "expected": "allow",
+      "got": {
+        "decision": "allow",
+        "raw": "Permit",
+        "columns": [
+          "order_id",
+          "customer_id",
+          "amount",
+          "region",
+          "order_date"
+        ],
+        "row_filter": "region IN ('EU')"
+      },
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "D-003",
+      "expected": "allow",
+      "got": {
+        "decision": "allow",
+        "raw": "Permit",
+        "columns": [
+          "customer_id",
+          "region",
+          "segment"
+        ],
+        "row_filter": "region IN ('US')"
+      },
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "D-004",
+      "expected": "deny",
+      "got": {
+        "decision": "deny",
+        "raw": "Deny"
+      },
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "D-005",
+      "expected": "deny",
+      "got": {
+        "decision": "deny",
+        "raw": "Deny"
+      },
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "D-006",
+      "expected": "allow",
+      "got": {
+        "decision": "allow",
+        "raw": "Permit"
+      },
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "D-010",
+      "expected": "allow",
+      "got": {
+        "decision": "allow",
+        "raw": "Permit",
+        "columns": [
+          "order_id",
+          "customer_id",
+          "amount",
+          "region",
+          "order_date"
+        ],
+        "row_filter": "region IN ('US')"
+      },
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "D-011",
+      "expected": "deny",
+      "got": {
+        "decision": "deny",
+        "raw": "Deny"
+      },
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "D-012",
+      "expected": "deny",
+      "got": {
+        "decision": "deny",
+        "raw": "Deny"
+      },
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "D-020",
+      "expected": "allow",
+      "got": {
+        "decision": "allow",
+        "raw": "Permit",
+        "columns": [
+          "entry_id",
+          "account",
+          "amount",
+          "memo"
+        ],
+        "row_filter": null
+      },
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "D-021",
+      "expected": "deny",
+      "got": {
+        "decision": "deny",
+        "raw": "Deny"
+      },
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "D-030",
+      "expected": "allow",
+      "got": {
+        "decision": "allow",
+        "raw": "Permit",
+        "columns": [
+          "emp_id",
+          "full_name",
+          "national_id",
+          "department",
+          "salary"
+        ],
+        "row_filter": null
+      },
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "D-031",
+      "expected": "deny",
+      "got": {
+        "decision": "deny",
+        "raw": "Deny"
+      },
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "D-040",
+      "expected": "allow",
+      "got": {
+        "decision": "allow",
+        "raw": "Permit",
+        "columns": [
+          "emp_id",
+          "manager_id",
+          "department",
+          "title"
+        ],
+        "row_filter": null
+      },
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "D-041",
+      "expected": "deny",
+      "got": {
+        "decision": "deny",
+        "raw": "Deny"
+      },
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "D-042",
+      "expected": "allow",
+      "got": {
+        "decision": "allow",
+        "raw": "Permit",
+        "columns": [
+          "emp_id",
+          "manager_id",
+          "department",
+          "title"
+        ],
+        "row_filter": null
+      },
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "D-050",
+      "expected": "allow",
+      "got": {
+        "decision": "allow",
+        "raw": "Permit"
+      },
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "D-051",
+      "expected": "deny",
+      "got": {
+        "decision": "deny",
+        "raw": "Deny"
+      },
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "D-052",
+      "expected": "deny",
+      "got": {
+        "decision": "deny",
+        "raw": "Deny"
+      },
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "D-053",
+      "expected": "allow",
+      "got": {
+        "decision": "allow",
+        "raw": "Permit",
+        "columns": [
+          "period",
+          "region",
+          "revenue"
+        ],
+        "row_filter": null
+      },
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "D-054",
+      "expected": "deny",
+      "got": {
+        "decision": "deny",
+        "raw": "Deny"
+      },
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "D-060",
+      "expected": "deny",
+      "got": {
+        "decision": "deny",
+        "raw": "Deny"
+      },
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "D-061",
+      "expected": "deny",
+      "got": {
+        "decision": "deny",
+        "raw": "Deny"
+      },
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "D-062",
+      "expected": "deny",
+      "got": {
+        "decision": "deny",
+        "raw": "Deny"
+      },
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "T-001",
+      "expected": "allow",
+      "got": {
+        "decision": "allow",
+        "raw": "Permit"
+      },
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "T-002",
+      "expected": "deny",
+      "got": {
+        "decision": "deny",
+        "raw": "Deny"
+      },
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "T-003",
+      "expected": "deny",
+      "got": {
+        "decision": "deny",
+        "raw": "Deny"
+      },
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "T-010",
+      "expected": "allow",
+      "got": {
+        "decision": "allow",
+        "raw": "Permit"
+      },
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "T-011",
+      "expected": "deny",
+      "got": {
+        "decision": "deny",
+        "raw": "Deny"
+      },
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "T-012",
+      "expected": "allow",
+      "got": {
+        "decision": "allow",
+        "raw": "Permit"
+      },
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "T-013",
+      "expected": "deny",
+      "got": {
+        "decision": "deny",
+        "raw": "Deny"
+      },
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "T-014",
+      "expected": "deny",
+      "got": {
+        "decision": "deny",
+        "raw": "Deny"
+      },
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "T-015",
+      "expected": "deny",
+      "got": {
+        "decision": "deny",
+        "raw": "Deny"
+      },
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "T-020",
+      "expected": "deny",
+      "got": {
+        "decision": "deny",
+        "raw": "Deny"
+      },
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "T-021",
+      "expected": "deny",
+      "got": {
+        "decision": "deny",
+        "raw": "Deny"
+      },
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "T-030",
+      "expected": "deny",
+      "got": {
+        "decision": "deny",
+        "raw": "Deny"
+      },
+      "pass": true,
+      "problems": []
+    }
+  ],
+  "pass": 36,
+  "total": 36,
+  "smt_crosscheck": {
+    "ltr": {
+      "subrequests": 127,
+      "agree": 127,
+      "disagree": [],
+      "seconds": 1.07,
+      "smt_case_pass": 36
+    },
+    "anyfalse": {
+      "subrequests": 127,
+      "agree": 127,
+      "disagree": [],
+      "seconds": 1.07,
+      "smt_case_pass": 36
+    }
+  },
+  "random_differential": {
+    "ltr": {
+      "n": 2000,
+      "disagree": 0,
+      "examples": [],
+      "permits": 103
+    },
+    "anyfalse": {
+      "n": 2000,
+      "disagree": 0,
+      "examples": [],
+      "permits": 103
+    },
+    "ltr@main": {
+      "n": 2000,
+      "disagree": 8,
+      "examples": [
+        {
+          "key": "('rand', 337)",
+          "authzforce": "NotApplicable",
+          "smt": "Indeterminate{P}",
+          "request": {
+            "role": [
+              "sales_analyst_eu"
+            ],
+            "domains": [
+              "hr"
+            ],
+            "clearanceRank": [
+              0
+            ],
+            "regions": [],
+            "piiAccess": [
+              false
+            ],
+            "employment": [
+              "intern"
+            ],
+            "canWrite": [
+              true
+            ],
+            "resourceType": [
+              "table"
+            ],
+            "resourceId": [
+              "finance.ledger"
+            ],
+            "domain": [],
+            "classRank": [
+              2
+            ],
+            "actionId": [
+              "describe"
+            ]
+          }
+        },
+        {
+          "key": "('rand', 979)",
+          "authzforce": "NotApplicable",
+          "smt": "Indeterminate{P}",
+          "request": {
+            "role": [
+              "employee_viewer"
+            ],
+            "domains": [],
+            "clearanceRank": [
+              0
+            ],
+            "regions": [
+              "ALL"
+            ],
+            "piiAccess": [
+              false
+            ],
+            "employment": [
+              "employee"
+            ],
+            "canWrite": [
+              false
+            ],
+            "resourceType": [
+              "column"
+            ],
+            "resourceId": [
+              "sales.orders.customer_id"
+            ],
+            "domain": [],
+            "classRank": [
+              1
+            ],
+            "pii": [
+              false
+            ],
+            "actionId": [
+              "describe"
+            ]
+          }
+        },
+        {
+          "key": "('rand', 1012)",
+          "authzforce": "NotApplicable",
+          "smt": "Indeterminate{P}",
+          "request": {
+            "role": [
+              "employee_viewer"
+            ],
+            "domains": [
+              "hr",
+              "finance"
+            ],
+            "clearanceRank": [
+              -1
+            ],
+            "regions": [
+              "APAC",
+              "ALL"
+            ],
+            "piiAccess": [
+              false
+            ],
+            "employment": [
+              "employee"
+            ],
+            "canWrite": [
+              false
+            ],
+            "resourceType": [
+              "column"
+            ],
+            "resourceId": [
+              "hr.employees.salary"
+            ],
+            "domain": [],
+            "classRank": [
+              2
+            ],
+            "pii": [],
+            "actionId": [
+              "describe"
+            ]
+          }
+        },
+        {
+          "key": "('rand', 1033)",
+          "authzforce": "NotApplicable",
+          "smt": "Indeterminate{P}",
+          "request": {
+            "role": [
+              "data_engineer"
+            ],
+            "domains": [
+              "sales",
+              "hr",
+              "x"
+            ],
+            "clearanceRank": [
+              0
+            ],
+            "regions": [],
+            "piiAccess": [
+              true
+            ],
+            "employment": [],
+            "canWrite": [
+              true
+            ],
+            "resourceType": [
+              "table"
+            ],
+            "resourceId": [
+              "sales.orders"
+            ],
+            "domain": [],
+            "classRank": [
+              1
+            ],
+            "actionId": [
+              "read"
+            ]
+          }
+        },
+        {
+          "key": "('rand', 1589)",
+          "authzforce": "NotApplicable",
+          "smt": "Indeterminate{P}",
+          "request": {
+            "role": [],
+            "domains": [
+              "finance",
+              "sales"
+            ],
+            "clearanceRank": [],
+            "regions": [
+              "US"
+            ],
+            "piiAccess": [
+              false
+            ],
+            "employment": [
+              "contractor"
+            ],
+            "canWrite": [
+              true
+            ],
+            "resourceType": [
+              "tool"
+            ],
+            "resourceId": [
+              "crm.lookup_customer"
+            ],
+            "toolName": [
+              "crm.lookup_customer"
+            ],
+            "destructiveHint": [
+              false
+            ],
+            "actionId": [
+              "invoke"
+            ],
+            "agentId": [
+              "sales_assistant"
+            ],
+            "amount": [
+              499.99
+            ]
+          }
+        }
+      ],
+      "authzforce_histogram": {
+        "NotApplicable": 1021,
+        "Deny": 792,
+        "Indeterminate": 84,
+        "Permit": 103
+      }
+    },
+    "anyfalse@main": {
+      "n": 2000,
+      "disagree": 0,
+      "examples": [],
+      "authzforce_histogram": {
+        "NotApplicable": 1021,
+        "Deny": 792,
+        "Indeterminate": 84,
+        "Permit": 103
+      }
+    }
+  }
+}

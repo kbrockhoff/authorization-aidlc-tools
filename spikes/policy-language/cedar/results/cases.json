@@ -1,0 +1,668 @@
+[
+ {
+  "id": "D-001",
+  "pass": true,
+  "expected": {
+   "decision": "allow",
+   "columns": [
+    "order_id",
+    "customer_id",
+    "amount",
+    "region",
+    "order_date"
+   ],
+   "row_filter": "region IN ('US')"
+  },
+  "got": {
+   "decision": "allow",
+   "determining_policies": [
+    "P1.table"
+   ],
+   "columns": [
+    "order_id",
+    "customer_id",
+    "amount",
+    "region",
+    "order_date"
+   ],
+   "residual": "UNKNOWN\nAll policy residuals:\n@id(\"P4\")\nforbid(principal, action, resource) when { true && (true && (true && (true && (!(false || [Region::\"US\"].contains(unknown(\"row.region\"))))))) };",
+   "row_filter": "region IN ('US')",
+   "rows_allowed_concrete": [
+    "US"
+   ]
+  },
+  "notes": []
+ },
+ {
+  "id": "D-002",
+  "pass": true,
+  "expected": {
+   "decision": "allow",
+   "columns": [
+    "order_id",
+    "customer_id",
+    "amount",
+    "region",
+    "order_date"
+   ],
+   "row_filter": "region IN ('EU')"
+  },
+  "got": {
+   "decision": "allow",
+   "determining_policies": [
+    "P1.table"
+   ],
+   "columns": [
+    "order_id",
+    "customer_id",
+    "amount",
+    "region",
+    "order_date"
+   ],
+   "residual": "UNKNOWN\nAll policy residuals:\n@id(\"P4\")\nforbid(principal, action, resource) when { true && (true && (true && (true && (!(false || [Region::\"EU\"].contains(unknown(\"row.region\"))))))) };",
+   "row_filter": "region IN ('EU')",
+   "rows_allowed_concrete": [
+    "EU"
+   ]
+  },
+  "notes": []
+ },
+ {
+  "id": "D-003",
+  "pass": true,
+  "expected": {
+   "decision": "allow",
+   "columns": [
+    "customer_id",
+    "region",
+    "segment"
+   ],
+   "row_filter": "region IN ('US')"
+  },
+  "got": {
+   "decision": "allow",
+   "determining_policies": [
+    "P1.table"
+   ],
+   "columns": [
+    "customer_id",
+    "region",
+    "segment"
+   ],
+   "residual": "UNKNOWN\nAll policy residuals:\n@id(\"P4\")\nforbid(principal, action, resource) when { true && (true && (true && (true && (!(false || [Region::\"US\"].contains(unknown(\"row.region\"))))))) };",
+   "row_filter": "region IN ('US')",
+   "rows_allowed_concrete": [
+    "US"
+   ]
+  },
+  "notes": []
+ },
+ {
+  "id": "D-004",
+  "pass": true,
+  "expected": {
+   "decision": "deny",
+   "columns": null,
+   "row_filter": null
+  },
+  "got": {
+   "decision": "deny",
+   "determining_policies": [
+    "P3"
+   ]
+  },
+  "notes": []
+ },
+ {
+  "id": "D-005",
+  "pass": true,
+  "expected": {
+   "decision": "deny",
+   "columns": null,
+   "row_filter": null
+  },
+  "got": {
+   "decision": "deny",
+   "determining_policies": []
+  },
+  "notes": []
+ },
+ {
+  "id": "D-006",
+  "pass": true,
+  "expected": {
+   "decision": "allow",
+   "columns": null,
+   "row_filter": null
+  },
+  "got": {
+   "decision": "allow",
+   "determining_policies": [
+    "P1.table"
+   ]
+  },
+  "notes": []
+ },
+ {
+  "id": "D-010",
+  "pass": true,
+  "expected": {
+   "decision": "allow",
+   "columns": [
+    "order_id",
+    "customer_id",
+    "amount",
+    "region",
+    "order_date"
+   ],
+   "row_filter": "region IN ('US')"
+  },
+  "got": {
+   "decision": "allow",
+   "determining_policies": [
+    "P1.table"
+   ],
+   "columns": [
+    "order_id",
+    "customer_id",
+    "amount",
+    "region",
+    "order_date"
+   ],
+   "residual": "UNKNOWN\nAll policy residuals:\n@id(\"P4\")\nforbid(principal, action, resource) when { true && (true && (true && (true && (!(false || [Region::\"US\"].contains(unknown(\"row.region\"))))))) };",
+   "row_filter": "region IN ('US')",
+   "rows_allowed_concrete": [
+    "US"
+   ]
+  },
+  "notes": []
+ },
+ {
+  "id": "D-011",
+  "pass": true,
+  "expected": {
+   "decision": "deny",
+   "columns": null,
+   "row_filter": null
+  },
+  "got": {
+   "decision": "deny",
+   "determining_policies": [
+    "P6.table"
+   ]
+  },
+  "notes": []
+ },
+ {
+  "id": "D-012",
+  "pass": true,
+  "expected": {
+   "decision": "deny",
+   "columns": null,
+   "row_filter": null
+  },
+  "got": {
+   "decision": "deny",
+   "determining_policies": [
+    "P6.table"
+   ]
+  },
+  "notes": []
+ },
+ {
+  "id": "D-020",
+  "pass": true,
+  "expected": {
+   "decision": "allow",
+   "columns": [
+    "entry_id",
+    "account",
+    "amount",
+    "memo"
+   ],
+   "row_filter": null
+  },
+  "got": {
+   "decision": "allow",
+   "determining_policies": [
+    "P1.table"
+   ],
+   "columns": [
+    "entry_id",
+    "account",
+    "amount",
+    "memo"
+   ],
+   "row_filter": null
+  },
+  "notes": []
+ },
+ {
+  "id": "D-021",
+  "pass": true,
+  "expected": {
+   "decision": "deny",
+   "columns": null,
+   "row_filter": null
+  },
+  "got": {
+   "decision": "deny",
+   "determining_policies": []
+  },
+  "notes": []
+ },
+ {
+  "id": "D-030",
+  "pass": true,
+  "expected": {
+   "decision": "allow",
+   "columns": [
+    "emp_id",
+    "full_name",
+    "national_id",
+    "department",
+    "salary"
+   ],
+   "row_filter": null
+  },
+  "got": {
+   "decision": "allow",
+   "determining_policies": [
+    "P1.table"
+   ],
+   "columns": [
+    "emp_id",
+    "full_name",
+    "national_id",
+    "department",
+    "salary"
+   ],
+   "row_filter": null
+  },
+  "notes": []
+ },
+ {
+  "id": "D-031",
+  "pass": true,
+  "expected": {
+   "decision": "deny",
+   "columns": null,
+   "row_filter": null
+  },
+  "got": {
+   "decision": "deny",
+   "determining_policies": []
+  },
+  "notes": []
+ },
+ {
+  "id": "D-040",
+  "pass": true,
+  "expected": {
+   "decision": "allow",
+   "columns": [
+    "emp_id",
+    "manager_id",
+    "department",
+    "title"
+   ],
+   "row_filter": null
+  },
+  "got": {
+   "decision": "allow",
+   "determining_policies": [
+    "P2.table"
+   ],
+   "columns": [
+    "emp_id",
+    "manager_id",
+    "department",
+    "title"
+   ],
+   "row_filter": null
+  },
+  "notes": []
+ },
+ {
+  "id": "D-041",
+  "pass": true,
+  "expected": {
+   "decision": "deny",
+   "columns": null,
+   "row_filter": null
+  },
+  "got": {
+   "decision": "deny",
+   "determining_policies": []
+  },
+  "notes": []
+ },
+ {
+  "id": "D-042",
+  "pass": true,
+  "expected": {
+   "decision": "allow",
+   "columns": [
+    "emp_id",
+    "manager_id",
+    "department",
+    "title"
+   ],
+   "row_filter": null
+  },
+  "got": {
+   "decision": "allow",
+   "determining_policies": [
+    "P2.table"
+   ],
+   "columns": [
+    "emp_id",
+    "manager_id",
+    "department",
+    "title"
+   ],
+   "row_filter": null
+  },
+  "notes": []
+ },
+ {
+  "id": "D-050",
+  "pass": true,
+  "expected": {
+   "decision": "allow",
+   "columns": null,
+   "row_filter": null
+  },
+  "got": {
+   "decision": "allow",
+   "determining_policies": [
+    "P5"
+   ]
+  },
+  "notes": []
+ },
+ {
+  "id": "D-051",
+  "pass": true,
+  "expected": {
+   "decision": "deny",
+   "columns": null,
+   "row_filter": null
+  },
+  "got": {
+   "decision": "deny",
+   "determining_policies": []
+  },
+  "notes": []
+ },
+ {
+  "id": "D-052",
+  "pass": true,
+  "expected": {
+   "decision": "deny",
+   "columns": null,
+   "row_filter": null
+  },
+  "got": {
+   "decision": "deny",
+   "determining_policies": []
+  },
+  "notes": []
+ },
+ {
+  "id": "D-053",
+  "pass": true,
+  "expected": {
+   "decision": "allow",
+   "columns": [
+    "period",
+    "region",
+    "revenue"
+   ],
+   "row_filter": null
+  },
+  "got": {
+   "decision": "allow",
+   "determining_policies": [
+    "P1.table"
+   ],
+   "columns": [
+    "period",
+    "region",
+    "revenue"
+   ],
+   "row_filter": null
+  },
+  "notes": []
+ },
+ {
+  "id": "D-054",
+  "pass": true,
+  "expected": {
+   "decision": "deny",
+   "columns": null,
+   "row_filter": null
+  },
+  "got": {
+   "decision": "deny",
+   "determining_policies": []
+  },
+  "notes": []
+ },
+ {
+  "id": "D-060",
+  "pass": true,
+  "expected": {
+   "decision": "deny",
+   "columns": null,
+   "row_filter": null
+  },
+  "got": {
+   "decision": "deny",
+   "determining_policies": [
+    "P7"
+   ]
+  },
+  "notes": []
+ },
+ {
+  "id": "D-061",
+  "pass": true,
+  "expected": {
+   "decision": "deny",
+   "columns": null,
+   "row_filter": null
+  },
+  "got": {
+   "decision": "deny",
+   "determining_policies": [
+    "P7"
+   ]
+  },
+  "notes": []
+ },
+ {
+  "id": "D-062",
+  "pass": true,
+  "expected": {
+   "decision": "deny",
+   "columns": null,
+   "row_filter": null
+  },
+  "got": {
+   "decision": "deny",
+   "determining_policies": [
+    "P7"
+   ]
+  },
+  "notes": []
+ },
+ {
+  "id": "T-001",
+  "pass": true,
+  "expected": {
+   "decision": "allow"
+  },
+  "got": {
+   "decision": "allow",
+   "determining_policies": [
+    "A1"
+   ],
+   "schema_validated": true
+  },
+  "notes": []
+ },
+ {
+  "id": "T-002",
+  "pass": true,
+  "expected": {
+   "decision": "deny"
+  },
+  "got": {
+   "decision": "deny",
+   "determining_policies": [
+    "P6.agent"
+   ],
+   "schema_validated": true
+  },
+  "notes": []
+ },
+ {
+  "id": "T-003",
+  "pass": true,
+  "expected": {
+   "decision": "deny"
+  },
+  "got": {
+   "decision": "deny",
+   "determining_policies": [],
+   "schema_validated": true
+  },
+  "notes": []
+ },
+ {
+  "id": "T-010",
+  "pass": true,
+  "expected": {
+   "decision": "allow"
+  },
+  "got": {
+   "decision": "allow",
+   "determining_policies": [
+    "A2.sales"
+   ],
+   "schema_validated": true
+  },
+  "notes": []
+ },
+ {
+  "id": "T-011",
+  "pass": true,
+  "expected": {
+   "decision": "deny"
+  },
+  "got": {
+   "decision": "deny",
+   "determining_policies": [],
+   "schema_validated": true
+  },
+  "notes": []
+ },
+ {
+  "id": "T-012",
+  "pass": true,
+  "expected": {
+   "decision": "allow"
+  },
+  "got": {
+   "decision": "allow",
+   "determining_policies": [
+    "A2.finance"
+   ],
+   "schema_validated": true
+  },
+  "notes": []
+ },
+ {
+  "id": "T-013",
+  "pass": true,
+  "expected": {
+   "decision": "deny"
+  },
+  "got": {
+   "decision": "deny",
+   "determining_policies": [],
+   "schema_validated": true
+  },
+  "notes": []
+ },
+ {
+  "id": "T-014",
+  "pass": true,
+  "expected": {
+   "decision": "deny"
+  },
+  "got": {
+   "decision": "deny",
+   "determining_policies": [],
+   "schema_validated": true
+  },
+  "notes": []
+ },
+ {
+  "id": "T-015",
+  "pass": true,
+  "expected": {
+   "decision": "deny"
+  },
+  "got": {
+   "decision": "deny",
+   "determining_policies": [],
+   "schema_validated": true
+  },
+  "notes": []
+ },
+ {
+  "id": "T-020",
+  "pass": true,
+  "expected": {
+   "decision": "deny"
+  },
+  "got": {
+   "decision": "deny",
+   "determining_policies": [
+    "A3"
+   ],
+   "schema_validated": true
+  },
+  "notes": []
+ },
+ {
+  "id": "T-021",
+  "pass": true,
+  "expected": {
+   "decision": "deny"
+  },
+  "got": {
+   "decision": "deny",
+   "determining_policies": [
+    "A3"
+   ],
+   "schema_validated": true
+  },
+  "notes": []
+ },
+ {
+  "id": "T-030",
+  "pass": true,
+  "expected": {
+   "decision": "deny"
+  },
+  "got": {
+   "decision": "deny",
+   "determining_policies": [],
+   "schema_validated": false
+  },
+  "notes": []
+ }
+]

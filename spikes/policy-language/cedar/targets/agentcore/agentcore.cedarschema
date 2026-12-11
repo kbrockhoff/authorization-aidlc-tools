@@ -1,0 +1,11 @@
+// Reconstructed AgentCore schema (shape per docs/research/agentcore-policy.md §5; UNVERIFIED)
+namespace AgentCore {
+  entity OAuthUser tags String;
+  entity IamEntity = { id: String };
+  entity Gateway;
+  action CallTool;
+  action crm in [CallTool];
+  action "crm___delete_customer" in [crm] appliesTo { principal: [OAuthUser], resource: [Gateway], context: { input: { customer_id: String } } };
+  action "crm___issue_refund" in [crm] appliesTo { principal: [OAuthUser], resource: [Gateway], context: { input: { amount?: decimal, order_id: String } } };
+  action "crm___lookup_customer" in [crm] appliesTo { principal: [OAuthUser], resource: [Gateway], context: { input: { customer_id: String } } };
+}

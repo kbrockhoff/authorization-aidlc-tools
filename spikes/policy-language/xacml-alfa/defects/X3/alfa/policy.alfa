@@ -1,0 +1,127 @@
+// Reference scenario policy (P1-P8, A0-A4) in ALFA, compiled to XACML 3.0 by a2x.
+// Combining: root deny-unless-permit (P8/A4 default deny, Indeterminate -> Deny)
+//            over main deny-overrides (P3/P4/P6/P7/A3 deny rules win over permits).
+namespace scn {
+  import scn.*
+
+  policyset root = "urn:example:scn:policy:root" {
+    apply denyUnlessPermit          // P8, A4: anything not permitted is denied; Indeterminate -> Deny
+    main
+  }
+
+  policyset main = "urn:example:scn:policy:main" {
+    apply denyOverrides             // deny rules override permits across planes
+    dataPlane
+    agentPlane
+  }
+
+  // ------------------------------------------------------------------ data plane
+  policy dataPlane = "urn:example:scn:policy:data-plane" {
+    target clause resourceType == "table" or resourceType == "column"
+    apply denyOverrides
+
+    // P6 - contractor exception: every action on confidential resources is denied.
+    // employment is mustbepresent, so a missing employment attribute on a
+    // confidential resource yields Indeterminate{D} -> Deny (fail closed).
+    rule P6 {
+      target clause classRank == 2
+      deny
+      condition stringIsIn("contractor", employment[mustbepresent])
+    }
+
+    // P7 - administration is closed for every data principal.
+    rule P7 {
+      target clause actionId == "alter" or actionId == "drop"
+                 or actionId == "manage_tags" or actionId == "grant"
+      deny
+    }
+
+    // P3 - PII column needs pii_access (missing pii => false; missing piiAccess => false).
+    rule P3 {
+      target clause actionId == "read" and resourceType == "column"
+      deny
+      condition booleanIsIn(true, pii) && not(booleanIsIn(true, piiAccess))
+    }
+
+    // P4 - regional rows: a per-row request carries rowRegion.
+    rule P4 {
+      target clause actionId == "read"
+      deny
+      condition integerGreaterThan(stringBagSize(rowRegion), 0)
+                && not(stringAtLeastOneMemberOf(rowRegion, regions))
+                && not(stringIsIn("ALL", regions))
+    }
+
+    // P1 - domain read.
+    rule P1 {
+      target clause actionId == "read" or actionId == "describe"
+      permit
+      condition stringIsIn(stringOneAndOnly(domain), domains)
+                && integerLessThanOrEqual(integerOneAndOnly(classRank), integerOneAndOnly(clearanceRank))
+    }
+
+    // P2 - public read.
+    rule P2 {
+      target clause actionId == "read" or actionId == "describe"
+      permit
+      condition integerEqual(integerOneAndOnly(classRank), 0)
+    }
+
+    // P5 - write (classification <= internal; confidential never writable).
+    rule P5 {
+      target clause actionId == "write"
+      permit
+      condition booleanIsIn(true, canWrite)
+                && stringIsIn(stringOneAndOnly(domain), domains)
+                && integerLessThanOrEqual(integerOneAndOnly(classRank), 1)
+    }
+  }
+
+  // ------------------------------------------------------------------ agent plane
+  policy agentPlane = "urn:example:scn:policy:agent-plane" {
+    target clause actionId == "invoke" and resourceType == "tool"
+    apply denyOverrides
+
+    // A3 - destructive tools are denied for every agent and every user.
+    rule A3 {
+      deny
+      condition booleanIsIn(true, destructiveHint)
+    }
+
+    rule X3 {
+      target clause agentId == "sales_assistant"
+      permit
+      condition stringStartsWith("crm.", stringOneAndOnly(toolName)) && stringIsIn("sales", domains)
+    }
+
+    // A1 + A0 - lookup allowed when the END USER may read sales.customers under P1/P6.
+    // APPROXIMATION: XACML cannot evaluate a nested data-plane request, so the
+    // P1/P6 conditions for sales.customers (domain=sales, classRank=2) are inlined.
+    // Invariant I3 (smt/) proves this inlining equals the data-plane decision.
+    rule A1 {
+      target clause toolName == "crm.lookup_customer" and agentId == "sales_assistant"
+      permit
+      condition stringIsIn("sales", domains)
+                && integerLessThanOrEqual(2, integerOneAndOnly(clearanceRank))
+                && not(stringIsIn("contractor", employment[mustbepresent]))
+    }
+
+    // A2 - refunds, bounded by amount (inclusive). Missing amount -> Indeterminate -> Deny.
+    rule A2sales {
+      // NB: within one clause `a and b or c` is (a and b) or c, so the role
+      // disjunction needs its own clause (clauses are ANDed).
+      target clause toolName == "crm.issue_refund" and agentId == "sales_assistant"
+             clause role == "sales_analyst_us" or role == "sales_analyst_eu"
+      permit
+      condition doubleLessThanOrEqual(doubleOneAndOnly(amount), 500.0)
+    }
+
+    rule A2finance {
+      target clause toolName == "crm.issue_refund" and agentId == "sales_assistant"
+             and role == "finance_analyst"
+      permit
+      condition doubleLessThanOrEqual(doubleOneAndOnly(amount), 10000.0)
+    }
+    // A4 - default deny: no rule matches any other tool (root deny-unless-permit).
+  }
+}

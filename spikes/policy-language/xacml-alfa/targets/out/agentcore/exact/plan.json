@@ -1,0 +1,54 @@
+{
+  "target": "aws-bedrock-agentcore-policy",
+  "variant": "exact",
+  "policy_engine": {
+    "name": "crm-policy-engine"
+  },
+  "gateway_attachment": {
+    "gateway": "arn:aws:bedrock-agentcore:us-east-1:111122223333:gateway/crm-gw",
+    "mode": "ENFORCE"
+  },
+  "policies": [
+    {
+      "id": "A3__delete_customer",
+      "source_rule": "A3",
+      "effect": "forbid",
+      "tool": "crm.delete_customer",
+      "cedar": "@id(\"A3__delete_customer\")\n@source(\"alfa/policy.alfa#A3\")\nforbid(\n  principal is AgentCore::OAuthUser,\n  action == AgentCore::Action::\"crm___delete_customer\",\n  resource == AgentCore::Gateway::\"arn:aws:bedrock-agentcore:us-east-1:111122223333:gateway/crm-gw\"\n);",
+      "enforcementMode": "ACTIVE"
+    },
+    {
+      "id": "A1__lookup_customer",
+      "source_rule": "A1",
+      "effect": "permit",
+      "tool": "crm.lookup_customer",
+      "cedar": "@id(\"A1__lookup_customer\")\n@source(\"alfa/policy.alfa#A1\")\npermit(\n  principal is AgentCore::OAuthUser,\n  action == AgentCore::Action::\"crm___lookup_customer\",\n  resource == AgentCore::Gateway::\"arn:aws:bedrock-agentcore:us-east-1:111122223333:gateway/crm-gw\"\n)\nwhen { ((principal.hasTag(\"clearance\") && principal.hasTag(\"employment\")) && ((principal.hasTag(\"client_id\") && principal.getTag(\"client_id\") == \"sales_assistant\") && ((principal.hasTag(\"domains\") && principal.getTag(\"domains\") like \"*\\\"sales\\\"*\") && (principal.getTag(\"clearance\") == \"confidential\" && !((principal.hasTag(\"employment\") && principal.getTag(\"employment\") == \"contractor\")))))) };",
+      "enforcementMode": "ACTIVE"
+    },
+    {
+      "id": "A2sales__issue_refund",
+      "source_rule": "A2sales",
+      "effect": "permit",
+      "tool": "crm.issue_refund",
+      "cedar": "@id(\"A2sales__issue_refund\")\n@source(\"alfa/policy.alfa#A2sales\")\npermit(\n  principal is AgentCore::OAuthUser,\n  action == AgentCore::Action::\"crm___issue_refund\",\n  resource == AgentCore::Gateway::\"arn:aws:bedrock-agentcore:us-east-1:111122223333:gateway/crm-gw\"\n)\nwhen { (context.input has amount && (((principal.hasTag(\"client_id\") && principal.getTag(\"client_id\") == \"sales_assistant\") && ((principal.hasTag(\"role\") && principal.getTag(\"role\") == \"sales_analyst_us\") || (principal.hasTag(\"role\") && principal.getTag(\"role\") == \"sales_analyst_eu\"))) && context.input.amount.lessThanOrEqual(decimal(\"500.0000\")))) };",
+      "enforcementMode": "ACTIVE"
+    },
+    {
+      "id": "A2finance__issue_refund",
+      "source_rule": "A2finance",
+      "effect": "permit",
+      "tool": "crm.issue_refund",
+      "cedar": "@id(\"A2finance__issue_refund\")\n@source(\"alfa/policy.alfa#A2finance\")\npermit(\n  principal is AgentCore::OAuthUser,\n  action == AgentCore::Action::\"crm___issue_refund\",\n  resource == AgentCore::Gateway::\"arn:aws:bedrock-agentcore:us-east-1:111122223333:gateway/crm-gw\"\n)\nwhen { (context.input has amount && (((principal.hasTag(\"client_id\") && principal.getTag(\"client_id\") == \"sales_assistant\") && (principal.hasTag(\"role\") && principal.getTag(\"role\") == \"finance_analyst\")) && context.input.amount.lessThanOrEqual(decimal(\"10000.0000\")))) };",
+      "enforcementMode": "ACTIVE"
+    }
+  ],
+  "untranslatable": [],
+  "assumptions": [
+    "End user arrives as AgentCore::OAuthUser; JWT claims role, domains (JSON array), clearance (public|internal|confidential), employment, pii_access, client_id (= agent id) become string tags",
+    "domains claim is a JSON array of plain identifiers, so `like \"*\\\"sales\\\"*\"` is exact membership (values contain no quotes)",
+    "iss is pinned by the gateway's inbound authorizer (not repeated in each policy)",
+    "Tool annotations (destructive_hint) are resolved at compile time from the MCP manifest; a re-annotated or new tool requires recompilation",
+    "JSON number -> Cedar decimal is truncated to 4 decimal places (docs/research/agentcore-policy.md \u00a73.4)",
+    "Engine attached in ENFORCE mode, all policies ACTIVE (checked as target defect Y3)"
+  ]
+}

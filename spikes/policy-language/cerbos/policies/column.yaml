@@ -1,0 +1,45 @@
+# Column-level rules (P3). Kind "column"; one check per column.
+apiVersion: api.cerbos.dev/v1
+resourcePolicy:
+  resource: column
+  version: default
+  constants:
+    import: [scenario_constants]
+  variables:
+    import: [scenario_vars]
+  schemas:
+    principalSchema: {ref: cerbos:///principal.json}
+    resourceSchema: {ref: cerbos:///column.json}
+  rules:
+    - name: P1_P3_domain_read_column
+      actions: [read]
+      effect: EFFECT_ALLOW
+      roles: ["*"]
+      condition:
+        match:
+          expr: V.domain_ok && V.clearance_ok && V.pii_ok
+    - name: P2_P3_public_read_column
+      actions: [read]
+      effect: EFFECT_ALLOW
+      roles: ["*"]
+      condition:
+        match:
+          expr: V.is_public && V.pii_ok
+    - name: P1_describe_column
+      actions: [describe]
+      effect: EFFECT_ALLOW
+      roles: ["*"]
+      condition:
+        match:
+          expr: (V.domain_ok && V.clearance_ok) || V.is_public
+    - name: P6_contractor_deny
+      actions: ["*"]
+      effect: EFFECT_DENY
+      roles: ["*"]
+      condition:
+        match:
+          expr: V.contractor_on_confidential
+    - name: P7_admin_deny
+      actions: [alter, drop, manage_tags, grant]
+      effect: EFFECT_DENY
+      roles: ["*"]

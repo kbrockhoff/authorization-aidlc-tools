@@ -1,0 +1,94 @@
+{
+ "version": "2.1.0",
+ "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+ "runs": [
+  {
+   "tool": {
+    "driver": {
+     "name": "cerbos-spike-verifier",
+     "version": "0.1"
+    }
+   },
+   "results": [
+    {
+     "ruleId": "coverage/untagged-resource",
+     "level": "error",
+     "message": {
+      "text": "hr.compensation_bands: missing properties: 'classification'"
+     }
+    },
+    {
+     "ruleId": "translate/untranslatable",
+     "level": "warning",
+     "message": {
+      "text": "Google UAP: A1_lookup_customer untranslatable"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "policies/mcp_tool.yaml"
+        }
+       }
+      }
+     ]
+    },
+    {
+     "ruleId": "translate/untranslatable",
+     "level": "warning",
+     "message": {
+      "text": "Google UAP: A2_refund_sales untranslatable"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "policies/mcp_tool.yaml"
+        }
+       }
+      }
+     ]
+    },
+    {
+     "ruleId": "translate/untranslatable",
+     "level": "warning",
+     "message": {
+      "text": "Google UAP: A2_refund_finance untranslatable"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "policies/mcp_tool.yaml"
+        }
+       }
+      }
+     ]
+    },
+    {
+     "ruleId": "translate/untranslatable",
+     "level": "warning",
+     "message": {
+      "text": "Google UAP: A0 delegation ceiling untranslatable"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "policies/mcp_tool.yaml"
+        }
+       }
+      }
+     ]
+    },
+    {
+     "ruleId": "translate/I6-unsound-without-assumption",
+     "level": "warning",
+     "message": {
+      "text": "AgentCore A2 sound only if amounts have <= 4 decimals: {'principal_id': '', 'tool': 'crm.issue_refund', 'roles': ['finance_analyst'], 'amount': '10000.00009999?', 'cedar_sees': '10000'}"
+     }
+    }
+   ]
+  }
+ ]
+}

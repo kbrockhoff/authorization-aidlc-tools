@@ -1,0 +1,124 @@
+{
+  "I6": {
+    "cells_checked": 574,
+    "sound": true,
+    "complete": true,
+    "unsound_examples": [],
+    "unsound_count": 0,
+    "incomplete_examples": [],
+    "incomplete_count": 0,
+    "assurance": "exhaustive (finite snapshot: 7 roles x 6 tables x 27 columns x 7 actions x region probes US/EU/__OTHER__)"
+  },
+  "Y1_injected": {
+    "cells_checked": 656,
+    "sound": false,
+    "complete": false,
+    "unsound_examples": [
+      {
+        "principal": "sales_analyst_us",
+        "action": "read",
+        "resource": "sales.orders.order_id",
+        "row_region": "EU"
+      },
+      {
+        "principal": "sales_analyst_us",
+        "action": "read",
+        "resource": "sales.orders.order_id",
+        "row_region": "__OTHER__"
+      },
+      {
+        "principal": "sales_analyst_us",
+        "action": "read",
+        "resource": "sales.orders.customer_id",
+        "row_region": "EU"
+      },
+      {
+        "principal": "sales_analyst_us",
+        "action": "read",
+        "resource": "sales.orders.customer_id",
+        "row_region": "__OTHER__"
+      },
+      {
+        "principal": "sales_analyst_us",
+        "action": "read",
+        "resource": "sales.orders.amount",
+        "row_region": "EU"
+      }
+    ],
+    "unsound_count": 261,
+    "incomplete_examples": [
+      {
+        "principal": "any_iam_principal_with_glue_s3",
+        "action": "read",
+        "resource": "hr.org_chart.emp_id",
+        "row_region": null
+      },
+      {
+        "principal": "any_iam_principal_with_glue_s3",
+        "action": "read",
+        "resource": "hr.org_chart.manager_id",
+        "row_region": null
+      },
+      {
+        "principal": "any_iam_principal_with_glue_s3",
+        "action": "read",
+        "resource": "hr.org_chart.department",
+        "row_region": null
+      },
+      {
+        "principal": "any_iam_principal_with_glue_s3",
+        "action": "read",
+        "resource": "hr.org_chart.title",
+        "row_region": null
+      },
+      {
+        "principal": "any_iam_principal_with_glue_s3",
+        "action": "describe",
+        "resource": "hr.org_chart"
+      }
+    ],
+    "incomplete_count": 5,
+    "assurance": "exhaustive (finite snapshot: 7 roles x 6 tables x 27 columns x 7 actions x region probes US/EU/__OTHER__)"
+  },
+  "Y2_injected": {
+    "cells_checked": 574,
+    "sound": false,
+    "complete": true,
+    "unsound_examples": [
+      {
+        "principal": "data_engineer",
+        "action": "read",
+        "resource": "hr.employees.emp_id",
+        "row_region": null
+      },
+      {
+        "principal": "data_engineer",
+        "action": "read",
+        "resource": "hr.employees.full_name",
+        "row_region": null
+      },
+      {
+        "principal": "data_engineer",
+        "action": "read",
+        "resource": "hr.employees.national_id",
+        "row_region": null
+      },
+      {
+        "principal": "data_engineer",
+        "action": "read",
+        "resource": "hr.employees.department",
+        "row_region": null
+      },
+      {
+        "principal": "data_engineer",
+        "action": "read",
+        "resource": "hr.employees.salary",
+        "row_region": null
+      }
+    ],
+    "unsound_count": 5,
+    "incomplete_examples": [],
+    "incomplete_count": 0,
+    "assurance": "exhaustive (finite snapshot: 7 roles x 6 tables x 27 columns x 7 actions x region probes US/EU/__OTHER__)"
+  }
+}
