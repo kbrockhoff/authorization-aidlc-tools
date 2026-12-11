@@ -220,43 +220,43 @@ checks, review a human-readable access diff, then apply.
 
 ## 6. Source Policy Language
 
-**The choice is open and will be decided by ADR-0001 (see
-`docs/adr/`).** Adding AgentCore as a target changes the trade-off:
-AgentCore Policy *is* Cedar. If Cedar is the source language, that target
-becomes close to an identity transform plus scoping. If XACML/ALFA is the
-source, it needs a second full translator. The Google target pulls the
-other way. Its conditions are CEL, so no source language compiles to it
-as a near-identity; it tests whether the IR is really neutral. Languages
-that already use CEL for conditions (Cerbos, OpenFGA) should be scored
-on that. The previous default is kept below for comparison.
+**Decided: Cedar** ([ADR-0001](docs/adr/0001-source-policy-language.md),
+accepted 2026-12-11), behind a language-neutral IR.
 
-**Previous default: OASIS XACML 3.0 as the canonical model, authored in
-ALFA (Abbreviated Language for Authorization) syntax.**
+Why:
+- It is the only evaluated language whose formal analysis is a
+  maintained, formally verified tool: SymCC with cvc5, proven sound and
+  complete in Lean. The alternatives (XACML/ALFA, OPA/Rego, Cerbos) also
+  proved the invariants, but only with encoders we would write and keep
+  honest by differential testing.
+- It is native to AgentCore Policy. That target is an AST rewrite whose
+  soundness SymCC proves, not a semantic compiler.
+- It scored highest in the bake-off (386/500, against 319, 310 and 288),
+  and the lead held under every sensitivity variation.
 
-Reasons:
-- XACML is the established, ratified standard for ABAC, with
-  subject/resource/action/environment attributes, combining algorithms,
-  and obligations.
-- ALFA is far easier to read and write than XACML XML, and it maps 1:1 to
-  XACML. **Correction:** ALFA itself was never ratified: it is an OASIS
-  2015 Working Draft, and its IETF draft has expired. Only XACML 3.0 is
-  a standard. Its successor, ACAL 1.0, is at Committee Spec Draft stage
-  (see `docs/research/candidates/xacml-alfa.md`).
-- Defined semantics make formal analysis possible.
+Evidence: `docs/research/candidates/` (desk research on 8 candidates)
+and `spikes/policy-language/` (4 reproducible spikes).
 
-Alternatives to decide on (see Open Questions):
-- **Cedar.** Strong formal verification story (SMT-based analysis),
-  AWS-aligned, and its syntax is easy to work with. However, it is not ratified
-  by a standards body.
-- **OpenID AuthZEN.** A standard for the PDP *API* (request/response), not a
-  policy language. Useful later for runtime interop and as a test-request
-  format, but not as the source format.
-- **Zanzibar-style ReBAC (OpenFGA).** Good for relationship models, but a
-  poor match for tag-based data lake governance.
+Trade-offs accepted:
+- **No standards-body ratification.** Cedar is a CNCF Sandbox project
+  from AWS. XACML 3.0 was the standards-body option. ALFA itself was
+  never ratified: it is an OASIS 2015 Working Draft, and its IETF draft
+  expired. XACML's successor, ACAL 1.0, is at Committee Spec Draft
+  stage.
+- **Rust.** Analysis tooling is Rust-only.
+- **Experimental row filters.** They come from Cedar's experimental
+  partial evaluation, outside SymCC.
+- **No proof certificates** from SymCC yet.
 
-The tool uses an **internal intermediate representation (IR)** so that the
-choice of source language is a front-end decision. Verification and
-translation run on the IR.
+**OpenID AuthZEN** remains relevant as a runtime request/response format
+(Cedar's request model maps closely to it). It is not a policy
+language.
+
+The tool uses an **internal intermediate representation (IR)** so that
+the choice of source language stays a front-end decision. Verification
+and translation run on the IR. An XACML/ALFA front end could be added
+later; the XACML spike showed it is feasible, at the cost of owning an
+encoder.
 
 ## 7. Key Concepts and Mapping to the Initial Targets
 
@@ -548,24 +548,27 @@ and diffs), so CI systems and AI agents can act on the results.
 
 ## 13. Open Questions
 
-1. **Source language:** XACML/ALFA (standards-ratified), Cedar (native
-   to AgentCore Policy, with strong formal analysis), another standard
-   (NGAC, ODRL), or a widely adopted open-source language that isn't a
-   formal standard (OPA/Rego, OpenFGA, SAPL, Cerbos)? Should more than
-   one be supported as front ends to the IR? This is decided in ADR-0001.
+1. ~~**Source language**~~ **Resolved:** Cedar (ADR-0001). Whether to add
+   more front ends to the IR is deferred.
 2. **IaC output:** Terraform, CloudFormation/CDK, or both for the MVP?
 3. **Lake Formation ABAC scope:** Use only LF-Tag expression grants to
    roles, or also principal-attribute (IAM tag) based grants? This depends
    on regional and feature availability.
-4. **Verification engine:** Formal proof is preferred (G3). Which SMT
-   solver(s) (e.g. Z3, cvc5) and encoding of the IR? Should we require
-   proof certificates or a second solver for cross-checking? Where, if
-   anywhere, is exhaustive enumeration accepted as a fallback?
+4. **Verification engine:** *Partly resolved by ADR-0001.* Policy-level
+   properties, and target soundness where the target can be expressed
+   in Cedar (Lake Formation model, AgentCore), use Cedar SymCC with
+   cvc5. Still open:
+   - The encoding for the Google UAP CEL subset (decidable, our own Z3
+     encoding).
+   - Whether to require proof certificates, or a second solver
+     re-checking exported SMT-LIB.
+   - Where exhaustive enumeration is accepted as a fallback.
 5. **Invariants:** Declared in the same language (as test policies), or in
    a separate assertion format (e.g. YAML access tests: "role X can/cannot
    do Y on Z")?
-6. **Implementation language** for the toolchain (Go, Rust, Python,
-   Kotlin)?
+6. ~~**Implementation language**~~ **Resolved:** Rust (consequence of
+   ADR-0001). SymCC, TPE and partial evaluation are Rust-only, so the
+   verifier links `cedar-policy` and `cedar-policy-symcc` directly.
 7. **Agent principal model:** Does an agent act as the end user (OAuth
    token propagation, with claims as principal tags) or as its own
    workload identity (IAM)? How is "an agent's access is at most the

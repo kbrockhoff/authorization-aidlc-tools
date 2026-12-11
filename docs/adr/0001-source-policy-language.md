@@ -1,5 +1,5 @@
 ---
-status: proposed  # decision proposed 2026-12-11 (Cedar); awaiting owner acceptance
+status: accepted
 date: 2026-12-11
 decision-makers: Kevin Brockhoff
 ---
@@ -183,8 +183,8 @@ with a stricter bound. See the cross-cutting findings.
 
 ## Decision Outcome
 
-**Proposed: Cedar is the source policy language**, behind a
-language-neutral IR. This is pending owner acceptance.
+**Accepted (2026-12-11): Cedar is the source policy language**, behind a
+language-neutral IR.
 
 Rationale:
 
@@ -225,8 +225,8 @@ Rationale:
   - `authztools-hl5`: AgentCore number handling.
   - `authztools-25e`: Google compensating design.
   - Add the scenario gaps from finding 3 as invariants.
-  - Run the fixed W7 prompt-set measurement before acceptance, if the
-    owner wants it.
+  - The fixed W7 prompt-set measurement was not run before acceptance.
+    The ranking does not depend on W7 (see Sensitivity).
 
 ## More Information
 
