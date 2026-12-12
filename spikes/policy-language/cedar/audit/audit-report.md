@@ -1,6 +1,6 @@
 # Audit report (sample, Cedar spike)
 
-Generated: 2026-12-12T17:12:46+00:00. Unknown or error results count as failures.
+Generated: 2026-12-12T18:28:40+00:00. Unknown or error results count as failures.
 
 ## What was verified
 
@@ -25,6 +25,15 @@ Generated: 2026-12-12T17:12:46+00:00. Unknown or error results count as failures
 | `results/generated/lf_bindings.cedar` | `fa1f85e97b17cdb6…` |
 | `results/generated/lf_model.cedar` | `7cd387199b3d398e…` |
 | `results/generated/source_agent_in_bridge.cedar` | `729e0e124e218374…` |
+| `verify/I1_pii.cedar` | `d85cd807acb53f1b…` |
+| `verify/I2_agent.cedar` | `fa2196627be88097…` |
+| `verify/I2_child.cedar` | `52a19a00e6438be5…` |
+| `verify/I2_table.cedar` | `7bba8a088cdf2783…` |
+| `verify/I7_refund.cedar` | `032a6ae10fdf59dd…` |
+| `verify/R1_clearance_child.cedar` | `839639da6e9e2016…` |
+| `verify/R1_clearance_table.cedar` | `c1cbb7981539e71c…` |
+| `../inputs/expected-decisions.yaml` | `594fa19f109bfbbe…` |
+| `../inputs/invariants.md` | `fe4275f42361e9e2…` |
 
 | Tool | Version |
 |---|---|
@@ -115,13 +124,13 @@ Generated: 2026-12-12T17:12:46+00:00. Unknown or error results count as failures
 - tool `crm___issue_refund` (by A2.finance) subject to argument conditions
 
 **hr_partner**
-- `hr.org_chart`: read (by P2.table/P1.table), describe (by P2.table/P1.table); columns: emp_id, manager_id, department, title
+- `hr.org_chart`: read (by P1.table/P2.table), describe (by P2.table/P1.table); columns: emp_id, manager_id, department, title
 - `hr.employees`: read (by P1.table), describe (by P1.table); columns: emp_id, full_name, national_id, department, salary
 
 **data_engineer**
 - `sales.orders`: read (by P1.table), describe (by P1.table), write (by P5); columns: order_id, customer_id, amount, region, order_date
 - `finance.revenue_summary`: read (by P1.table), describe (by P1.table), write (by P5); columns: period, region, revenue
-- `hr.org_chart`: read (by P2.table/P1.table), describe (by P1.table/P2.table), write (by P5); columns: emp_id, manager_id, department, title
+- `hr.org_chart`: read (by P2.table/P1.table), describe (by P2.table/P1.table), write (by P5); columns: emp_id, manager_id, department, title
 
 **employee_viewer**
 - `hr.org_chart`: read (by P2.table), describe (by P2.table); columns: emp_id, manager_id, department, title

@@ -138,8 +138,8 @@ def setup():
     if "lambda_role" not in st:
         r = iam.create_role(RoleName=f"{PREFIX}-echo-fn", AssumeRolePolicyDocument=json.dumps(trust_lambda),
                             Tags=[{"Key": k, "Value": v} for k, v in TAGS.items()])
+        st["lambda_role"] = r["Role"]["Arn"]; save(st)  # record before anything that can fail
         iam.attach_role_policy(RoleName=f"{PREFIX}-echo-fn", PolicyArn="arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole")
-        st["lambda_role"] = r["Role"]["Arn"]; save(st)
     if "gw_role" not in st:
         r = iam.create_role(RoleName=f"{PREFIX}-gateway", AssumeRolePolicyDocument=json.dumps(trust_gw),
                             Tags=[{"Key": k, "Value": v} for k, v in TAGS.items()])
@@ -209,6 +209,20 @@ def mcp_raw(st, body):
         return e.code, e.read().decode()
 
 
+POLICY_DENIAL = "Tool Execution Denied"
+
+
+def classify(code, res, err):
+    """allow: the tool ran. deny: a recognised policy denial. inconclusive:
+    anything else (HTTP or protocol failure, tool error), which is never
+    counted as a decision."""
+    if code == 200 and res and not res.get("isError"):
+        return "allow"
+    if code == 200 and err and err.get("code") == -32002 and str(err.get("message", "")).startswith(POLICY_DENIAL):
+        return "deny"
+    return "inconclusive"
+
+
 def probe():
     st = state()
     print("initialize:", mcp(st, "initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
@@ -226,60 +240,76 @@ def probe():
             j = {"raw": txt}
         res = j.get("result") or {}
         err = j.get("error")
-        allowed = bool(res) and not res.get("isError")
         content = res.get("content", [{}])[0].get("text") if res.get("content") else None
-        results.append({"tool": tool, "literal": lit, "note": note, "http": code, "allowed": allowed,
+        outcome = classify(code, res, err)
+        results.append({"tool": tool, "literal": lit, "note": note, "http": code, "outcome": outcome,
+                        "allowed": outcome == "allow",
                         "policy_conditions": [c for _, t, c in POLICIES if t == tool],
-                        "error": err, "isError": res.get("isError"), "lambda_received": content})
-        print(f"{tool:7} {lit:28} {'ALLOW' if allowed else 'DENY '} {note}")
+                        "error": err, "isError": res.get("isError"), "lambda_received": content,
+                        **({"raw_response": txt[:2000]} if outcome == "inconclusive" else {})})
+        print(f"{tool:7} {lit:28} {outcome.upper():12} {note}")
+    inconclusive = [r for r in results if r["outcome"] == "inconclusive"]
     (HERE / "results.json").write_text(json.dumps(
         {"run_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "region": REGION, "results": results}, indent=1) + "\n")
+    if inconclusive:
+        raise SystemExit(f"{len(inconclusive)} inconclusive responses (not policy decisions); see results.json")
 
 
 def teardown():
+    """Delete what state.json records, dropping each entry once it is gone.
+    If anything is left, state.json is kept and the exit status is 1, so
+    teardown can be re-run."""
     st = state()
-    for t, pid in (st.get("policies") or {}).items():
-        try:
-            ac.delete_policy(policyEngineId=st["engine_id"], policyId=pid); print("deleted policy", t)
-        except Exception as e:
-            print("policy", t, e)
+    failed = []
+
+    def attempt(what, fn, retries=1):
+        for n in range(retries):
+            try:
+                fn(); print("deleted", what); return True
+            except Exception as e:  # noqa: BLE001 - report and keep going
+                if any(k in str(e) for k in ("ResourceNotFound", "NoSuchEntity", "NotFoundException")):
+                    print("already gone:", what); return True
+                print(what, e)
+                if n + 1 < retries:
+                    time.sleep(10)
+        failed.append(what)
+        return False
+
+    for t, pid in list((st.get("policies") or {}).items()):
+        if attempt(f"policy {t}", lambda: ac.delete_policy(policyEngineId=st["engine_id"], policyId=pid)):
+            del st["policies"][t]; save(st)
     time.sleep(5)
-    if "target_id" in st:
-        try:
-            ac.delete_gateway_target(gatewayIdentifier=st["gw_id"], targetId=st["target_id"]); print("deleted target")
-        except Exception as e:
-            print("target", e)
-        time.sleep(10)
-    if "gw_id" in st:
-        for _ in range(10):
-            try:
-                ac.delete_gateway(gatewayIdentifier=st["gw_id"]); print("deleted gateway"); break
-            except Exception as e:
-                print("gateway", e); time.sleep(10)
-    if "engine_id" in st:
-        for _ in range(10):
-            try:
-                ac.delete_policy_engine(policyEngineId=st["engine_id"]); print("deleted engine"); break
-            except Exception as e:
-                print("engine", e); time.sleep(10)
-    if "fn" in st:
-        try:
-            lam.delete_function(FunctionName=st["fn"]); print("deleted function")
-        except Exception as e:
-            print("function", e)
-        try:
-            S.client("logs").delete_log_group(logGroupName=f"/aws/lambda/{PREFIX}-echo"); print("deleted log group")
-        except Exception as e:
-            print("log group", e)
-    for role in (f"{PREFIX}-gateway", f"{PREFIX}-echo-fn"):
-        try:
+    if "target_id" in st and attempt("target", lambda: ac.delete_gateway_target(gatewayIdentifier=st["gw_id"], targetId=st["target_id"])):
+        del st["target_id"]; save(st); time.sleep(10)
+    if "gw_id" in st and "target_id" not in st and attempt("gateway", lambda: ac.delete_gateway(gatewayIdentifier=st["gw_id"]), 10):
+        for k in ("gw_id", "gw_arn", "gw_url"):
+            st.pop(k, None)
+        save(st)
+    if "engine_id" in st and not st.get("policies") and "gw_id" not in st and \
+            attempt("engine", lambda: ac.delete_policy_engine(policyEngineId=st["engine_id"]), 10):
+        st.pop("engine_id"); st.pop("engine", None); save(st)
+    if "fn" in st and attempt("function", lambda: lam.delete_function(FunctionName=st["fn"])):
+        st.pop("fn"); save(st)
+        attempt("log group", lambda: S.client("logs").delete_log_group(logGroupName=f"/aws/lambda/{PREFIX}-echo"))
+    # Only roles this checkout recorded, and only in the current account.
+    for key in ("gw_role", "lambda_role"):
+        arn = st.get(key)
+        if not arn:
+            continue
+        if arn.split(":")[4] != ACCOUNT:
+            print(f"refusing to delete {arn}: not in account {ACCOUNT}"); failed.append(key); continue
+        role = arn.rsplit("/", 1)[1]
+
+        def drop_role(role=role):
             for p in iam.list_role_policies(RoleName=role)["PolicyNames"]:
                 iam.delete_role_policy(RoleName=role, PolicyName=p)
             for p in iam.list_attached_role_policies(RoleName=role)["AttachedPolicies"]:
                 iam.detach_role_policy(RoleName=role, PolicyArn=p["PolicyArn"])
-            iam.delete_role(RoleName=role); print("deleted role", role)
-        except iam.exceptions.NoSuchEntityException:
-            pass
+            iam.delete_role(RoleName=role)
+        if attempt(f"role {role}", drop_role):
+            st.pop(key); save(st)
+    if failed:
+        raise SystemExit(f"teardown incomplete ({', '.join(failed)}); state.json kept, re-run teardown")
     STATE.rename(STATE.with_suffix(".torn-down.json"))
 
 

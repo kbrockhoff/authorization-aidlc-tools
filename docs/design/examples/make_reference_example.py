@@ -19,6 +19,7 @@ Usage: python3 docs/design/examples/make_reference_example.py
 """
 import hashlib
 import json
+import os
 import re
 import uuid
 from pathlib import Path
@@ -39,7 +40,7 @@ TARGET_KIND = {"lakeformation": "lakeformation", "agentcore": "agentcore", "goog
 
 
 def rel(p):
-    return f"{SPIKE_REL}/{p}"
+    return os.path.normpath(f"{SPIKE_REL}/{p}")
 
 
 def sha_file(path):
@@ -59,12 +60,16 @@ ROLE = [
     (r"^results/generated/agentcore_bridge", "platform-model", "aws-agentcore"),
     (r"^results/generated/agentcore_plus_assumptions", "platform-model", "aws-agentcore"),
     (r"^results/generated/", "derived-model", None),
+    (r"^verify/", "invariants", None),
+    (r"^\.\./inputs/invariants\.md$", "invariants", None),
+    (r"^\.\./inputs/expected-decisions\.yaml$", "expected-decisions", None),
 ]
+MANIFEST = SPIKE_REPORT["what_was_verified"]["artifact_sha256"]
 
 
 def inputs():
     out = []
-    for p, h in SPIKE_REPORT["what_was_verified"]["artifact_sha256"].items():
+    for p, h in MANIFEST.items():
         current = sha_file(SPIKE / p)
         if current != h:
             raise SystemExit(f"{p} changed since the spike run ({h[:12]} -> {current[:12]}); re-run the spike first")
@@ -75,11 +80,15 @@ def inputs():
         if role in ("target-plan", "platform-model", "derived-model"):
             item["derived_from"] = [rel("policy/policies.cedar")]
         out.append(item)
-    # The spike did not hash these, but they define the properties and the
-    # expected-decision suite. They are hashed here at their current content.
-    for p, role in (("spikes/policy-language/inputs/invariants.md", "invariants"),
-                    ("spikes/policy-language/inputs/expected-decisions.yaml", "expected-decisions")):
-        out.append({"path": p, "role": role, "sha256": sha_file(REPO / p)})
+    # Every input comes from the run-time manifest. A file the run did not
+    # hash is never presented as run evidence.
+    for required in ("../inputs/expected-decisions.yaml", "../inputs/invariants.md"):
+        if required not in MANIFEST:
+            raise SystemExit(f"spike manifest lacks {required}; re-run the spike's audit_report.py")
+    ac_now = sorted(f"targets/agentcore/policies/{f.name}" for f in (SPIKE / "targets/agentcore/policies").glob("*.cedar"))
+    ac_run = sorted(k for k in MANIFEST if k.startswith("targets/agentcore/policies/"))
+    if ac_now != ac_run:
+        raise SystemExit(f"AgentCore policy files differ from the verified run: {sorted(set(ac_now) ^ set(ac_run))}")
     return out
 
 
@@ -140,6 +149,10 @@ ASSUMPTIONS = [
      {"status": "unvalidated"}),
     ("T-UAP", "platform-model", "Google UAP semantics: any DENY, then any ALLOW, default deny; DRY_RUN enforces nothing. Modelled in Python and checked only by enumeration.", "gcp-agent-gateway", None,
      {"status": "unvalidated"}),
+    ("T-3LO", "out-of-model", "Compensating control for the Google gaps (ADR-0002, option a): the scopes of the delegated (3LO) end-user token limit what an untranslatable tool call can do downstream. Not enforcement; not established by this run.", "gcp-agent-gateway", None,
+     {"status": "unvalidated"}),
+    ("T-TOOLCHECK", "out-of-model", "Compensating control for the Google gaps (ADR-0002, option a): the CRM tools check the end user's role and the refund amount themselves. Not enforcement; not established by this run.", "gcp-agent-gateway", None,
+     {"status": "unvalidated"}),
     ("T-UAP-DOMAIN", "finite-domain", "Google soundness is enumerated over the roles, tools and test-case inputs in the snapshot, not over all inputs.", "gcp-agent-gateway", None,
      {"status": "not-applicable"}),
     ("T-OUT", "out-of-model", "Outside the model: network paths to tools and data that bypass the gateways, direct S3 access to registered locations (unless modelled), and probabilistic controls (Model Armor, Semantic Governance).", None, None,
@@ -196,13 +209,19 @@ def properties():
               "queries": r["queries"], "solver_seconds": r["seconds"]}],
             rules=INV_RULES[pid],
             defined_at={"path": "spikes/policy-language/inputs/invariants.md"} if pid.startswith("I") else
-                       {"path": rel(f"verify/{sorted(f.name for f in (SPIKE / 'verify').glob(pid + '_*'))[0]}")},
+                       {"path": rel(sorted(k for k in MANIFEST if k.startswith(f"verify/{pid}_"))[-1])},
+            statement="Encoded as " + ", ".join(rel(k) for k in sorted(MANIFEST) if k.startswith(f"verify/{pid}_"))
+                      + " (each implies-query checks the policy against the matching encoding; hashes in inputs).",
         ))
     redundant = [k for k, v in INV["hygiene"].items() if v["redundant"]]
     dead = [k for k, v in INV["hygiene"].items() if v["dead"]]
+    may_error = [k for k, v in INV["hygiene"].items() if v["may_error"]]
+    if dead or may_error:
+        raise SystemExit(f"H1 fails (dead={dead}, may_error={may_error}); the spike output has no counterexample to "
+                         "transcribe, so the example is not regenerated")
     out.append(prop(
         "H1", "No dead rules and no rule that may error", "policy-hygiene",
-        "holds" if not dead else "violated", "proof", "proof", ["T-CEDAR", "T-SOLVER"],
+        "holds", "proof", "proof", ["T-CEDAR", "T-SOLVER"],
         [{"method": "symcc", "engine": "cedar-policy-symcc 0.9.0 + cvc5 1.3.1"}],
         statement=f"Checked for each of the {len(INV['hygiene'])} source rules. Redundant rules ({', '.join(redundant)}) are reported as findings, not failures: they are deliberate defence in depth.",
     ))
@@ -250,7 +269,7 @@ def properties():
           "passed": g["requests_checked"] - len(g["unsound"])}],
         target="gcp-agent-gateway",
         domain={"description": "roles x tools x expected-decision inputs", "size": g["requests_checked"],
-                "finite_by": rel("targets/google/uap-plan.json")},
+                "finite_by": "principals in spikes/policy-language/cedar/scripts/gen_entities.py x tools and inputs of the agent_plane cases in spikes/policy-language/inputs/expected-decisions.yaml, plus one sentinel request for the unregistered tool export_all_customers"},
         shortfall_reason="No solver encoding of the UAP CEL subset yet (intent OQ #4); the domain enumerated is the test-case inputs, which is not the full input space.",
     ))
 
@@ -282,7 +301,7 @@ def targets():
          "completeness": {"requests_checked": lf["completeness"]["requests_checked"], "gaps": []},
          "untranslatable": [], "drift": {"status": "not-checked"}},
         {"id": "aws-agentcore", "kind": "agentcore",
-         "plan": sorted(rel(f"targets/agentcore/policies/{p.name}") for p in (SPIKE / "targets/agentcore/policies").glob("*.cedar")),
+         "plan": sorted(rel(k) for k in MANIFEST if k.startswith("targets/agentcore/policies/")),
          "soundness": "I6.aws-agentcore", "untranslatable": [],
          "deployment": {"engine_mode": "ENFORCE", "policy_enforcement_mode": "ACTIVE"},
          "drift": {"status": "not-checked"}},
@@ -306,6 +325,11 @@ def targets():
 
 
 # ---------------------------------------------------------------- traceability
+def ac_element(path):
+    """'<plan path>#<Cedar policy @id>' for a generated AgentCore policy file."""
+    pid = re.search(r'@id\("([^"]+)"\)', (SPIKE / path).read_text()).group(1)
+    return f"{rel(path)}#{pid}"
+
 def links(rules):
     tr = SPIKE_REPORT["traceability"]
     out = []
@@ -323,7 +347,7 @@ def links(rules):
             elif recorded:
                 plan = {"lakeformation": "targets/lakeformation/lf-plan.json",
                         "google": "targets/google/uap-plan.json"}.get(spike_t)
-                els = [rel(e) if e.startswith("targets/") else f"{rel(plan)}#{e}" for e in recorded]
+                els = [ac_element(e) if e.startswith("targets/") else f"{rel(plan)}#{e}" for e in recorded]
                 relation = "expanded" if rid in ("A3", "P6.agent") and spike_t == "agentcore" else (
                     "narrowed" if spike_t == "lakeformation" and r["effect"] == "forbid" else "exact")
                 out.append({"rule": rid, "target": tid, "relation": relation, "elements": els})
@@ -379,6 +403,7 @@ def findings(rules):
                     "target": "aws-agentcore", "hole_class": "8b.11"})
     out.append({"id": "F-assurance-I6.gcp-agent-gateway", "rule_id": "verify/insufficient-assurance", "level": "error",
                 "message": "I6.gcp-agent-gateway reached exhaustive assurance; proof is required.",
+                "location": {"path": rel("targets/google/uap-plan.json"), "start_line": 1},
                 "target": "gcp-agent-gateway", "property": "I6.gcp-agent-gateway"})
     return out
 
@@ -416,6 +441,10 @@ def main():
     ins = inputs()
     rules = source_rules()
     props = properties()
+    bare = [p["id"] for p in props if p["result"] == "violated" and not p.get("counterexamples")]
+    if bare:
+        raise SystemExit(f"{bare} violated, but the spike output carries no replayable counterexample; "
+                         "the reference outputs are left unchanged")
     tgts = targets()
     finds = findings(rules)
     report = {
@@ -507,7 +536,9 @@ def markdown(r):
         cells = []
         for t in r["targets"]:
             ls = [x for x in r["traceability"]["links"] if x["rule"] == s["id"] and x["target"] == t["id"]]
-            cell = "; ".join(f"{x['relation']}" + (f" ({len(x['elements'])})" if x["elements"] else "") for x in ls)
+            cell = "; ".join(f"{x['relation']}" + (f" ({len(x['elements'])})" if x["elements"]
+                             else (" (elements not recorded)" if x["relation"] not in ("not-applicable", "untranslatable") else ""))
+                             for x in ls)
             cells.append("—" if cell == "not-applicable" else cell)
         L.append(f"| {s['id']} ({s['effect']}) | {s['location']['start_line']}–{s['location']['end_line']} | " + " | ".join(cells) + " |")
     L += ["", "Counts are generated elements; the JSON report lists each one.", "",

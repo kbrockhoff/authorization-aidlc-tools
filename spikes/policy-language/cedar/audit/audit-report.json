@@ -1,6 +1,6 @@
 {
  "report": "G3b sample audit report (Cedar spike)",
- "generated_at": "2026-12-12T17:12:46+00:00",
+ "generated_at": "2026-12-12T18:28:40+00:00",
  "what_was_verified": {
   "artifact_sha256": {
    "policy/schema.cedarschema": "2a87ddaaacff8d9b02b414bc91cb92a540f922c0ff673508068c9384d30ab7de",
@@ -21,7 +21,16 @@
    "results/generated/agentcore_plus_assumptions.cedar": "f77745dbc0d52a411bfff4ad8924d8227d15ec9b11375ff78bcaeec04aa8a909",
    "results/generated/lf_bindings.cedar": "fa1f85e97b17cdb6c1bad5a5dcb36e197843df2594375758d88fc47a9199ea29",
    "results/generated/lf_model.cedar": "7cd387199b3d398e6b730a5cd02bc321f7593c8b47cfbf45184b3d5a47cc3f2a",
-   "results/generated/source_agent_in_bridge.cedar": "729e0e124e21837477485c9c38233501e5d30f32ed5dbdb1d7923c6c140663ca"
+   "results/generated/source_agent_in_bridge.cedar": "729e0e124e21837477485c9c38233501e5d30f32ed5dbdb1d7923c6c140663ca",
+   "verify/I1_pii.cedar": "d85cd807acb53f1bc84952c9deb74228ff1706684b5e751fcb82947c2081bbfe",
+   "verify/I2_agent.cedar": "fa2196627be88097eeba6460860a33e0caee155a9db686d4ee5a379dd9047333",
+   "verify/I2_child.cedar": "52a19a00e6438be57a3ab4390e6070abaf6ae6bf4517b0063aed1414c4afb595",
+   "verify/I2_table.cedar": "7bba8a088cdf2783c10aca877b1422015966f16a722bf02ce0ff85195785409f",
+   "verify/I7_refund.cedar": "032a6ae10fdf59dd2e095951e9e35698b09bb1c4b653afcf13c0c2e97f83018c",
+   "verify/R1_clearance_child.cedar": "839639da6e9e20169721032237914f12a32c1de0c0e70640ea16328007c8b497",
+   "verify/R1_clearance_table.cedar": "c1cbb7981539e71c809b648643e043818cf5a0fba47225adef900a8871048089",
+   "../inputs/expected-decisions.yaml": "594fa19f109bfbbe15df5a2b84cd9b9185e7d8d7cd653b301fb4296301ead4af",
+   "../inputs/invariants.md": "fe4275f42361e9e2619b71cff0d87dc2da9a369428e27215842d6e2948809308"
   },
   "tool_versions": {
    "cedar_cli": "cedar-policy-cli 4.15.0",
@@ -649,8 +658,8 @@
     "hr.org_chart": {
      "actions": {
       "read": [
-       "P2.table",
-       "P1.table"
+       "P1.table",
+       "P2.table"
       ],
       "describe": [
        "P2.table",
@@ -732,8 +741,8 @@
        "P1.table"
       ],
       "describe": [
-       "P1.table",
-       "P2.table"
+       "P2.table",
+       "P1.table"
       ],
       "write": [
        "P5"

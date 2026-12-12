@@ -138,7 +138,8 @@ Probe and raw results: [`spikes/platform-probes/agentcore-decimal/`](../../spike
   Internal Failure"). So does the wrong JSON type for a `number`
   parameter ("Value does not match expected type"). Underflow becomes 0.
 - **Translator rule:** emit numeric comparisons according to the leaf's
-  polarity. In a `permit`, under-approximate: `x <= c` becomes `q < c`,
+  polarity, after first pushing every `!` down to the leaves (negation
+  normal form), since a negation flips the polarity. In a `permit`, under-approximate: `x <= c` becomes `q < c`,
   and `x == c` is folded to false. In a `forbid`, over-approximate:
   `x < c` becomes `q <= c`. Comparisons beyond |c| ≥ 2^39 are rejected.
   An opt-in, per-parameter "at most 4 decimal places" assumption allows

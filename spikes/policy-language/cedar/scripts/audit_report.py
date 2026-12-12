@@ -88,8 +88,12 @@ def main():
         "policy/schema.cedarschema", "policy/policies.cedar", "policy/entities.json",
         "targets/lakeformation/lf-plan.json", "targets/agentcore/agentcore.cedarschema",
         "targets/google/uap-plan.json", "targets/google/uap-plan_role-class.json"] if (ROOT / p).exists()}
-    for f in sorted((ROOT / "targets" / "agentcore" / "policies").glob("*.cedar")) + sorted((ROOT / "results" / "generated").glob("*")):
+    for f in sorted((ROOT / "targets" / "agentcore" / "policies").glob("*.cedar")) + sorted((ROOT / "results" / "generated").glob("*")) \
+            + sorted((ROOT / "verify").glob("*.cedar")):
         artifacts[str(f.relative_to(ROOT))] = sha(f)
+    # Inputs that define the properties and the expected-decision suite, hashed at run time.
+    for f in ("expected-decisions.yaml", "invariants.md"):
+        artifacts[f"../inputs/{f}"] = sha(ROOT.parent / "inputs" / f)
     props = []
     descr = {"I1": "PII confidentiality (direct path)", "I2": "Contractor exclusion (direct + agent)",
              "I3": "Delegation ceiling for lookup_customer", "I4": "No destructive agent actions (incl. future tools)",

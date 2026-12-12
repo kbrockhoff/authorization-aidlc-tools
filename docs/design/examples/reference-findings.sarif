@@ -24,7 +24,7 @@
         }
       },
       "automationDetails": {
-        "id": "audit/84980ebb-efd1-54f3-95f5-a39d4a7a9add"
+        "id": "audit/4e74e11e-fa3b-57f3-bc92-c2b82cf00535"
       },
       "results": [
         {
@@ -277,7 +277,19 @@
           "properties": {
             "target": "gcp-agent-gateway",
             "property": "I6.gcp-agent-gateway"
-          }
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "spikes/policy-language/cedar/targets/google/uap-plan.json"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
         }
       ]
     }

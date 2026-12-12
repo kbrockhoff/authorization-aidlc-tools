@@ -86,6 +86,20 @@ than the source.
 | `x == c` | `false` (folded fail-closed, reported untranslatable) | `q == c` |
 | `x != c` | `q != c` | `true` |
 
+- **Negation flips polarity.** The table applies to comparison leaves
+  in negation normal form. Before applying it, the translator pushes
+  every `!` down to the leaves, using `!(x <= c)` ≡ `x > c`,
+  `!(x < c)` ≡ `x >= c` and `!(x == c)` ≡ `x != c`, and De Morgan's laws
+  for `&&` and `||`.
+  - Equivalently, a leaf under an odd number of negations takes the
+    other column.
+  - Applying the permit column directly inside a `!` is unsound. For
+    example, a permit `!(x <= c)` would become `!(q < c)`, which allows
+    `x = c` even though the source denies it.
+  - Negation of a non-comparison subterm that contains a number
+    comparison, such as `!(has amount && ...)`, is normalised the same
+    way. When normalisation is not possible, the translator rejects the
+    rule.
 - **Why this is sound.** In the permit column, `q < c` means
   `q <= c − 0.0001`, so the double is at most `c − 0.00005`, which is
   less than `c`. The same argument works in mirror image for the other

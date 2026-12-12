@@ -4,7 +4,7 @@
 > last run. Format: [docs/design/audit-report.md](../audit-report.md).
 
 **Verdict: FAIL**  
-Report `84980ebb-efd1-54f3-95f5-a39d4a7a9add` · run 2026-12-12T17:12:46+00:00 · schema 1.0.0
+Report `4e74e11e-fa3b-57f3-bc92-c2b82cf00535` · run 2026-12-12T18:28:40+00:00 · schema 1.0.0
 
 | Reason | Item | Detail |
 |---|---|---|
@@ -72,6 +72,8 @@ Counterexamples: none (no property was violated).
 | T-LF | platform-model | Lake Formation semantics: grants combine as a union, LF-Tags inherit database -> table -> column, a full-table grant covers all rows. | unvalidated: integration tests against a real account (planned) |
 | T-LFBIND | data-binding | Directory and catalog bindings for the named roles and tables are as in lf_bindings.cedar. | unvalidated |
 | T-UAP | platform-model | Google UAP semantics: any DENY, then any ALLOW, default deny; DRY_RUN enforces nothing. Modelled in Python and checked only by enumeration. | unvalidated |
+| T-3LO | out-of-model | Compensating control for the Google gaps (ADR-0002, option a): the scopes of the delegated (3LO) end-user token limit what an untranslatable tool call can do downstream. Not enforcement; not established by this run. | unvalidated |
+| T-TOOLCHECK | out-of-model | Compensating control for the Google gaps (ADR-0002, option a): the CRM tools check the end user's role and the refund amount themselves. Not enforcement; not established by this run. | unvalidated |
 | T-UAP-DOMAIN | finite-domain | Google soundness is enumerated over the roles, tools and test-case inputs in the snapshot, not over all inputs. | not-applicable |
 | T-OUT | out-of-model | Outside the model: network paths to tools and data that bypass the gateways, direct S3 access to registered locations (unless modelled), and probabilistic controls (Model Armor, Semantic Governance). | not-applicable |
 
@@ -80,18 +82,18 @@ Counterexamples: none (no property was violated).
 | Source rule | Lines | aws-lf | aws-agentcore | gcp-agent-gateway |
 |---|---|---|---|---|
 | P1.table (permit) | 8–13 | exact (27) | — | — |
-| P1.column (permit) | 16–21 | exact | — | — |
-| P1.row (permit) | 24–29 | exact | — | — |
+| P1.column (permit) | 16–21 | exact (elements not recorded) | — | — |
+| P1.row (permit) | 24–29 | exact (elements not recorded) | — | — |
 | P2.table (permit) | 32–34 | exact (24) | — | — |
-| P2.column (permit) | 36–38 | exact | — | — |
-| P2.row (permit) | 40–42 | exact | — | — |
+| P2.column (permit) | 36–38 | exact (elements not recorded) | — | — |
+| P2.row (permit) | 40–42 | exact (elements not recorded) | — | — |
 | P3 (forbid) | 45–47 | narrowed (5) | — | — |
 | P4 (forbid) | 50–56 | narrowed (5) | — | — |
 | P5 (permit) | 59–65 | exact (1) | — | — |
-| P6.table (forbid) | 68–73 | narrowed | — | — |
-| P6.column (forbid) | 75–80 | narrowed | — | — |
-| P6.row (forbid) | 82–87 | narrowed | — | — |
-| P7 (forbid) | 91–92 | narrowed | — | — |
+| P6.table (forbid) | 68–73 | narrowed (elements not recorded) | — | — |
+| P6.column (forbid) | 75–80 | narrowed (elements not recorded) | — | — |
+| P6.row (forbid) | 82–87 | narrowed (elements not recorded) | — | — |
+| P7 (forbid) | 91–92 | narrowed (elements not recorded) | — | — |
 | A1 (permit) | 104–115 | — | exact (1) | untranslatable |
 | A2.sales (permit) | 118–130 | — | exact (1) | untranslatable |
 | A2.finance (permit) | 133–145 | — | exact (1) | untranslatable |
@@ -129,13 +131,13 @@ every principal in spikes/policy-language/cedar/policy/entities.json x every tab
 - `Gateway::"crm"`: crm___issue_refund (by A2.finance); when `0.0 < context.input.amount <= 10000.0` — enforced on aws-agentcore
 
 **User::"hr_partner"**
-- `Table::"hr.org_chart"`: read (by P2.table/P1.table), describe (by P2.table/P1.table); columns: emp_id, manager_id, department, title — enforced on aws-lf
+- `Table::"hr.org_chart"`: read (by P1.table/P2.table), describe (by P2.table/P1.table); columns: emp_id, manager_id, department, title — enforced on aws-lf
 - `Table::"hr.employees"`: read (by P1.table), describe (by P1.table); columns: emp_id, full_name, national_id, department, salary — enforced on aws-lf
 
 **User::"data_engineer"**
 - `Table::"sales.orders"`: read (by P1.table), describe (by P1.table), write (by P5); columns: order_id, customer_id, amount, region, order_date — enforced on aws-lf
 - `Table::"finance.revenue_summary"`: read (by P1.table), describe (by P1.table), write (by P5); columns: period, region, revenue — enforced on aws-lf
-- `Table::"hr.org_chart"`: read (by P2.table/P1.table), describe (by P1.table/P2.table), write (by P5); columns: emp_id, manager_id, department, title — enforced on aws-lf
+- `Table::"hr.org_chart"`: read (by P2.table/P1.table), describe (by P2.table/P1.table), write (by P5); columns: emp_id, manager_id, department, title — enforced on aws-lf
 
 **User::"employee_viewer"**
 - `Table::"hr.org_chart"`: read (by P2.table), describe (by P2.table); columns: emp_id, manager_id, department, title — enforced on aws-lf
@@ -153,7 +155,7 @@ every principal in spikes/policy-language/cedar/policy/entities.json x every tab
 | warning | `translate/untranslatable` | P6.agent is not enforced on gcp-agent-gateway: condition on end user; Google egress sees only the agent identity | policies.cedar:153 |
 | warning | `agentcore/numeric-bound-not-tightened` | A2.sales: the AgentCore policy compares context.input.amount with lessThanOrEqual; AgentCore rounds the argument to 4 places but the tool receives the unrounded value, so amounts up to the bound + 0.00005 reach the tool. Emit lessThan, or declare 4-place inputs (assumption T-DECIMAL). | A2.sales.cedar:1 |
 | warning | `agentcore/numeric-bound-not-tightened` | A2.finance: the AgentCore policy compares context.input.amount with lessThanOrEqual; AgentCore rounds the argument to 4 places but the tool receives the unrounded value, so amounts up to the bound + 0.00005 reach the tool. Emit lessThan, or declare 4-place inputs (assumption T-DECIMAL). | A2.finance.cedar:1 |
-| error | `verify/insufficient-assurance` | I6.gcp-agent-gateway reached exhaustive assurance; proof is required. |  |
+| error | `verify/insufficient-assurance` | I6.gcp-agent-gateway reached exhaustive assurance; proof is required. | uap-plan.json:1 |
 
 ## 7. What was verified
 
@@ -178,8 +180,15 @@ every principal in spikes/policy-language/cedar/policy/entities.json x every tab
 | `spikes/policy-language/cedar/results/generated/lf_bindings.cedar` | platform-model | `fa1f85e97b17cdb6…` |
 | `spikes/policy-language/cedar/results/generated/lf_model.cedar` | platform-model | `7cd387199b3d398e…` |
 | `spikes/policy-language/cedar/results/generated/source_agent_in_bridge.cedar` | derived-model | `729e0e124e218374…` |
-| `spikes/policy-language/inputs/invariants.md` | invariants | `fe4275f42361e9e2…` |
+| `spikes/policy-language/cedar/verify/I1_pii.cedar` | invariants | `d85cd807acb53f1b…` |
+| `spikes/policy-language/cedar/verify/I2_agent.cedar` | invariants | `fa2196627be88097…` |
+| `spikes/policy-language/cedar/verify/I2_child.cedar` | invariants | `52a19a00e6438be5…` |
+| `spikes/policy-language/cedar/verify/I2_table.cedar` | invariants | `7bba8a088cdf2783…` |
+| `spikes/policy-language/cedar/verify/I7_refund.cedar` | invariants | `032a6ae10fdf59dd…` |
+| `spikes/policy-language/cedar/verify/R1_clearance_child.cedar` | invariants | `839639da6e9e2016…` |
+| `spikes/policy-language/cedar/verify/R1_clearance_table.cedar` | invariants | `c1cbb7981539e71c…` |
 | `spikes/policy-language/inputs/expected-decisions.yaml` | expected-decisions | `594fa19f109bfbbe…` |
+| `spikes/policy-language/inputs/invariants.md` | invariants | `fe4275f42361e9e2…` |
 
 | Tool | Version | Role |
 |---|---|---|

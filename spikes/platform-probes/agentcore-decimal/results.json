@@ -1,5 +1,5 @@
 {
- "run_at": "2026-12-12T17:36:12Z",
+ "run_at": "2026-12-12T18:34:47Z",
  "region": "us-east-1",
  "results": [
   {
@@ -7,6 +7,7 @@
    "literal": "10000",
    "note": "bound, integer literal",
    "http": 200,
+   "outcome": "allow",
    "allowed": true,
    "policy_conditions": [
     "context.input.amount.lessThanOrEqual(decimal(\"10000.0\"))"
@@ -20,6 +21,7 @@
    "literal": "10000.0",
    "note": "bound",
    "http": 200,
+   "outcome": "allow",
    "allowed": true,
    "policy_conditions": [
     "context.input.amount.lessThanOrEqual(decimal(\"10000.0\"))"
@@ -33,6 +35,7 @@
    "literal": "10000.0001",
    "note": "one unit over the 4th place",
    "http": 200,
+   "outcome": "deny",
    "allowed": false,
    "policy_conditions": [
     "context.input.amount.lessThanOrEqual(decimal(\"10000.0\"))"
@@ -49,6 +52,7 @@
    "literal": "10000.00009",
    "note": "truncation would allow; rounding denies",
    "http": 200,
+   "outcome": "deny",
    "allowed": false,
    "policy_conditions": [
     "context.input.amount.lessThanOrEqual(decimal(\"10000.0\"))"
@@ -65,6 +69,7 @@
    "literal": "10000.00005",
    "note": "near-tie above bound",
    "http": 200,
+   "outcome": "deny",
    "allowed": false,
    "policy_conditions": [
     "context.input.amount.lessThanOrEqual(decimal(\"10000.0\"))"
@@ -81,6 +86,7 @@
    "literal": "10000.00001",
    "note": "rounds down to the bound",
    "http": 200,
+   "outcome": "allow",
    "allowed": true,
    "policy_conditions": [
     "context.input.amount.lessThanOrEqual(decimal(\"10000.0\"))"
@@ -94,6 +100,7 @@
    "literal": "10000.00004999",
    "note": "largest-ish value that still rounds to the bound",
    "http": 200,
+   "outcome": "allow",
    "allowed": true,
    "policy_conditions": [
     "context.input.amount.lessThanOrEqual(decimal(\"10000.0\"))"
@@ -107,6 +114,7 @@
    "literal": "10000.000000001",
    "note": "far below the 4th place",
    "http": 200,
+   "outcome": "allow",
    "allowed": true,
    "policy_conditions": [
     "context.input.amount.lessThanOrEqual(decimal(\"10000.0\"))"
@@ -120,6 +128,7 @@
    "literal": "1e4",
    "note": "exponent notation",
    "http": 200,
+   "outcome": "allow",
    "allowed": true,
    "policy_conditions": [
     "context.input.amount.lessThanOrEqual(decimal(\"10000.0\"))"
@@ -133,6 +142,7 @@
    "literal": "1.00000001e4",
    "note": "exponent notation, above bound",
    "http": 200,
+   "outcome": "deny",
    "allowed": false,
    "policy_conditions": [
     "context.input.amount.lessThanOrEqual(decimal(\"10000.0\"))"
@@ -149,6 +159,7 @@
    "literal": "10000.0000499999999999",
    "note": "text below the tie, nearest double above it",
    "http": 200,
+   "outcome": "deny",
    "allowed": false,
    "policy_conditions": [
     "context.input.amount.lessThanOrEqual(decimal(\"10000.0\"))"
@@ -165,6 +176,7 @@
    "literal": "10000.0000500000001",
    "note": "text above the tie",
    "http": 200,
+   "outcome": "deny",
    "allowed": false,
    "policy_conditions": [
     "context.input.amount.lessThanOrEqual(decimal(\"10000.0\"))"
@@ -181,6 +193,7 @@
    "literal": "922337203685477.5807",
    "note": "decimal max",
    "http": 200,
+   "outcome": "deny",
    "allowed": false,
    "policy_conditions": [
     "context.input.amount.lessThanOrEqual(decimal(\"10000.0\"))"
@@ -197,6 +210,7 @@
    "literal": "922337203685478",
    "note": "above decimal range",
    "http": 200,
+   "outcome": "deny",
    "allowed": false,
    "policy_conditions": [
     "context.input.amount.lessThanOrEqual(decimal(\"10000.0\"))"
@@ -213,6 +227,7 @@
    "literal": "1e300",
    "note": "far above decimal range",
    "http": 200,
+   "outcome": "deny",
    "allowed": false,
    "policy_conditions": [
     "context.input.amount.lessThanOrEqual(decimal(\"10000.0\"))"
@@ -229,6 +244,7 @@
    "literal": "\"5\"",
    "note": "string for a number parameter",
    "http": 200,
+   "outcome": "deny",
    "allowed": false,
    "policy_conditions": [
     "context.input.amount.lessThanOrEqual(decimal(\"10000.0\"))"
@@ -245,6 +261,7 @@
    "literal": "null",
    "note": "null for a required number parameter",
    "http": 200,
+   "outcome": "deny",
    "allowed": false,
    "policy_conditions": [
     "context.input.amount.lessThanOrEqual(decimal(\"10000.0\"))"
@@ -261,6 +278,7 @@
    "literal": "true",
    "note": "boolean for a number parameter",
    "http": 200,
+   "outcome": "deny",
    "allowed": false,
    "policy_conditions": [
     "context.input.amount.lessThanOrEqual(decimal(\"10000.0\"))"
@@ -277,6 +295,7 @@
    "literal": "0.0001",
    "note": "smallest positive decimal",
    "http": 200,
+   "outcome": "allow",
    "allowed": true,
    "policy_conditions": [
     "context.input.amount.greaterThan(decimal(\"0.0\"))"
@@ -290,6 +309,7 @@
    "literal": "0.00009",
    "note": "rounds up to 0.0001",
    "http": 200,
+   "outcome": "allow",
    "allowed": true,
    "policy_conditions": [
     "context.input.amount.greaterThan(decimal(\"0.0\"))"
@@ -303,6 +323,7 @@
    "literal": "0.00005",
    "note": "near-tie",
    "http": 200,
+   "outcome": "allow",
    "allowed": true,
    "policy_conditions": [
     "context.input.amount.greaterThan(decimal(\"0.0\"))"
@@ -316,6 +337,7 @@
    "literal": "0.0000499999999999999999",
    "note": "text below the tie, nearest double above it",
    "http": 200,
+   "outcome": "allow",
    "allowed": true,
    "policy_conditions": [
     "context.input.amount.greaterThan(decimal(\"0.0\"))"
@@ -329,6 +351,7 @@
    "literal": "0.00001",
    "note": "rounds to 0",
    "http": 200,
+   "outcome": "deny",
    "allowed": false,
    "policy_conditions": [
     "context.input.amount.greaterThan(decimal(\"0.0\"))"
@@ -345,6 +368,7 @@
    "literal": "0",
    "note": "zero",
    "http": 200,
+   "outcome": "deny",
    "allowed": false,
    "policy_conditions": [
     "context.input.amount.greaterThan(decimal(\"0.0\"))"
@@ -361,6 +385,7 @@
    "literal": "1e-5",
    "note": "exponent notation",
    "http": 200,
+   "outcome": "deny",
    "allowed": false,
    "policy_conditions": [
     "context.input.amount.greaterThan(decimal(\"0.0\"))"
@@ -377,6 +402,7 @@
    "literal": "1e-300",
    "note": "underflow",
    "http": 200,
+   "outcome": "deny",
    "allowed": false,
    "policy_conditions": [
     "context.input.amount.greaterThan(decimal(\"0.0\"))"
@@ -393,6 +419,7 @@
    "literal": "-0.0001",
    "note": "smallest negative decimal",
    "http": 200,
+   "outcome": "allow",
    "allowed": true,
    "policy_conditions": [
     "context.input.amount.lessThan(decimal(\"0.0\"))"
@@ -406,6 +433,7 @@
    "literal": "-0.00009",
    "note": "rounds to -0.0001",
    "http": 200,
+   "outcome": "allow",
    "allowed": true,
    "policy_conditions": [
     "context.input.amount.lessThan(decimal(\"0.0\"))"
@@ -419,6 +447,7 @@
    "literal": "-0.0000499999999999999999",
    "note": "text below the tie, nearest double above it",
    "http": 200,
+   "outcome": "allow",
    "allowed": true,
    "policy_conditions": [
     "context.input.amount.lessThan(decimal(\"0.0\"))"
@@ -432,6 +461,7 @@
    "literal": "-0.00001",
    "note": "rounds to 0",
    "http": 200,
+   "outcome": "deny",
    "allowed": false,
    "policy_conditions": [
     "context.input.amount.lessThan(decimal(\"0.0\"))"
@@ -448,6 +478,7 @@
    "literal": "-1e-5",
    "note": "exponent notation",
    "http": 200,
+   "outcome": "deny",
    "allowed": false,
    "policy_conditions": [
     "context.input.amount.lessThan(decimal(\"0.0\"))"
@@ -464,6 +495,7 @@
    "literal": "1.2345",
    "note": "exact",
    "http": 200,
+   "outcome": "allow",
    "allowed": true,
    "policy_conditions": [
     "context.input.amount == decimal(\"1.2345\")"
@@ -477,6 +509,7 @@
    "literal": "1.23450",
    "note": "trailing zero",
    "http": 200,
+   "outcome": "allow",
    "allowed": true,
    "policy_conditions": [
     "context.input.amount == decimal(\"1.2345\")"
@@ -490,6 +523,7 @@
    "literal": "1.23454",
    "note": "rounds down",
    "http": 200,
+   "outcome": "allow",
    "allowed": true,
    "policy_conditions": [
     "context.input.amount == decimal(\"1.2345\")"
@@ -503,6 +537,7 @@
    "literal": "1.23455",
    "note": "near-tie (double above): rounds up",
    "http": 200,
+   "outcome": "deny",
    "allowed": false,
    "policy_conditions": [
     "context.input.amount == decimal(\"1.2345\")"
@@ -519,6 +554,7 @@
    "literal": "1.234549999999999999999",
    "note": "text below the tie, nearest double above it",
    "http": 200,
+   "outcome": "deny",
    "allowed": false,
    "policy_conditions": [
     "context.input.amount == decimal(\"1.2345\")"
@@ -535,6 +571,7 @@
    "literal": "1.23456",
    "note": "rounds up",
    "http": 200,
+   "outcome": "deny",
    "allowed": false,
    "policy_conditions": [
     "context.input.amount == decimal(\"1.2345\")"
@@ -551,6 +588,7 @@
    "literal": "1.2346",
    "note": "exact",
    "http": 200,
+   "outcome": "allow",
    "allowed": true,
    "policy_conditions": [
     "context.input.amount == decimal(\"1.2346\")"
@@ -564,6 +602,7 @@
    "literal": "1.23455",
    "note": "near-tie (double above): rounds up",
    "http": 200,
+   "outcome": "allow",
    "allowed": true,
    "policy_conditions": [
     "context.input.amount == decimal(\"1.2346\")"
@@ -577,6 +616,7 @@
    "literal": "1.234549999999999999999",
    "note": "text below the tie, nearest double above it",
    "http": 200,
+   "outcome": "allow",
    "allowed": true,
    "policy_conditions": [
     "context.input.amount == decimal(\"1.2346\")"
@@ -590,6 +630,7 @@
    "literal": "1.23456",
    "note": "rounds up",
    "http": 200,
+   "outcome": "allow",
    "allowed": true,
    "policy_conditions": [
     "context.input.amount == decimal(\"1.2346\")"
@@ -603,6 +644,7 @@
    "literal": "0.03125",
    "note": "exact binary tie (1/32): allow => half-up",
    "http": 200,
+   "outcome": "deny",
    "allowed": false,
    "policy_conditions": [
     "context.input.amount == decimal(\"0.0313\")",
@@ -620,6 +662,7 @@
    "literal": "-0.03125",
    "note": "exact binary tie: allow => half away from zero",
    "http": 200,
+   "outcome": "deny",
    "allowed": false,
    "policy_conditions": [
     "context.input.amount == decimal(\"0.0313\")",
@@ -637,6 +680,7 @@
    "literal": "0.0313",
    "note": "control: exact",
    "http": 200,
+   "outcome": "allow",
    "allowed": true,
    "policy_conditions": [
     "context.input.amount == decimal(\"0.0313\")",
@@ -651,6 +695,7 @@
    "literal": "0.03125",
    "note": "exact binary tie: allow => 0.0312 (half-even or toward zero)",
    "http": 200,
+   "outcome": "allow",
    "allowed": true,
    "policy_conditions": [
     "context.input.amount == decimal(\"0.0312\")",
@@ -666,6 +711,7 @@
    "literal": "0.09375",
    "note": "exact binary tie (3/32): allow => 0.0938 (half-even); deny => toward zero",
    "http": 200,
+   "outcome": "allow",
    "allowed": true,
    "policy_conditions": [
     "context.input.amount == decimal(\"0.0312\")",
@@ -681,6 +727,7 @@
    "literal": "-0.03125",
    "note": "exact binary tie: allow => -0.0312",
    "http": 200,
+   "outcome": "allow",
    "allowed": true,
    "policy_conditions": [
     "context.input.amount == decimal(\"0.0312\")",
@@ -696,6 +743,7 @@
    "literal": "0.0938",
    "note": "control: exact",
    "http": 200,
+   "outcome": "allow",
    "allowed": true,
    "policy_conditions": [
     "context.input.amount == decimal(\"0.0312\")",

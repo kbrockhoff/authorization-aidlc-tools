@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "report_id": "84980ebb-efd1-54f3-95f5-a39d4a7a9add",
+  "report_id": "4e74e11e-fa3b-57f3-bc92-c2b82cf00535",
   "verdict": {
     "status": "fail",
     "reasons": [
@@ -12,8 +12,8 @@
     ]
   },
   "run": {
-    "started_at": "2026-12-12T17:12:46+00:00",
-    "finished_at": "2026-12-12T17:12:46+00:00",
+    "started_at": "2026-12-12T18:28:40+00:00",
+    "finished_at": "2026-12-12T18:28:40+00:00",
     "command": [
       "spikes/policy-language/cedar/run.sh"
     ],
@@ -174,14 +174,49 @@
       ]
     },
     {
-      "path": "spikes/policy-language/inputs/invariants.md",
+      "path": "spikes/policy-language/cedar/verify/I1_pii.cedar",
       "role": "invariants",
-      "sha256": "fe4275f42361e9e2619b71cff0d87dc2da9a369428e27215842d6e2948809308"
+      "sha256": "d85cd807acb53f1bc84952c9deb74228ff1706684b5e751fcb82947c2081bbfe"
+    },
+    {
+      "path": "spikes/policy-language/cedar/verify/I2_agent.cedar",
+      "role": "invariants",
+      "sha256": "fa2196627be88097eeba6460860a33e0caee155a9db686d4ee5a379dd9047333"
+    },
+    {
+      "path": "spikes/policy-language/cedar/verify/I2_child.cedar",
+      "role": "invariants",
+      "sha256": "52a19a00e6438be57a3ab4390e6070abaf6ae6bf4517b0063aed1414c4afb595"
+    },
+    {
+      "path": "spikes/policy-language/cedar/verify/I2_table.cedar",
+      "role": "invariants",
+      "sha256": "7bba8a088cdf2783c10aca877b1422015966f16a722bf02ce0ff85195785409f"
+    },
+    {
+      "path": "spikes/policy-language/cedar/verify/I7_refund.cedar",
+      "role": "invariants",
+      "sha256": "032a6ae10fdf59dd2e095951e9e35698b09bb1c4b653afcf13c0c2e97f83018c"
+    },
+    {
+      "path": "spikes/policy-language/cedar/verify/R1_clearance_child.cedar",
+      "role": "invariants",
+      "sha256": "839639da6e9e20169721032237914f12a32c1de0c0e70640ea16328007c8b497"
+    },
+    {
+      "path": "spikes/policy-language/cedar/verify/R1_clearance_table.cedar",
+      "role": "invariants",
+      "sha256": "c1cbb7981539e71c809b648643e043818cf5a0fba47225adef900a8871048089"
     },
     {
       "path": "spikes/policy-language/inputs/expected-decisions.yaml",
       "role": "expected-decisions",
       "sha256": "594fa19f109bfbbe15df5a2b84cd9b9185e7d8d7cd653b301fb4296301ead4af"
+    },
+    {
+      "path": "spikes/policy-language/inputs/invariants.md",
+      "role": "invariants",
+      "sha256": "fe4275f42361e9e2619b71cff0d87dc2da9a369428e27215842d6e2948809308"
     }
   ],
   "toolchain": [
@@ -316,7 +351,8 @@
       ],
       "defined_at": {
         "path": "spikes/policy-language/inputs/invariants.md"
-      }
+      },
+      "statement": "Encoded as spikes/policy-language/cedar/verify/I1_pii.cedar (each implies-query checks the policy against the matching encoding; hashes in inputs)."
     },
     {
       "id": "I2",
@@ -350,7 +386,8 @@
       ],
       "defined_at": {
         "path": "spikes/policy-language/inputs/invariants.md"
-      }
+      },
+      "statement": "Encoded as spikes/policy-language/cedar/verify/I2_agent.cedar, spikes/policy-language/cedar/verify/I2_child.cedar, spikes/policy-language/cedar/verify/I2_table.cedar (each implies-query checks the policy against the matching encoding; hashes in inputs)."
     },
     {
       "id": "I3",
@@ -380,7 +417,8 @@
       ],
       "defined_at": {
         "path": "spikes/policy-language/inputs/invariants.md"
-      }
+      },
+      "statement": "Encoded as  (each implies-query checks the policy against the matching encoding; hashes in inputs)."
     },
     {
       "id": "I4",
@@ -410,7 +448,8 @@
       ],
       "defined_at": {
         "path": "spikes/policy-language/inputs/invariants.md"
-      }
+      },
+      "statement": "Encoded as  (each implies-query checks the policy against the matching encoding; hashes in inputs)."
     },
     {
       "id": "I5",
@@ -439,7 +478,8 @@
       ],
       "defined_at": {
         "path": "spikes/policy-language/inputs/invariants.md"
-      }
+      },
+      "statement": "Encoded as  (each implies-query checks the policy against the matching encoding; hashes in inputs)."
     },
     {
       "id": "I6.aws-agentcore",
@@ -532,7 +572,7 @@
         "domain": {
           "description": "roles x tools x expected-decision inputs",
           "size": 91,
-          "finite_by": "spikes/policy-language/cedar/targets/google/uap-plan.json"
+          "finite_by": "principals in spikes/policy-language/cedar/scripts/gen_entities.py x tools and inputs of the agent_plane cases in spikes/policy-language/inputs/expected-decisions.yaml, plus one sentinel request for the unregistered tool export_all_customers"
         }
       },
       "required_assurance": "proof",
@@ -581,7 +621,8 @@
       ],
       "defined_at": {
         "path": "spikes/policy-language/inputs/invariants.md"
-      }
+      },
+      "statement": "Encoded as spikes/policy-language/cedar/verify/I7_refund.cedar (each implies-query checks the policy against the matching encoding; hashes in inputs)."
     },
     {
       "id": "R1",
@@ -612,8 +653,9 @@
         "P1.row"
       ],
       "defined_at": {
-        "path": "spikes/policy-language/cedar/verify/R1_clearance_child.cedar"
-      }
+        "path": "spikes/policy-language/cedar/verify/R1_clearance_table.cedar"
+      },
+      "statement": "Encoded as spikes/policy-language/cedar/verify/R1_clearance_child.cedar, spikes/policy-language/cedar/verify/R1_clearance_table.cedar (each implies-query checks the policy against the matching encoding; hashes in inputs)."
     }
   ],
   "assumptions": [
@@ -718,6 +760,24 @@
       "id": "T-UAP",
       "category": "platform-model",
       "statement": "Google UAP semantics: any DENY, then any ALLOW, default deny; DRY_RUN enforces nothing. Modelled in Python and checked only by enumeration.",
+      "validation": {
+        "status": "unvalidated"
+      },
+      "target": "gcp-agent-gateway"
+    },
+    {
+      "id": "T-3LO",
+      "category": "out-of-model",
+      "statement": "Compensating control for the Google gaps (ADR-0002, option a): the scopes of the delegated (3LO) end-user token limit what an untranslatable tool call can do downstream. Not enforcement; not established by this run.",
+      "validation": {
+        "status": "unvalidated"
+      },
+      "target": "gcp-agent-gateway"
+    },
+    {
+      "id": "T-TOOLCHECK",
+      "category": "out-of-model",
+      "statement": "Compensating control for the Google gaps (ADR-0002, option a): the CRM tools check the end user's role and the refund amount themselves. Not enforcement; not established by this run.",
       "validation": {
         "status": "unvalidated"
       },
@@ -1415,7 +1475,7 @@
         "target": "aws-agentcore",
         "relation": "exact",
         "elements": [
-          "spikes/policy-language/cedar/targets/agentcore/policies/A1.cedar"
+          "spikes/policy-language/cedar/targets/agentcore/policies/A1.cedar#ac.A1"
         ]
       },
       {
@@ -1436,7 +1496,7 @@
         "target": "aws-agentcore",
         "relation": "exact",
         "elements": [
-          "spikes/policy-language/cedar/targets/agentcore/policies/A2.sales.cedar"
+          "spikes/policy-language/cedar/targets/agentcore/policies/A2.sales.cedar#ac.A2.sales"
         ]
       },
       {
@@ -1457,7 +1517,7 @@
         "target": "aws-agentcore",
         "relation": "exact",
         "elements": [
-          "spikes/policy-language/cedar/targets/agentcore/policies/A2.finance.cedar"
+          "spikes/policy-language/cedar/targets/agentcore/policies/A2.finance.cedar#ac.A2.finance"
         ]
       },
       {
@@ -1478,7 +1538,7 @@
         "target": "aws-agentcore",
         "relation": "expanded",
         "elements": [
-          "spikes/policy-language/cedar/targets/agentcore/policies/A3.cedar"
+          "spikes/policy-language/cedar/targets/agentcore/policies/A3.cedar#ac.A3"
         ]
       },
       {
@@ -1501,7 +1561,7 @@
         "target": "aws-agentcore",
         "relation": "expanded",
         "elements": [
-          "spikes/policy-language/cedar/targets/agentcore/policies/P6.agent.cedar"
+          "spikes/policy-language/cedar/targets/agentcore/policies/P6.agent.cedar#ac.P6.agent"
         ]
       },
       {
@@ -1926,8 +1986,8 @@
               {
                 "action": "read",
                 "by": [
-                  "P2.table",
-                  "P1.table"
+                  "P1.table",
+                  "P2.table"
                 ]
               },
               {
@@ -2061,8 +2121,8 @@
               {
                 "action": "describe",
                 "by": [
-                  "P1.table",
-                  "P2.table"
+                  "P2.table",
+                  "P1.table"
                 ]
               },
               {
@@ -2236,6 +2296,10 @@
       "rule_id": "verify/insufficient-assurance",
       "level": "error",
       "message": "I6.gcp-agent-gateway reached exhaustive assurance; proof is required.",
+      "location": {
+        "path": "spikes/policy-language/cedar/targets/google/uap-plan.json",
+        "start_line": 1
+      },
       "target": "gcp-agent-gateway",
       "property": "I6.gcp-agent-gateway"
     }

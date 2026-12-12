@@ -438,9 +438,12 @@ At minimum, beyond the logic checks on the source policy.
 9. Rules that rely on Dogwood `guardrails` or `temporal` conditions.
    The verifier treats them as free booleans, which over-approximates
    access ("proved modulo history"). It also flags these cases:
-   - temporal rate or budget **forbids** (`DW-SESSION-1`), which a new
-     caller-chosen session ID lifts. Only a permit prerequisite fails
-     closed on reset;
+   - reset-sensitive temporal conditions (`DW-SESSION-1`), which a new
+     caller-chosen session ID lifts. These are rate or budget
+     **forbids**, and **permits** that bound history from above, such as
+     `count < n`. Only a permit condition that needs past events to be
+     present (`formerly`, `count >= n`) fails closed on reset
+     (`DW-SESSION-0`; ADR-0002);
    - `tp(t)` outside the temporal operator's scope (`DW-TP-1`), which
      validates but changes meaning;
    - `unless temporal` or negated temporal blocks (`DW-POL-1`);

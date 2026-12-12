@@ -75,8 +75,34 @@ The project's constraints apply: no runtime PDP (§5), never fail open
   Trace properties about the cap (for example, "at most N refunds per
   window") stay `tested` through Dogwood replay, as intent §5 says. A
   passing replay does not change the "defence in depth" label.
-- **Temporal permit prerequisites (`DW-SESSION-0`) still count.** A
-  session reset makes them fail closed, so they cannot widen access.
+- **Classify temporal conditions by how a session reset moves them.**
+  A reset empties the history. What matters is whether the condition
+  can become **true** as a result:
+  - **Fail closed on reset (`DW-SESSION-0`).** A condition in a
+    `permit` that needs past events to be *present* only gets harder to
+    satisfy after a reset, so it cannot widen access. Examples:
+    `formerly within W X`, `since`, `count(...) >= n`, `sum(...) >= b`.
+    These still count.
+  - **Reset-sensitive (`DW-SESSION-1`).** A reset makes these
+    conditions true:
+    - a condition in a `permit` that bounds history from *above*, such
+      as `count(...) < n`, `sum(...) <= b`, or an `exists n` that pins
+      the count below a limit;
+    - a condition in a `forbid` that needs past events to be present
+      (the rate and budget forbids above).
+
+    Both are defence in depth only, with the same trust-base assumption
+    and note finding.
+
+    The proofs stay sound either way. The verifier treats every
+    temporal condition as a free boolean, so "proved modulo history"
+    already covers the condition being true. What a reset breaks is the
+    cap, not the proof.
+
+  Lint decides which side of the boundary a condition is on from the
+  operator and the comparison. A condition it cannot classify is
+  reported as `DW-SESSION-1`. This narrows ADR-0001 revision 1, which
+  said that every permit prerequisite fails closed.
 - **Revisit trigger.** AWS documents, and a live probe confirms, that
   the gateway assigns the session ID or binds it to the authenticated
   principal. Then a deployment could declare that binding as a

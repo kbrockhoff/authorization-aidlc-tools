@@ -130,6 +130,9 @@ Each record carries:
 A counterexample is a concrete request plus everything needed to
 replay it:
 
+- `id`: a stable id, unique within the report, such as `cx-I2-1`. The
+  evidence file is `evidence/counterexamples/<id>.json`, and the replay
+  command selects the counterexample by this id.
 - `kind`: `wrongly-allowed`, `wrongly-denied`, `target-exceeds-source`
   (a soundness failure) or `target-misses-source` (a completeness gap).
 - `request`: principal, action, resource and context.
@@ -151,6 +154,7 @@ in `spikes/policy-language/cedar/results/defects.json`.
 
 ```json
 {
+  "id": "cx-I2-1",
   "kind": "wrongly-allowed",
   "request": {
     "principal": "User::\"cx-1\"",
@@ -191,6 +195,13 @@ entry in `verdict.reasons`.
 | `untranslatable-unacknowledged` | A rule could not be translated to a target, and configuration has not accepted that gap |
 | `drift` | Live state differs from the plan (`drift` profile) |
 | `waiver-expired` | A waiver used by this run has expired |
+
+Schema validation checks only that `status` and `reasons` agree, and
+that each property's `meets_requirement` matches its result and
+assurance levels. A reader must still recompute the verdict from the
+properties, targets, findings and waivers before relying on a `pass`.
+The `authz` CLI will provide this check (`authz verify-report`), and the
+example generator applies the same rules.
 
 Default required assurance. A profile may raise these levels but never
 lower them.
@@ -294,13 +305,21 @@ the top, because that is where a proof is weakest.
 - **Digest:** the report digest is the SHA-256 of the
   [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785) (JCS) canonical
   form of `report.json`. This is the digest that is signed.
-- **Determinism:** with identical inputs and toolchain, everything
-  except `run` and `report_id` is byte-identical. CI can check this by
-  verifying twice.
-- **Versioning:** `schema_version` is semver. Adding optional fields is
-  a minor bump. Anything that could make an old reader misread a report
-  (a new enum value in `result`, `verdict` or `assurance.level`, or a
-  changed meaning) is a major bump.
+- **Determinism:** with identical inputs and toolchain, the report is
+  byte-identical except for `run`, `report_id`, and the measured
+  durations in `evidence[].solver_seconds`. The comparison drops those
+  fields first. CI can check determinism by verifying twice and
+  comparing.
+- **Versioning:** `schema_version` is semver.
+  - Adding optional fields is a minor bump. Anything that could make an
+    old reader misread a report (a new enum value in `result`, `verdict`
+    or `assurance.level`, or a changed meaning) is a major bump.
+  - The schema is closed (`additionalProperties: false`), so each minor
+    version is published as its own file, `audit-report.schema.<major>.<minor>.json`.
+  - A reader validates a report with the schema named by its
+    `schema_version`. An older validator rejects a report that uses
+    newer fields, and that rejection is intended: it must not silently
+    ignore evidence it cannot read.
 
 ## 9. Signing and attestation
 
@@ -348,9 +367,11 @@ The tool supports mappings without choosing a framework:
   [property ids, hole classes, targets]`.
 - The report shows each control with its evidence and an
   `evidence_status`:
-  - `met`: all the referenced evidence passed;
-  - `failing`: some of it failed;
-  - `absent`: none of it was in this run.
+  - `met`: every referenced item is present in this run and passed;
+  - `failing`: any referenced item failed;
+  - `incomplete`: nothing failed, but at least one referenced item did
+    not run;
+  - `absent`: none of the referenced items ran.
 - The tool ships **no** default mapping. A mapping is a judgement
   about an organisation's control set, and the tool should not make it.
 - Proposed first mappings, as example files in the repo: SOC 2 CC6.1
@@ -405,9 +426,13 @@ property kinds are defined in the schema but do not appear in it.
 
 ## 13. Follow-ups
 
-- The production verifier (Rust) emits this schema. The spike
-  generators are not upgraded.
-- Counterexample minimisation and concrete re-evaluation (§5.2) are
-  verifier features, and they need their own tests.
-- Open question #9 (frameworks, signing on by default, HTML/PDF) needs
-  the owner's decision. §8–§10 give the proposal.
+Tracked in beads:
+
+- `authztools-5di`: counterexample minimisation, clamping and concrete
+  re-evaluation (§5.2).
+- `authztools-9pq`: the owner's decision on intent OQ #9 (frameworks,
+  signing default, HTML/PDF). §8–§10 give the proposal.
+
+Out of scope for this design: emitting the schema from the production
+(Rust) verifier, which is part of building the verifier itself. The
+spike generators are not upgraded.
