@@ -164,3 +164,6 @@ by output. `spikes/` is evidence only; production code never imports it.
   invocation gets a parser plus a golden case in `tests/golden_cases.py`.
 - Test fixtures live in `tests/fixtures/` (copies of the spike reference
   policy), not in `spikes/`.
+- Commit messages follow Conventional Commits; release-please derives
+  versions and `CHANGELOG.md` from them. Never edit the version in
+  `pyproject.toml` or `.release-please-manifest.json` by hand.
