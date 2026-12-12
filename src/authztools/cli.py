@@ -294,6 +294,28 @@ def _translate_agentcore(args: argparse.Namespace) -> int:
     return 0
 
 
+def _translate_google(args: argparse.Namespace) -> int:
+    from authztools.translate.google.translator import GoogleError, translate  # noqa: PLC0415
+
+    tc = Toolchain.discover()
+    try:
+        plan = translate(tc, args.schema, args.policies, args.entities, args.config.read_text())
+    except GoogleError as e:
+        print(f"authztools: Google translation refused: {e}", file=sys.stderr)
+        return EXIT_REFUSED
+    doc = plan.to_json()
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(doc, indent=1) + "\n")
+    print(f"wrote {args.out}: mode {plan.config.mode}, {len(plan.rules)} UAP rules")
+    for r in doc["untranslatable"]:
+        print(f"  untranslatable {r['rule']} ({', '.join(r['tools'])}): {r['reason']}")
+    i6 = plan.i6 or {}
+    print(f"  I6 ({i6.get('assurance')}, {i6.get('requests')} requests): {i6.get('status')}")
+    for u in i6.get("unsound", [])[:5]:
+        print(f"    {u}")
+    return 0 if i6.get("status") == "proved" else EXIT_UNSOUND
+
+
 def _add_source_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--schema", type=Path, required=True)
     p.add_argument("--policies", type=Path, required=True)
@@ -320,6 +342,11 @@ def build_parser() -> argparse.ArgumentParser:
     ag.add_argument("--out", type=Path, required=True)
     ag.add_argument("--no-proof", action="store_true", help="skip the SymCC I6 soundness proof")
     ag.set_defaults(func=_translate_agentcore)
+    go = trs.add_parser("google", help="Google Agent Gateway: IAM Unified Access Policy plan (JSON)")
+    _add_source_args(go)
+    go.add_argument("--config", type=Path, required=True, help="google.yaml: gateway, tools, role classes")
+    go.add_argument("--out", type=Path, required=True, help="plan file to write")
+    go.set_defaults(func=_translate_google)
     _add_lint_parsers(sub)
     ex = sub.add_parser("explain", help="replay a counterexample from an audit evidence bundle")
     ex.add_argument("--bundle", type=Path, required=True, help="report bundle directory")

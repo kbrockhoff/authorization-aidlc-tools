@@ -65,7 +65,8 @@ policy (*.cedar, *.dw) ──► lint ──► verify (SymCC proofs, counterexa
 | Cedar lint, `verify` command, audit report | Planned | `src/authztools/{lint,verify,report}/` |
 | AgentCore: rounding-safe number bounds (`authztools lint agentcore-bounds`) and a weekly live probe | **Working** | `src/authztools/translate/agentcore/bounds.py`, `tools/probes/` |
 | AgentCore translator: restricted Cedar, claims as tags, soundness proof (`authztools translate agentcore`) | **Working** | `src/authztools/translate/agentcore/` |
-| Lake Formation, Google Agent Gateway translators | Planned (spike prototypes exist) | `spikes/policy-language/cedar/targets/` |
+| Google Agent Gateway translator: UAP plan, `accept` and `role-class` modes (`authztools translate google`) | **Working** | `src/authztools/translate/google/` |
+| Lake Formation translator | Planned (spike prototype exists) | `spikes/policy-language/cedar/targets/lakeformation/` |
 
 Work is tracked with [beads](https://github.com/gastownhall/beads):
 `bd ready` lists what is available.
@@ -343,6 +344,29 @@ encoding assumptions implies the source, for every tool, including
 sentinel tools that do not exist yet. The output is one policy per file,
 plus a reconstructed AgentCore schema. That schema is a reconstruction:
 AgentCore generates its own schema from the tool manifests.
+
+### Translate agent rules to Google Agent Gateway
+
+Google's egress gateway sees only the agent identity and the tool (its
+name and its server-declared annotations). It sees neither the end user
+nor the tool arguments. `authztools translate google` emits an IAM Unified
+Access Policy plan ([example config](tests/fixtures/reference/google.yaml)):
+
+- a tool whose rules read tool arguments gets no ALLOW. It is denied on
+  Google and reported as an acknowledged gap;
+- mode `accept` (the default): the same applies to rules on the end user;
+- mode `role-class` (opt-in, [ADR-0002](docs/adr/0002-target-gaps-and-ownership.md)):
+  each role class gets its own agent identity. An identity is allowed a
+  tool only if every member of the class is allowed by the whole source
+  policy. The routing of users to identities is recorded as a
+  `data-binding` assumption in the trust base;
+- unconditional forbids on annotated groups become DENY rules on the
+  annotation (`destructive_hint`), which also cover tools added later.
+  They are also repeated by name, because annotations are server-declared.
+
+Soundness is checked exhaustively on the snapshot against a model of UAP
+evaluation (every user × every tool, including sentinel tools). A plan
+bound in `DRY_RUN`, or an ALLOW without a tool condition, is refuted.
 
 ### AgentCore number bounds
 
