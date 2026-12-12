@@ -207,6 +207,21 @@ def _explain(args: argparse.Namespace) -> int:
     return 0 if e.reproduced else EXIT_UNSOUND
 
 
+def _lint_dogwood(args: argparse.Namespace) -> int:
+    from authztools.lint.dogwood import lint_file  # noqa: PLC0415
+
+    tc = Toolchain.discover()
+    errors = 0
+    for path in args.files:
+        for f in sorted(lint_file(tc, path), key=lambda f: (f.line, f.column, f.code)):
+            if f.severity in ("info",) and not args.verbose:
+                continue
+            pol = f" [{f.policy}]" if f.policy else ""
+            print(f"{path}:{f.line}:{f.column}: {f.severity} {f.code}{pol}: {f.message}")
+            errors += f.severity == "error"
+    return EXIT_UNSOUND if errors else 0
+
+
 def _add_source_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--schema", type=Path, required=True)
     p.add_argument("--policies", type=Path, required=True)
@@ -226,6 +241,12 @@ def build_parser() -> argparse.ArgumentParser:
     k.add_argument("--out", type=Path, required=True)
     k.add_argument("--no-proof", action="store_true", help="skip the SymCC I6 soundness proof")
     k.set_defaults(func=_translate_keto)
+    li = sub.add_parser("lint", help="lint policy sources")
+    lis = li.add_subparsers(dest="lint_target", required=True)
+    ld = lis.add_parser("dogwood", help="the restricted Dogwood temporal profile (.dw)")
+    ld.add_argument("files", type=Path, nargs="+")
+    ld.add_argument("-v", "--verbose", action="store_true", help="also print info findings")
+    ld.set_defaults(func=_lint_dogwood)
     ex = sub.add_parser("explain", help="replay a counterexample from an audit evidence bundle")
     ex.add_argument("--bundle", type=Path, required=True, help="report bundle directory")
     ex.add_argument("--counterexample", required=True, metavar="ID")

@@ -60,7 +60,8 @@ policy (*.cedar, *.dw) ──► lint ──► verify (SymCC proofs, counterexa
 | Keto live differential check and drift check against a real Keto | **Working** | `src/authztools/translate/keto/live.py` |
 | Keto deployment safety checks and tuple apply | **Working** | `src/authztools/translate/keto/{safety,apply}.py` |
 | Counterexamples: confirmed, minimised, replayable (`authztools explain`) | **Working** | `src/authztools/verify/{counterexample,evidence,values}.py` |
-| IR, lint, `verify` command, audit report | Planned | `src/authztools/{ir,lint,verify,report}/` |
+| Dogwood temporal-profile lint (`authztools lint dogwood`) | **Working** | `src/authztools/lint/dogwood/` |
+| IR, Cedar lint, `verify` command, audit report | Planned | `src/authztools/{ir,lint,verify,report}/` |
 | Lake Formation, AgentCore, Google Agent Gateway translators | Planned (spike prototypes exist) | `spikes/policy-language/cedar/targets/` |
 
 Work is tracked with [beads](https://github.com/gastownhall/beads):
@@ -234,6 +235,30 @@ print the plan without changing anything.
 `authztools keto check-config --config keto.yml` runs only the config
 checks.
 
+### Lint Dogwood temporal rules
+
+Agent-plane rules may use a restricted profile of Dogwood temporal
+conditions (`when temporal { … }`). Run lint on the `.dw` files:
+
+```bash
+uv run authztools lint dogwood policies.dw   # -v also prints info findings
+```
+
+Dogwood checks the file first. Lint then parses each temporal block with a
+port of Dogwood's own grammar and reports:
+
+| Code | Severity | What |
+|---|---|---|
+| DW-TP-1 | error | `tp(t)` outside the past operator in a `count`/`sum`. `formerly within W P && tp(t)` parses as `(formerly within W P) && tp(t)`, so the aggregate counts the wrong timepoints |
+| DW-POL-1 | error | `unless temporal`, a `temporal { }` marker inside a Cedar condition, or `!` over a temporal operator: the polarity flips |
+| DW-QUOTA-1 | error | more than 3 temporal operators in one policy (AgentCore quota) |
+| DW-PROFILE-1 | error | outside the profile: `previous`, macros, `guardrails` |
+| DW-SESSION-1 | note | a new caller-chosen session id (empty history) would lift this forbid (rate or budget caps) or could grant this permit. Treat it as defence in depth only ([ADR-0002](docs/adr/0002-target-gaps-and-ownership.md)) |
+| DW-SESSION-0 | info | a session reset can only remove access |
+| DW-PARSE | error | Dogwood rejects the file, or lint's parser disagrees with Dogwood |
+
+The command exits 1 if there is any error.
+
 ### Replay a counterexample
 
 When a proof fails, SymCC returns a counterexample. Before it is
@@ -260,7 +285,7 @@ exits 0 only if the recorded violation still reproduces.
 | Code | Meaning |
 |---|---|
 | 0 | success |
-| 1 | the soundness proof did not pass; the live diff found a hole, error or unexplained gap; drift fails open; `check-config` has findings; or `explain` did not reproduce the counterexample |
+| 1 | the soundness proof did not pass; the live diff found a hole, error or unexplained gap; drift fails open; `check-config` has findings; `explain` did not reproduce the counterexample; or lint found an error |
 | 2 | translation or apply refused as unsafe or unsupported; nothing written |
 | 3 | toolchain missing, or a tool's version or features do not match the pin |
 
