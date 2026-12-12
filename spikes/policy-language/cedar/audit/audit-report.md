@@ -1,30 +1,39 @@
 # Audit report (sample, Cedar spike)
 
-Generated: 2026-12-11T23:12:04+00:00. Unknown or error results count as failures.
+Generated: 2026-12-12T18:28:40+00:00. Unknown or error results count as failures.
 
 ## What was verified
 
 | Artifact | SHA-256 |
 |---|---|
 | `policy/schema.cedarschema` | `2a87ddaaacff8d9b…` |
-| `policy/policies.cedar` | `eb7c1298d8969e2f…` |
+| `policy/policies.cedar` | `66f4991a91ba521e…` |
 | `policy/entities.json` | `5dce5a06547d88f0…` |
 | `targets/lakeformation/lf-plan.json` | `f3d1e55322de9e39…` |
 | `targets/agentcore/agentcore.cedarschema` | `6f965944aa6e0ed2…` |
 | `targets/google/uap-plan.json` | `f16dc71024c68358…` |
 | `targets/google/uap-plan_role-class.json` | `3a5fd4e6868c9d95…` |
 | `targets/agentcore/policies/A1.cedar` | `64c0d4d71186464d…` |
-| `targets/agentcore/policies/A2.finance.cedar` | `bf716ba84cdb4bca…` |
-| `targets/agentcore/policies/A2.sales.cedar` | `74ae1353d5bb461a…` |
+| `targets/agentcore/policies/A2.finance.cedar` | `c20170399574561a…` |
+| `targets/agentcore/policies/A2.sales.cedar` | `a56dad8223d366a2…` |
 | `targets/agentcore/policies/A3.cedar` | `bae3f845a1e08f99…` |
 | `targets/agentcore/policies/P6.agent.cedar` | `e9c36a5fc5c8b0ea…` |
 | `results/generated/I3_residual.cedar` | `ca3e512aff903cc1…` |
-| `results/generated/agentcore_all.cedar` | `54eecf1fbd8d05cc…` |
+| `results/generated/agentcore_all.cedar` | `3067ccacf4a139f4…` |
 | `results/generated/agentcore_bridge.cedarschema` | `d3a702feac5db9ca…` |
-| `results/generated/agentcore_plus_assumptions.cedar` | `25bc744f3303af5f…` |
+| `results/generated/agentcore_plus_assumptions.cedar` | `f77745dbc0d52a41…` |
 | `results/generated/lf_bindings.cedar` | `fa1f85e97b17cdb6…` |
 | `results/generated/lf_model.cedar` | `7cd387199b3d398e…` |
-| `results/generated/source_agent_in_bridge.cedar` | `7940bf8d3cdf24a7…` |
+| `results/generated/source_agent_in_bridge.cedar` | `729e0e124e218374…` |
+| `verify/I1_pii.cedar` | `d85cd807acb53f1b…` |
+| `verify/I2_agent.cedar` | `fa2196627be88097…` |
+| `verify/I2_child.cedar` | `52a19a00e6438be5…` |
+| `verify/I2_table.cedar` | `7bba8a088cdf2783…` |
+| `verify/I7_refund.cedar` | `032a6ae10fdf59dd…` |
+| `verify/R1_clearance_child.cedar` | `839639da6e9e2016…` |
+| `verify/R1_clearance_table.cedar` | `c1cbb7981539e71c…` |
+| `../inputs/expected-decisions.yaml` | `594fa19f109bfbbe…` |
+| `../inputs/invariants.md` | `fe4275f42361e9e2…` |
 
 | Tool | Version |
 |---|---|
@@ -42,12 +51,12 @@ Generated: 2026-12-11T23:12:04+00:00. Unknown or error results count as failures
 | I3 | Delegation ceiling for lookup_customer | proved | proof |
 | I4 | No destructive agent actions (incl. future tools) | proved | proof |
 | I5 | Administration closed | proved | proof |
+| I7 | Refund authority: employees in refund roles, 0 < amount <= role limit | proved | proof |
 | R1 | Clearance bound on read/describe (declared) | proved | proof |
-| R2 | Refund bounds per role (declared) | proved | proof |
 | I6.lakeformation | LF plan ⊆ source (all attribute values, under bindings) | proved | proof |
 | I6.agentcore | AgentCore output ⊆ source (all users/inputs, under claim-encoding assumption) | proved | proof |
 | I6.google | UAP plan ⊆ source (finite roles x tools x case inputs) | exhaustive-pass | exhaustive |
-| EXPECTED | expected-decisions.yaml | 36/36 pass | tested |
+| EXPECTED | expected-decisions.yaml | 40/40 pass | tested |
 
 ## Assumptions and trust base
 
@@ -115,7 +124,7 @@ Generated: 2026-12-11T23:12:04+00:00. Unknown or error results count as failures
 - tool `crm___issue_refund` (by A2.finance) subject to argument conditions
 
 **hr_partner**
-- `hr.org_chart`: read (by P2.table/P1.table), describe (by P1.table/P2.table); columns: emp_id, manager_id, department, title
+- `hr.org_chart`: read (by P1.table/P2.table), describe (by P2.table/P1.table); columns: emp_id, manager_id, department, title
 - `hr.employees`: read (by P1.table), describe (by P1.table); columns: emp_id, full_name, national_id, department, salary
 
 **data_engineer**

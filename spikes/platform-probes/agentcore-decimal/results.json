@@ -1,0 +1,758 @@
+{
+ "run_at": "2026-12-12T18:34:47Z",
+ "region": "us-east-1",
+ "results": [
+  {
+   "tool": "upper",
+   "literal": "10000",
+   "note": "bound, integer literal",
+   "http": 200,
+   "outcome": "allow",
+   "allowed": true,
+   "policy_conditions": [
+    "context.input.amount.lessThanOrEqual(decimal(\"10000.0\"))"
+   ],
+   "error": null,
+   "isError": false,
+   "lambda_received": "{\"received\":{\"amount\":10000},\"repr\":{\"amount\":\"10000\"}}"
+  },
+  {
+   "tool": "upper",
+   "literal": "10000.0",
+   "note": "bound",
+   "http": 200,
+   "outcome": "allow",
+   "allowed": true,
+   "policy_conditions": [
+    "context.input.amount.lessThanOrEqual(decimal(\"10000.0\"))"
+   ],
+   "error": null,
+   "isError": false,
+   "lambda_received": "{\"received\":{\"amount\":10000.0},\"repr\":{\"amount\":\"10000.0\"}}"
+  },
+  {
+   "tool": "upper",
+   "literal": "10000.0001",
+   "note": "one unit over the 4th place",
+   "http": 200,
+   "outcome": "deny",
+   "allowed": false,
+   "policy_conditions": [
+    "context.input.amount.lessThanOrEqual(decimal(\"10000.0\"))"
+   ],
+   "error": {
+    "code": -32002,
+    "message": "Tool Execution Denied: Tool call not allowed due to policy enforcement [No policy applies to the request (denied by default).]"
+   },
+   "isError": null,
+   "lambda_received": null
+  },
+  {
+   "tool": "upper",
+   "literal": "10000.00009",
+   "note": "truncation would allow; rounding denies",
+   "http": 200,
+   "outcome": "deny",
+   "allowed": false,
+   "policy_conditions": [
+    "context.input.amount.lessThanOrEqual(decimal(\"10000.0\"))"
+   ],
+   "error": {
+    "code": -32002,
+    "message": "Tool Execution Denied: Tool call not allowed due to policy enforcement [No policy applies to the request (denied by default).]"
+   },
+   "isError": null,
+   "lambda_received": null
+  },
+  {
+   "tool": "upper",
+   "literal": "10000.00005",
+   "note": "near-tie above bound",
+   "http": 200,
+   "outcome": "deny",
+   "allowed": false,
+   "policy_conditions": [
+    "context.input.amount.lessThanOrEqual(decimal(\"10000.0\"))"
+   ],
+   "error": {
+    "code": -32002,
+    "message": "Tool Execution Denied: Tool call not allowed due to policy enforcement [No policy applies to the request (denied by default).]"
+   },
+   "isError": null,
+   "lambda_received": null
+  },
+  {
+   "tool": "upper",
+   "literal": "10000.00001",
+   "note": "rounds down to the bound",
+   "http": 200,
+   "outcome": "allow",
+   "allowed": true,
+   "policy_conditions": [
+    "context.input.amount.lessThanOrEqual(decimal(\"10000.0\"))"
+   ],
+   "error": null,
+   "isError": false,
+   "lambda_received": "{\"received\":{\"amount\":10000.00001},\"repr\":{\"amount\":\"10000.00001\"}}"
+  },
+  {
+   "tool": "upper",
+   "literal": "10000.00004999",
+   "note": "largest-ish value that still rounds to the bound",
+   "http": 200,
+   "outcome": "allow",
+   "allowed": true,
+   "policy_conditions": [
+    "context.input.amount.lessThanOrEqual(decimal(\"10000.0\"))"
+   ],
+   "error": null,
+   "isError": false,
+   "lambda_received": "{\"received\":{\"amount\":10000.00004999},\"repr\":{\"amount\":\"10000.00004999\"}}"
+  },
+  {
+   "tool": "upper",
+   "literal": "10000.000000001",
+   "note": "far below the 4th place",
+   "http": 200,
+   "outcome": "allow",
+   "allowed": true,
+   "policy_conditions": [
+    "context.input.amount.lessThanOrEqual(decimal(\"10000.0\"))"
+   ],
+   "error": null,
+   "isError": false,
+   "lambda_received": "{\"received\":{\"amount\":10000.000000001},\"repr\":{\"amount\":\"10000.000000001\"}}"
+  },
+  {
+   "tool": "upper",
+   "literal": "1e4",
+   "note": "exponent notation",
+   "http": 200,
+   "outcome": "allow",
+   "allowed": true,
+   "policy_conditions": [
+    "context.input.amount.lessThanOrEqual(decimal(\"10000.0\"))"
+   ],
+   "error": null,
+   "isError": false,
+   "lambda_received": "{\"received\":{\"amount\":10000.0},\"repr\":{\"amount\":\"10000.0\"}}"
+  },
+  {
+   "tool": "upper",
+   "literal": "1.00000001e4",
+   "note": "exponent notation, above bound",
+   "http": 200,
+   "outcome": "deny",
+   "allowed": false,
+   "policy_conditions": [
+    "context.input.amount.lessThanOrEqual(decimal(\"10000.0\"))"
+   ],
+   "error": {
+    "code": -32002,
+    "message": "Tool Execution Denied: Tool call not allowed due to policy enforcement [No policy applies to the request (denied by default).]"
+   },
+   "isError": null,
+   "lambda_received": null
+  },
+  {
+   "tool": "upper",
+   "literal": "10000.0000499999999999",
+   "note": "text below the tie, nearest double above it",
+   "http": 200,
+   "outcome": "deny",
+   "allowed": false,
+   "policy_conditions": [
+    "context.input.amount.lessThanOrEqual(decimal(\"10000.0\"))"
+   ],
+   "error": {
+    "code": -32002,
+    "message": "Tool Execution Denied: Tool call not allowed due to policy enforcement [No policy applies to the request (denied by default).]"
+   },
+   "isError": null,
+   "lambda_received": null
+  },
+  {
+   "tool": "upper",
+   "literal": "10000.0000500000001",
+   "note": "text above the tie",
+   "http": 200,
+   "outcome": "deny",
+   "allowed": false,
+   "policy_conditions": [
+    "context.input.amount.lessThanOrEqual(decimal(\"10000.0\"))"
+   ],
+   "error": {
+    "code": -32002,
+    "message": "Tool Execution Denied: Tool call not allowed due to policy enforcement [No policy applies to the request (denied by default).]"
+   },
+   "isError": null,
+   "lambda_received": null
+  },
+  {
+   "tool": "upper",
+   "literal": "922337203685477.5807",
+   "note": "decimal max",
+   "http": 200,
+   "outcome": "deny",
+   "allowed": false,
+   "policy_conditions": [
+    "context.input.amount.lessThanOrEqual(decimal(\"10000.0\"))"
+   ],
+   "error": {
+    "code": -32002,
+    "message": "Tool Execution Denied: Policy Evaluation Internal Failure"
+   },
+   "isError": null,
+   "lambda_received": null
+  },
+  {
+   "tool": "upper",
+   "literal": "922337203685478",
+   "note": "above decimal range",
+   "http": 200,
+   "outcome": "deny",
+   "allowed": false,
+   "policy_conditions": [
+    "context.input.amount.lessThanOrEqual(decimal(\"10000.0\"))"
+   ],
+   "error": {
+    "code": -32002,
+    "message": "Tool Execution Denied: Policy Evaluation Internal Failure"
+   },
+   "isError": null,
+   "lambda_received": null
+  },
+  {
+   "tool": "upper",
+   "literal": "1e300",
+   "note": "far above decimal range",
+   "http": 200,
+   "outcome": "deny",
+   "allowed": false,
+   "policy_conditions": [
+    "context.input.amount.lessThanOrEqual(decimal(\"10000.0\"))"
+   ],
+   "error": {
+    "code": -32002,
+    "message": "Tool Execution Denied: Policy Evaluation Internal Failure"
+   },
+   "isError": null,
+   "lambda_received": null
+  },
+  {
+   "tool": "upper",
+   "literal": "\"5\"",
+   "note": "string for a number parameter",
+   "http": 200,
+   "outcome": "deny",
+   "allowed": false,
+   "policy_conditions": [
+    "context.input.amount.lessThanOrEqual(decimal(\"10000.0\"))"
+   ],
+   "error": {
+    "code": -32002,
+    "message": "Tool Execution Denied: Tool call not allowed due to policy enforcement [Authorization denied due to policy evaluation errors:\nValue does not match expected type]"
+   },
+   "isError": null,
+   "lambda_received": null
+  },
+  {
+   "tool": "upper",
+   "literal": "null",
+   "note": "null for a required number parameter",
+   "http": 200,
+   "outcome": "deny",
+   "allowed": false,
+   "policy_conditions": [
+    "context.input.amount.lessThanOrEqual(decimal(\"10000.0\"))"
+   ],
+   "error": {
+    "code": -32002,
+    "message": "Tool Execution Denied: Tool call not allowed due to policy enforcement [Authorization denied due to policy evaluation errors:\nValue does not match expected type]"
+   },
+   "isError": null,
+   "lambda_received": null
+  },
+  {
+   "tool": "upper",
+   "literal": "true",
+   "note": "boolean for a number parameter",
+   "http": 200,
+   "outcome": "deny",
+   "allowed": false,
+   "policy_conditions": [
+    "context.input.amount.lessThanOrEqual(decimal(\"10000.0\"))"
+   ],
+   "error": {
+    "code": -32002,
+    "message": "Tool Execution Denied: Tool call not allowed due to policy enforcement [Authorization denied due to policy evaluation errors:\nValue does not match expected type]"
+   },
+   "isError": null,
+   "lambda_received": null
+  },
+  {
+   "tool": "lower",
+   "literal": "0.0001",
+   "note": "smallest positive decimal",
+   "http": 200,
+   "outcome": "allow",
+   "allowed": true,
+   "policy_conditions": [
+    "context.input.amount.greaterThan(decimal(\"0.0\"))"
+   ],
+   "error": null,
+   "isError": false,
+   "lambda_received": "{\"received\":{\"amount\":1.0E-4},\"repr\":{\"amount\":\"0.0001\"}}"
+  },
+  {
+   "tool": "lower",
+   "literal": "0.00009",
+   "note": "rounds up to 0.0001",
+   "http": 200,
+   "outcome": "allow",
+   "allowed": true,
+   "policy_conditions": [
+    "context.input.amount.greaterThan(decimal(\"0.0\"))"
+   ],
+   "error": null,
+   "isError": false,
+   "lambda_received": "{\"received\":{\"amount\":9.0E-5},\"repr\":{\"amount\":\"9e-05\"}}"
+  },
+  {
+   "tool": "lower",
+   "literal": "0.00005",
+   "note": "near-tie",
+   "http": 200,
+   "outcome": "allow",
+   "allowed": true,
+   "policy_conditions": [
+    "context.input.amount.greaterThan(decimal(\"0.0\"))"
+   ],
+   "error": null,
+   "isError": false,
+   "lambda_received": "{\"received\":{\"amount\":5.0E-5},\"repr\":{\"amount\":\"5e-05\"}}"
+  },
+  {
+   "tool": "lower",
+   "literal": "0.0000499999999999999999",
+   "note": "text below the tie, nearest double above it",
+   "http": 200,
+   "outcome": "allow",
+   "allowed": true,
+   "policy_conditions": [
+    "context.input.amount.greaterThan(decimal(\"0.0\"))"
+   ],
+   "error": null,
+   "isError": false,
+   "lambda_received": "{\"received\":{\"amount\":5.0E-5},\"repr\":{\"amount\":\"5e-05\"}}"
+  },
+  {
+   "tool": "lower",
+   "literal": "0.00001",
+   "note": "rounds to 0",
+   "http": 200,
+   "outcome": "deny",
+   "allowed": false,
+   "policy_conditions": [
+    "context.input.amount.greaterThan(decimal(\"0.0\"))"
+   ],
+   "error": {
+    "code": -32002,
+    "message": "Tool Execution Denied: Tool call not allowed due to policy enforcement [No policy applies to the request (denied by default).]"
+   },
+   "isError": null,
+   "lambda_received": null
+  },
+  {
+   "tool": "lower",
+   "literal": "0",
+   "note": "zero",
+   "http": 200,
+   "outcome": "deny",
+   "allowed": false,
+   "policy_conditions": [
+    "context.input.amount.greaterThan(decimal(\"0.0\"))"
+   ],
+   "error": {
+    "code": -32002,
+    "message": "Tool Execution Denied: Tool call not allowed due to policy enforcement [No policy applies to the request (denied by default).]"
+   },
+   "isError": null,
+   "lambda_received": null
+  },
+  {
+   "tool": "lower",
+   "literal": "1e-5",
+   "note": "exponent notation",
+   "http": 200,
+   "outcome": "deny",
+   "allowed": false,
+   "policy_conditions": [
+    "context.input.amount.greaterThan(decimal(\"0.0\"))"
+   ],
+   "error": {
+    "code": -32002,
+    "message": "Tool Execution Denied: Tool call not allowed due to policy enforcement [No policy applies to the request (denied by default).]"
+   },
+   "isError": null,
+   "lambda_received": null
+  },
+  {
+   "tool": "lower",
+   "literal": "1e-300",
+   "note": "underflow",
+   "http": 200,
+   "outcome": "deny",
+   "allowed": false,
+   "policy_conditions": [
+    "context.input.amount.greaterThan(decimal(\"0.0\"))"
+   ],
+   "error": {
+    "code": -32002,
+    "message": "Tool Execution Denied: Tool call not allowed due to policy enforcement [No policy applies to the request (denied by default).]"
+   },
+   "isError": null,
+   "lambda_received": null
+  },
+  {
+   "tool": "neg",
+   "literal": "-0.0001",
+   "note": "smallest negative decimal",
+   "http": 200,
+   "outcome": "allow",
+   "allowed": true,
+   "policy_conditions": [
+    "context.input.amount.lessThan(decimal(\"0.0\"))"
+   ],
+   "error": null,
+   "isError": false,
+   "lambda_received": "{\"received\":{\"amount\":-1.0E-4},\"repr\":{\"amount\":\"-0.0001\"}}"
+  },
+  {
+   "tool": "neg",
+   "literal": "-0.00009",
+   "note": "rounds to -0.0001",
+   "http": 200,
+   "outcome": "allow",
+   "allowed": true,
+   "policy_conditions": [
+    "context.input.amount.lessThan(decimal(\"0.0\"))"
+   ],
+   "error": null,
+   "isError": false,
+   "lambda_received": "{\"received\":{\"amount\":-9.0E-5},\"repr\":{\"amount\":\"-9e-05\"}}"
+  },
+  {
+   "tool": "neg",
+   "literal": "-0.0000499999999999999999",
+   "note": "text below the tie, nearest double above it",
+   "http": 200,
+   "outcome": "allow",
+   "allowed": true,
+   "policy_conditions": [
+    "context.input.amount.lessThan(decimal(\"0.0\"))"
+   ],
+   "error": null,
+   "isError": false,
+   "lambda_received": "{\"received\":{\"amount\":-5.0E-5},\"repr\":{\"amount\":\"-5e-05\"}}"
+  },
+  {
+   "tool": "neg",
+   "literal": "-0.00001",
+   "note": "rounds to 0",
+   "http": 200,
+   "outcome": "deny",
+   "allowed": false,
+   "policy_conditions": [
+    "context.input.amount.lessThan(decimal(\"0.0\"))"
+   ],
+   "error": {
+    "code": -32002,
+    "message": "Tool Execution Denied: Tool call not allowed due to policy enforcement [No policy applies to the request (denied by default).]"
+   },
+   "isError": null,
+   "lambda_received": null
+  },
+  {
+   "tool": "neg",
+   "literal": "-1e-5",
+   "note": "exponent notation",
+   "http": 200,
+   "outcome": "deny",
+   "allowed": false,
+   "policy_conditions": [
+    "context.input.amount.lessThan(decimal(\"0.0\"))"
+   ],
+   "error": {
+    "code": -32002,
+    "message": "Tool Execution Denied: Tool call not allowed due to policy enforcement [No policy applies to the request (denied by default).]"
+   },
+   "isError": null,
+   "lambda_received": null
+  },
+  {
+   "tool": "eqlo",
+   "literal": "1.2345",
+   "note": "exact",
+   "http": 200,
+   "outcome": "allow",
+   "allowed": true,
+   "policy_conditions": [
+    "context.input.amount == decimal(\"1.2345\")"
+   ],
+   "error": null,
+   "isError": false,
+   "lambda_received": "{\"received\":{\"amount\":1.2345},\"repr\":{\"amount\":\"1.2345\"}}"
+  },
+  {
+   "tool": "eqlo",
+   "literal": "1.23450",
+   "note": "trailing zero",
+   "http": 200,
+   "outcome": "allow",
+   "allowed": true,
+   "policy_conditions": [
+    "context.input.amount == decimal(\"1.2345\")"
+   ],
+   "error": null,
+   "isError": false,
+   "lambda_received": "{\"received\":{\"amount\":1.2345},\"repr\":{\"amount\":\"1.2345\"}}"
+  },
+  {
+   "tool": "eqlo",
+   "literal": "1.23454",
+   "note": "rounds down",
+   "http": 200,
+   "outcome": "allow",
+   "allowed": true,
+   "policy_conditions": [
+    "context.input.amount == decimal(\"1.2345\")"
+   ],
+   "error": null,
+   "isError": false,
+   "lambda_received": "{\"received\":{\"amount\":1.23454},\"repr\":{\"amount\":\"1.23454\"}}"
+  },
+  {
+   "tool": "eqlo",
+   "literal": "1.23455",
+   "note": "near-tie (double above): rounds up",
+   "http": 200,
+   "outcome": "deny",
+   "allowed": false,
+   "policy_conditions": [
+    "context.input.amount == decimal(\"1.2345\")"
+   ],
+   "error": {
+    "code": -32002,
+    "message": "Tool Execution Denied: Tool call not allowed due to policy enforcement [No policy applies to the request (denied by default).]"
+   },
+   "isError": null,
+   "lambda_received": null
+  },
+  {
+   "tool": "eqlo",
+   "literal": "1.234549999999999999999",
+   "note": "text below the tie, nearest double above it",
+   "http": 200,
+   "outcome": "deny",
+   "allowed": false,
+   "policy_conditions": [
+    "context.input.amount == decimal(\"1.2345\")"
+   ],
+   "error": {
+    "code": -32002,
+    "message": "Tool Execution Denied: Tool call not allowed due to policy enforcement [No policy applies to the request (denied by default).]"
+   },
+   "isError": null,
+   "lambda_received": null
+  },
+  {
+   "tool": "eqlo",
+   "literal": "1.23456",
+   "note": "rounds up",
+   "http": 200,
+   "outcome": "deny",
+   "allowed": false,
+   "policy_conditions": [
+    "context.input.amount == decimal(\"1.2345\")"
+   ],
+   "error": {
+    "code": -32002,
+    "message": "Tool Execution Denied: Tool call not allowed due to policy enforcement [No policy applies to the request (denied by default).]"
+   },
+   "isError": null,
+   "lambda_received": null
+  },
+  {
+   "tool": "eqhi",
+   "literal": "1.2346",
+   "note": "exact",
+   "http": 200,
+   "outcome": "allow",
+   "allowed": true,
+   "policy_conditions": [
+    "context.input.amount == decimal(\"1.2346\")"
+   ],
+   "error": null,
+   "isError": false,
+   "lambda_received": "{\"received\":{\"amount\":1.2346},\"repr\":{\"amount\":\"1.2346\"}}"
+  },
+  {
+   "tool": "eqhi",
+   "literal": "1.23455",
+   "note": "near-tie (double above): rounds up",
+   "http": 200,
+   "outcome": "allow",
+   "allowed": true,
+   "policy_conditions": [
+    "context.input.amount == decimal(\"1.2346\")"
+   ],
+   "error": null,
+   "isError": false,
+   "lambda_received": "{\"received\":{\"amount\":1.23455},\"repr\":{\"amount\":\"1.23455\"}}"
+  },
+  {
+   "tool": "eqhi",
+   "literal": "1.234549999999999999999",
+   "note": "text below the tie, nearest double above it",
+   "http": 200,
+   "outcome": "allow",
+   "allowed": true,
+   "policy_conditions": [
+    "context.input.amount == decimal(\"1.2346\")"
+   ],
+   "error": null,
+   "isError": false,
+   "lambda_received": "{\"received\":{\"amount\":1.23455},\"repr\":{\"amount\":\"1.23455\"}}"
+  },
+  {
+   "tool": "eqhi",
+   "literal": "1.23456",
+   "note": "rounds up",
+   "http": 200,
+   "outcome": "allow",
+   "allowed": true,
+   "policy_conditions": [
+    "context.input.amount == decimal(\"1.2346\")"
+   ],
+   "error": null,
+   "isError": false,
+   "lambda_received": "{\"received\":{\"amount\":1.23456},\"repr\":{\"amount\":\"1.23456\"}}"
+  },
+  {
+   "tool": "tieup",
+   "literal": "0.03125",
+   "note": "exact binary tie (1/32): allow => half-up",
+   "http": 200,
+   "outcome": "deny",
+   "allowed": false,
+   "policy_conditions": [
+    "context.input.amount == decimal(\"0.0313\")",
+    "context.input.amount == decimal(\"-0.0313\")"
+   ],
+   "error": {
+    "code": -32002,
+    "message": "Tool Execution Denied: Tool call not allowed due to policy enforcement [No policy applies to the request (denied by default).]"
+   },
+   "isError": null,
+   "lambda_received": null
+  },
+  {
+   "tool": "tieup",
+   "literal": "-0.03125",
+   "note": "exact binary tie: allow => half away from zero",
+   "http": 200,
+   "outcome": "deny",
+   "allowed": false,
+   "policy_conditions": [
+    "context.input.amount == decimal(\"0.0313\")",
+    "context.input.amount == decimal(\"-0.0313\")"
+   ],
+   "error": {
+    "code": -32002,
+    "message": "Tool Execution Denied: Tool call not allowed due to policy enforcement [No policy applies to the request (denied by default).]"
+   },
+   "isError": null,
+   "lambda_received": null
+  },
+  {
+   "tool": "tieup",
+   "literal": "0.0313",
+   "note": "control: exact",
+   "http": 200,
+   "outcome": "allow",
+   "allowed": true,
+   "policy_conditions": [
+    "context.input.amount == decimal(\"0.0313\")",
+    "context.input.amount == decimal(\"-0.0313\")"
+   ],
+   "error": null,
+   "isError": false,
+   "lambda_received": "{\"received\":{\"amount\":0.0313},\"repr\":{\"amount\":\"0.0313\"}}"
+  },
+  {
+   "tool": "tieeven",
+   "literal": "0.03125",
+   "note": "exact binary tie: allow => 0.0312 (half-even or toward zero)",
+   "http": 200,
+   "outcome": "allow",
+   "allowed": true,
+   "policy_conditions": [
+    "context.input.amount == decimal(\"0.0312\")",
+    "context.input.amount == decimal(\"0.0938\")",
+    "context.input.amount == decimal(\"-0.0312\")"
+   ],
+   "error": null,
+   "isError": false,
+   "lambda_received": "{\"received\":{\"amount\":0.03125},\"repr\":{\"amount\":\"0.03125\"}}"
+  },
+  {
+   "tool": "tieeven",
+   "literal": "0.09375",
+   "note": "exact binary tie (3/32): allow => 0.0938 (half-even); deny => toward zero",
+   "http": 200,
+   "outcome": "allow",
+   "allowed": true,
+   "policy_conditions": [
+    "context.input.amount == decimal(\"0.0312\")",
+    "context.input.amount == decimal(\"0.0938\")",
+    "context.input.amount == decimal(\"-0.0312\")"
+   ],
+   "error": null,
+   "isError": false,
+   "lambda_received": "{\"received\":{\"amount\":0.09375},\"repr\":{\"amount\":\"0.09375\"}}"
+  },
+  {
+   "tool": "tieeven",
+   "literal": "-0.03125",
+   "note": "exact binary tie: allow => -0.0312",
+   "http": 200,
+   "outcome": "allow",
+   "allowed": true,
+   "policy_conditions": [
+    "context.input.amount == decimal(\"0.0312\")",
+    "context.input.amount == decimal(\"0.0938\")",
+    "context.input.amount == decimal(\"-0.0312\")"
+   ],
+   "error": null,
+   "isError": false,
+   "lambda_received": "{\"received\":{\"amount\":-0.03125},\"repr\":{\"amount\":\"-0.03125\"}}"
+  },
+  {
+   "tool": "tieeven",
+   "literal": "0.0938",
+   "note": "control: exact",
+   "http": 200,
+   "outcome": "allow",
+   "allowed": true,
+   "policy_conditions": [
+    "context.input.amount == decimal(\"0.0312\")",
+    "context.input.amount == decimal(\"0.0938\")",
+    "context.input.amount == decimal(\"-0.0312\")"
+   ],
+   "error": null,
+   "isError": false,
+   "lambda_received": "{\"received\":{\"amount\":0.0938},\"repr\":{\"amount\":\"0.0938\"}}"
+  }
+ ]
+}

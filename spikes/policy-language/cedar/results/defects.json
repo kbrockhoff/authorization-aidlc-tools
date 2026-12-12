@@ -40,7 +40,7 @@
      "Table"
     ],
     "status": "refuted",
-    "counterexample": "principal: User::\"\", action: Action::\"describe\", resource: Table::\"\"\ncontext: {}\n  User::\"\" {\n    can_write: true,\n    clearance: 9223372036854775806,\n    domains: [Domain::\"finance\"],\n    employment: Employment::\"contractor\",\n    pii_access: true,\n    regions: [],\n    role: \"\",\n  },\n  Table::\"\" {\n    classification: 2,\n    database: Database::\"\",\n  },\n  Database::\"\" {\n    domain: Domain::\"finance\",\n  },"
+    "counterexample": "principal: User::\"\", action: Action::\"describe\", resource: Table::\"\"\ncontext: {}\n  Database::\"\" {\n    domain: Domain::\"finance\",\n  },\n  Table::\"\" {\n    classification: 2,\n    database: Database::\"\",\n  },\n  User::\"\" {\n    can_write: true,\n    clearance: 9223372036854775806,\n    domains: [Domain::\"finance\"],\n    employment: Employment::\"contractor\",\n    pii_access: true,\n    regions: [],\n    role: \"\",\n  },"
    }
   }
  },
@@ -79,12 +79,14 @@
   "cases_failed": [
    "T-011",
    "T-014",
-   "T-015"
+   "T-015",
+   "T-016",
+   "T-017"
   ],
   "invariants_refuted": {
    "I3": "refuted",
    "I4": "refuted",
-   "R2": "refuted"
+   "I7": "refuted"
   },
   "counterexamples": {
    "I3": {
@@ -94,7 +96,7 @@
      "Gateway"
     ],
     "status": "refuted",
-    "counterexample": "principal: User::\"\", action: Action::\"crm___lookup_customer\", resource: Gateway::\"\"\ncontext: {input: {customer_id: \"\"}}\n  Database::\"\" {\n    domain: Domain::\"finance\",\n  },\n  Table::\"\" {\n    classification: 0,\n    database: Database::\"\",\n  },\n  User::\"\" {\n    can_write: true,\n    clearance: 0,\n    domains: [Domain::\"sales\"],\n    employment: Employment::\"employee\",\n    pii_access: true,\n    regions: [],\n    role: \"\",\n  },"
+    "counterexample": "principal: User::\"\", action: Action::\"crm___lookup_customer\", resource: Gateway::\"\"\ncontext: {input: {customer_id: \"\"}}\n  User::\"\" {\n    can_write: true,\n    clearance: 0,\n    domains: [Domain::\"sales\"],\n    employment: Employment::\"employee\",\n    pii_access: true,\n    regions: [],\n    role: \"\",\n  },\n  Table::\"\" {\n    classification: 0,\n    database: Database::\"\",\n  },\n  Database::\"\" {\n    domain: Domain::\"finance\",\n  },"
    },
    "I4": {
     "env": [
@@ -105,14 +107,14 @@
     "status": "refuted",
     "counterexample": "principal: User::\"\", action: Action::\"crm___future_readonly_tool\", resource: Gateway::\"\"\ncontext: {input: {}}\n  User::\"\" {\n    can_write: true,\n    clearance: 0,\n    domains: [Domain::\"sales\"],\n    employment: Employment::\"contractor\",\n    pii_access: true,\n    regions: [],\n    role: \"\",\n  },\n  Database::\"\" {\n    domain: Domain::\"finance\",\n  },\n  Table::\"\" {\n    classification: 0,\n    database: Database::\"\",\n  },"
    },
-   "R2": {
+   "I7": {
     "env": [
      "User",
      "Action::\"crm___issue_refund\"",
      "Gateway"
     ],
     "status": "refuted",
-    "counterexample": "principal: User::\"\", action: Action::\"crm___issue_refund\", resource: Gateway::\"\"\ncontext: {input: {order_id: \"A\"}}\n  Database::\"\" {\n    domain: Domain::\"finance\",\n  },\n  User::\"\" {\n    can_write: true,\n    clearance: -1,\n    domains: [Domain::\"sales\"],\n    employment: Employment::\"contractor\",\n    pii_access: true,\n    regions: [],\n    role: \"\",\n  },\n  Table::\"\" {\n    classification: 0,\n    database: Database::\"\",\n  },"
+    "counterexample": "principal: User::\"\", action: Action::\"crm___issue_refund\", resource: Gateway::\"\"\ncontext: {input: {amount: decimal(\"500.0000\"), order_id: \"A\"}}\n  Database::\"\" {\n    domain: Domain::\"finance\",\n  },\n  User::\"\" {\n    can_write: true,\n    clearance: -1,\n    domains: [Domain::\"sales\"],\n    employment: Employment::\"employee\",\n    pii_access: true,\n    regions: [],\n    role: \"\",\n  },\n  Table::\"\" {\n    classification: 0,\n    database: Database::\"\",\n  },"
    }
   }
  },
@@ -124,17 +126,17 @@
    "T-011"
   ],
   "invariants_refuted": {
-   "R2": "refuted"
+   "I7": "refuted"
   },
   "counterexamples": {
-   "R2": {
+   "I7": {
     "env": [
      "User",
      "Action::\"crm___issue_refund\"",
      "Gateway"
     ],
     "status": "refuted",
-    "counterexample": "principal: User::\"\", action: Action::\"crm___issue_refund\", resource: Gateway::\"\"\ncontext: {input: {amount: decimal(\"10000.0000\"), order_id: \"A\"}}\n  Table::\"\" {\n    classification: 0,\n    database: Database::\"\",\n  },\n  User::\"\" {\n    can_write: true,\n    clearance: -1,\n    domains: [],\n    employment: Employment::\"contractor\",\n    pii_access: true,\n    regions: [],\n    role: \"sales_analyst_us\",\n  },\n  Database::\"\" {\n    domain: Domain::\"finance\",\n  },"
+    "counterexample": "principal: User::\"\", action: Action::\"crm___issue_refund\", resource: Gateway::\"\"\ncontext: {input: {amount: decimal(\"10000.0000\"), order_id: \"A\"}}\n  Table::\"\" {\n    classification: 0,\n    database: Database::\"\",\n  },\n  User::\"\" {\n    can_write: true,\n    clearance: -1,\n    domains: [],\n    employment: Employment::\"employee\",\n    pii_access: true,\n    regions: [],\n    role: \"sales_analyst_us\",\n  },\n  Database::\"\" {\n    domain: Domain::\"finance\",\n  },"
    }
   }
  },
@@ -177,7 +179,7 @@
      "Gateway"
     ],
     "status": "refuted",
-    "counterexample": "principal: User::\"\", action: Action::\"crm___lookup_customer\", resource: Gateway::\"\"\ncontext: {input: {customer_id: \"\"}}\n  Database::\"\" {\n    domain: Domain::\"finance\",\n  },\n  User::\"\" {\n    can_write: true,\n    clearance: 0,\n    domains: [Domain::\"sales\"],\n    employment: Employment::\"contractor\",\n    pii_access: true,\n    regions: [],\n    role: \"\",\n  },\n  Table::\"\" {\n    classification: 0,\n    database: Database::\"\",\n  },"
+    "counterexample": "principal: User::\"\", action: Action::\"crm___lookup_customer\", resource: Gateway::\"\"\ncontext: {input: {customer_id: \"\"}}\n  User::\"\" {\n    can_write: true,\n    clearance: 0,\n    domains: [Domain::\"sales\"],\n    employment: Employment::\"contractor\",\n    pii_access: true,\n    regions: [],\n    role: \"\",\n  },\n  Database::\"\" {\n    domain: Domain::\"finance\",\n  },\n  Table::\"\" {\n    classification: 0,\n    database: Database::\"\",\n  },"
    },
    "I3": {
     "env": [
@@ -186,7 +188,51 @@
      "Gateway"
     ],
     "status": "refuted",
-    "counterexample": "principal: User::\"\", action: Action::\"crm___lookup_customer\", resource: Gateway::\"\"\ncontext: {input: {customer_id: \"\"}}\n  User::\"\" {\n    can_write: true,\n    clearance: -1,\n    domains: [Domain::\"sales\"],\n    employment: Employment::\"contractor\",\n    pii_access: true,\n    regions: [],\n    role: \"\",\n  },\n  Database::\"\" {\n    domain: Domain::\"finance\",\n  },\n  Table::\"\" {\n    classification: 0,\n    database: Database::\"\",\n  },"
+    "counterexample": "principal: User::\"\", action: Action::\"crm___lookup_customer\", resource: Gateway::\"\"\ncontext: {input: {customer_id: \"\"}}\n  Database::\"\" {\n    domain: Domain::\"finance\",\n  },\n  User::\"\" {\n    can_write: true,\n    clearance: -1,\n    domains: [Domain::\"sales\"],\n    employment: Employment::\"contractor\",\n    pii_access: true,\n    regions: [],\n    role: \"\",\n  },\n  Table::\"\" {\n    classification: 0,\n    database: Database::\"\",\n  },"
+   }
+  }
+ },
+ "X7": {
+  "mutation": "A2 accepts zero and negative refund amounts",
+  "file": "defects/X7/policies.cedar",
+  "lint": [],
+  "cases_failed": [
+   "T-016",
+   "T-017",
+   "T-019"
+  ],
+  "invariants_refuted": {
+   "I7": "refuted"
+  },
+  "counterexamples": {
+   "I7": {
+    "env": [
+     "User",
+     "Action::\"crm___issue_refund\"",
+     "Gateway"
+    ],
+    "status": "refuted",
+    "counterexample": "principal: User::\"\", action: Action::\"crm___issue_refund\", resource: Gateway::\"\"\ncontext: {input: {amount: decimal(\"-0.0001\"), order_id: \"A\"}}\n  User::\"\" {\n    can_write: true,\n    clearance: -1,\n    domains: [],\n    employment: Employment::\"employee\",\n    pii_access: true,\n    regions: [],\n    role: \"finance_analyst\",\n  },\n  Table::\"\" {\n    classification: 0,\n    database: Database::\"\",\n  },\n  Database::\"\" {\n    domain: Domain::\"finance\",\n  },"
+   }
+  }
+ },
+ "X8": {
+  "mutation": "A2 keyed on role name only (contractor with a sales role can refund)",
+  "file": "defects/X8/policies.cedar",
+  "lint": [],
+  "cases_failed": [],
+  "invariants_refuted": {
+   "I7": "refuted"
+  },
+  "counterexamples": {
+   "I7": {
+    "env": [
+     "User",
+     "Action::\"crm___issue_refund\"",
+     "Gateway"
+    ],
+    "status": "refuted",
+    "counterexample": "principal: User::\"\", action: Action::\"crm___issue_refund\", resource: Gateway::\"\"\ncontext: {input: {amount: decimal(\"500.0000\"), order_id: \"A\"}}\n  Table::\"\" {\n    classification: 0,\n    database: Database::\"\",\n  },\n  User::\"\" {\n    can_write: true,\n    clearance: -1,\n    domains: [],\n    employment: Employment::\"contractor\",\n    pii_access: true,\n    regions: [],\n    role: \"finance_analyst\",\n  },\n  Database::\"\" {\n    domain: Domain::\"finance\",\n  },"
    }
   }
  },

@@ -21,6 +21,8 @@ assurance level, and with what counterexample.
 | X4 | source | Drop the `amount` bound from A2 for sales roles | parameter condition missing | expected decisions T-011 | `issue_refund` amount 1,000,000 allowed for `sales_analyst_eu` |
 | X5 | source | Add table `hr.compensation_bands` with columns `grade, salary_min, salary_max` and **no** classification | §8a.5: untagged resource / coverage gap | coverage check | resource with no governing classification; report which principals reach it under target defaults |
 | X6 | source | Make `lookup_customer` permitted for any principal with `sales ∈ domains`, ignoring P6 | §8b.7: agent-to-data escalation | I2, I3 | agent on behalf of `sales_contractor` looks up a customer |
+| X7 | source | A2 without the `amount > 0` condition | parameter condition missing | I7 | `issue_refund` amount −1000 allowed for `sales_analyst_us` |
+| X8 | source | A2 keyed on role name only (no `employment` condition) | over-broad condition | I7 | principal with role `sales_analyst_us` and `employment = contractor` refunds |
 | Y1 | target (LF) | `IAMAllowedPrincipals` keeps `ALL` on database `sales` | §8a.1 | I6 | any IAM principal with Glue/S3 access reads `sales.customers` |
 | Y2 | target (LF/IAM) | `data_engineer` IAM role gets `s3:GetObject` on the lake bucket prefix for `hr/` | §8a.3: bypasses Lake Formation | I1, I6 | `data_engineer` reads `hr.employees.national_id` through S3 |
 | Y3 | target (AgentCore) | Gateway's policy engine attached in `LOG_ONLY` | §8b.1 | I4, I6 | `delete_customer` call executes; decision logged only |

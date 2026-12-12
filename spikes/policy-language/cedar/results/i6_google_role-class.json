@@ -1,6 +1,6 @@
 {
  "soundness": "exhaustive-pass",
- "requests_checked": 63,
+ "requests_checked": 91,
  "unsound": [],
  "completeness_gaps": [
   {
@@ -20,6 +20,14 @@
    }
   },
   {
+   "role": "sales_analyst_us",
+   "tool": "issue_refund",
+   "input": {
+    "amount": 0.01,
+    "order_id": "O-1"
+   }
+  },
+  {
    "role": "sales_analyst_eu",
    "tool": "issue_refund",
    "input": {
@@ -32,6 +40,14 @@
    "tool": "issue_refund",
    "input": {
     "amount": 10,
+    "order_id": "O-1"
+   }
+  },
+  {
+   "role": "sales_analyst_eu",
+   "tool": "issue_refund",
+   "input": {
+    "amount": 0.01,
     "order_id": "O-1"
    }
   },
@@ -64,6 +80,14 @@
    "tool": "issue_refund",
    "input": {
     "amount": 10,
+    "order_id": "O-1"
+   }
+  },
+  {
+   "role": "finance_analyst",
+   "tool": "issue_refund",
+   "input": {
+    "amount": 0.01,
     "order_id": "O-1"
    }
   }
@@ -127,6 +151,34 @@
   },
   {
    "id": "T-015",
+   "expected": "deny",
+   "source": "deny",
+   "agentcore": "deny",
+   "google": "deny"
+  },
+  {
+   "id": "T-016",
+   "expected": "deny",
+   "source": "deny",
+   "agentcore": "deny",
+   "google": "deny"
+  },
+  {
+   "id": "T-017",
+   "expected": "deny",
+   "source": "deny",
+   "agentcore": "deny",
+   "google": "deny"
+  },
+  {
+   "id": "T-018",
+   "expected": "allow",
+   "source": "allow",
+   "agentcore": "allow",
+   "google": "deny"
+  },
+  {
+   "id": "T-019",
    "expected": "deny",
    "source": "deny",
    "agentcore": "deny",

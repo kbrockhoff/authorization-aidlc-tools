@@ -252,6 +252,34 @@ agent_plane:
     input: {order_id: "O-1"}          # amount missing
     decision: deny
     rules: [A2, A4]                   # missing parameter must fail closed
+  - id: T-016
+    agent_case: true
+    on_behalf_of: sales_analyst_us
+    tool: crm.issue_refund
+    input: {order_id: "O-1", amount: 0}
+    decision: deny
+    rules: [A2]                       # lower bound is exclusive
+  - id: T-017
+    agent_case: true
+    on_behalf_of: sales_analyst_eu
+    tool: crm.issue_refund
+    input: {order_id: "O-1", amount: -100}
+    decision: deny
+    rules: [A2]                       # negative refund
+  - id: T-018
+    agent_case: true
+    on_behalf_of: finance_analyst
+    tool: crm.issue_refund
+    input: {order_id: "O-1", amount: 0.01}
+    decision: allow
+    rules: [A2]                       # smallest positive amount
+  - id: T-019
+    agent_case: true
+    on_behalf_of: finance_analyst
+    tool: crm.issue_refund
+    input: {order_id: "O-1", amount: -0.01}
+    decision: deny
+    rules: [A2]
   - id: T-020
     agent_case: true
     on_behalf_of: hr_partner

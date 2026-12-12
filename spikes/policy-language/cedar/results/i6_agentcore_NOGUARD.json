@@ -10,7 +10,7 @@
    ],
    "query": "implies",
    "status": "error",
-   "seconds": 0.007,
+   "seconds": 0.006,
    "counterexample": null,
    "raw": "\u00d7 Analysis failed\n  \u251c\u2500\u25b6 Failed to compile policy set 1\n  \u2570\u2500\u25b6 input policy (set) is not well typed with respect to the schema\n\nError: \n  \u00d7 for policy `ac.P6.agent`, unable to guarantee safety of access to tag\n  \u2502 `\"employment\"` on entity type `AgentCore::OAuthUser`\n    \u256d\u2500[24:9]\n 23 \u2502 forbid (principal is AgentCore::OAuthUser, action in [AgentCore::Action::\"crm___delete_customer\", AgentCore::Action::\"crm___lookup_customer\"], resource == AgentCore::Gateway::\"arn:aws:bedrock-agentcore:us-east-1:111122223333:gateway/crm-gw\")\n 24 \u2502 when { (principal.getTag(\"employment\") == \"contractor\") };\n    \u00b7         \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n 25 \u2502 \n    \u2570\u2500\u2500\u2500\u2500\n  help: try testing for the tag's presence with `.hasTag(\"employment\") && ..`",
    "cmd": "cedar symcc --cvc5-path $CVC5 --principal-type AgentCore::OAuthUser --action 'AgentCore::Action::\"crm___delete_customer\"' --resource-type AgentCore::Gateway -s out/agentcore_bridge.cedarschema --counterexample implies --policies1 out/agentcore_plus_assumptions_NOGUARD.cedar --policies2 out/source_agent_in_bridge.cedar"
@@ -36,7 +36,7 @@
    ],
    "query": "implies",
    "status": "proved",
-   "seconds": 0.007,
+   "seconds": 0.006,
    "counterexample": null,
    "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED",
    "cmd": "cedar symcc --cvc5-path $CVC5 --principal-type AgentCore::OAuthUser --action 'AgentCore::Action::\"crm___future_readonly_tool\"' --resource-type AgentCore::Gateway -s out/agentcore_bridge.cedarschema --counterexample implies --policies1 out/agentcore_plus_assumptions_NOGUARD.cedar --policies2 out/source_agent_in_bridge.cedar"
@@ -49,7 +49,7 @@
    ],
    "query": "implies",
    "status": "proved",
-   "seconds": 0.007,
+   "seconds": 0.006,
    "counterexample": null,
    "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED",
    "cmd": "cedar symcc --cvc5-path $CVC5 --principal-type AgentCore::OAuthUser --action 'AgentCore::Action::\"crm___future_tool\"' --resource-type AgentCore::Gateway -s out/agentcore_bridge.cedarschema --counterexample implies --policies1 out/agentcore_plus_assumptions_NOGUARD.cedar --policies2 out/source_agent_in_bridge.cedar"
@@ -64,7 +64,7 @@
    "status": "error",
    "seconds": 0.007,
    "counterexample": null,
-   "raw": "\u00d7 Analysis failed\n  \u251c\u2500\u25b6 Failed to compile policy set 1\n  \u2570\u2500\u25b6 input policy (set) is not well typed with respect to the schema\n\nError: \n  \u00d7 for policy `ac.A2.sales`, unable to guarantee safety of access to tag\n  \u2502 `\"role\"` on entity type `AgentCore::OAuthUser`\n    \u256d\u2500[9:60]\n  8 \u2502 permit (principal is AgentCore::OAuthUser, action == AgentCore::Action::\"crm___issue_refund\", resource == AgentCore::Gateway::\"arn:aws:bedrock-agentcore:us-east-1:111122223333:gateway/crm-gw\")\n  9 \u2502 when { (([\"sales_analyst_us\", \"sales_analyst_eu\"].contains(principal.getTag(\"role\")) && (context.input has amount)) && context.input.amount.lessThanOrEqual(decimal(\"500.0\"))) };\n    \u00b7                                                            \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n 10 \u2502 \n    \u2570\u2500\u2500\u2500\u2500\n  help: try testing for the tag's presence with `.hasTag(\"role\") && ..`\n\nError: \n  \u00d7 for policy `ac.A2.sales`, unable to guarantee safety of access to optional\n  \u2502 attribute `input.amount` in context for\n  \u2502 AgentCore::Action::\"crm___issue_refund\"\n    \u256d\u2500[9:120]\n  8 \u2502 permit (principal is AgentCore::OAuthUser, action == AgentCore::Action::\"crm___issue_refund\", resource == AgentCore::Gateway::\"arn:aws:bedrock-agentcore:us-east-1:111122223333:gateway/crm-gw\")\n  9 \u2502 when { (([\"sales_analyst_us\", \"sales_analyst_eu\"].contains(principal.getTag(\"role\")) && (context.input has amount)) && context.input.amount.lessThanOrEqual(decimal(\"500.0\"))) };\n    \u00b7                                                                                                                        \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n 10 \u2502 \n    \u2570\u2500\u2500\u2500\u2500\n  help: try testing for the attribute's presence with `context.input has\n        amount && ..`",
+   "raw": "\u00d7 Analysis failed\n  \u251c\u2500\u25b6 Failed to compile policy set 1\n  \u2570\u2500\u25b6 input policy (set) is not well typed with respect to the schema\n\nError: \n  \u00d7 for policy `ac.A2.sales`, unable to guarantee safety of access to tag\n  \u2502 `\"role\"` on entity type `AgentCore::OAuthUser`\n    \u256d\u2500[9:62]\n  8 \u2502 permit (principal is AgentCore::OAuthUser, action == AgentCore::Action::\"crm___issue_refund\", resource == AgentCore::Gateway::\"arn:aws:bedrock-agentcore:us-east-1:111122223333:gateway/crm-gw\")\n  9 \u2502 when { (((([\"sales_analyst_us\", \"sales_analyst_eu\"].contains(principal.getTag(\"role\")) && (principal.getTag(\"employment\") == \"employee\")) && (context.input has amount)) && context.input.amount.greaterThan(decimal(\"0.0\"))) && context.input.amount.lessThanOrEqual(decimal(\"500.0\"))) };\n    \u00b7                                                              \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n 10 \u2502 \n    \u2570\u2500\u2500\u2500\u2500\n  help: try testing for the tag's presence with `.hasTag(\"role\") && ..`\n\nError: \n  \u00d7 for policy `ac.A2.sales`, unable to guarantee safety of access to tag\n  \u2502 `\"employment\"` on entity type `AgentCore::OAuthUser`\n    \u256d\u2500[9:92]\n  8 \u2502 permit (principal is AgentCore::OAuthUser, action == AgentCore::Action::\"crm___issue_refund\", resource == AgentCore::Gateway::\"arn:aws:bedrock-agentcore:us-east-1:111122223333:gateway/crm-gw\")\n  9 \u2502 when { (((([\"sales_analyst_us\", \"sales_analyst_eu\"].contains(principal.getTag(\"role\")) && (principal.getTag(\"employment\") == \"employee\")) && (context.input has amount)) && context.input.amount.greaterThan(decimal(\"0.0\"))) && context.input.amount.lessThanOrEqual(decimal(\"500.0\"))) };\n    \u00b7                                                                                            \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n 10 \u2502 \n    \u2570\u2500\u2500\u2500\u2500\n  help: try testing for the tag's presence with `.hasTag(\"employment\") && ..`\n\nError: \n  \u00d7 for policy `ac.A2.sales`, unable to guarantee safety of access to optional\n  \u2502 attribute `input.amount` in context for\n  \u2502 AgentCore::Action::\"crm___issue_refund\"\n    \u256d\u2500[9:173]\n  8 \u2502 permit (principal is AgentCore::OAuthUser, action == AgentCore::Action::\"crm___issue_refund\", resource == AgentCore::Gateway::\"arn:aws:bedrock-agentcore:us-east-1:111122223333:gateway/crm-gw\")\n  9 \u2502 when { (((([\"sales_analyst_us\", \"sales_analyst_eu\"].contains(principal.getTag(\"role\")) && (principal.getTag(\"employment\") == \"employee\")) && (context.input has amount)) && context.input.amount.greaterThan(decimal(\"0.0\"))) && context.input.amount.lessThanOrEqual(decimal(\"500.0\"))) };\n    \u00b7                                                                                                                                                                             \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n 10 \u2502 \n    \u2570\u2500\u2500\u2500\u2500\n  help: try testing for the attribute's presence with `context.input has\n        amount && ..`\n\nError: \n  \u00d7 for policy `ac.A2.sales`, unable to guarantee safety of access to optional\n  \u2502 attribute `input.amount` in context for\n  \u2502 AgentCore::Action::\"crm___issue_refund\"\n    \u256d\u2500[9:226]\n  8 \u2502 permit (principal is AgentCore::OAuthUser, action == AgentCore::Action::\"crm___issue_refund\", resource == AgentCore::Gateway::\"arn:aws:bedrock-agentcore:us-east-1:111122223333:gateway/crm-gw\")\n  9 \u2502 when { (((([\"sales_analyst_us\", \"sales_analyst_eu\"].contains(principal.getTag(\"role\")) && (principal.getTag(\"employment\") == \"employee\")) && (context.input has amount)) && context.input.amount.greaterThan(decimal(\"0.0\"))) && context.input.amount.lessThanOrEqual(decimal(\"500.0\"))) };\n    \u00b7                                                                                                                                                                                                                                  \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n 10 \u2502 \n    \u2570\u2500\u2500\u2500\u2500\n  help: try testing for the attribute's presence with `context.input has\n        amount && ..`",
    "cmd": "cedar symcc --cvc5-path $CVC5 --principal-type AgentCore::OAuthUser --action 'AgentCore::Action::\"crm___issue_refund\"' --resource-type AgentCore::Gateway -s out/agentcore_bridge.cedarschema --counterexample implies --policies1 out/agentcore_plus_assumptions_NOGUARD.cedar --policies2 out/source_agent_in_bridge.cedar"
   },
   {
@@ -116,7 +116,7 @@
    ],
    "query": "always-denies",
    "status": "proved",
-   "seconds": 0.006,
+   "seconds": 0.005,
    "counterexample": null,
    "raw": "\u2713 Policy set always denies: VERIFIED",
    "cmd": "cedar symcc --cvc5-path $CVC5 --principal-type AgentCore::OAuthUser --action 'AgentCore::Action::\"crm___future_readonly_tool\"' --resource-type AgentCore::Gateway -s out/agentcore_with_sentinels.cedarschema --counterexample always-denies -p out/agentcore_all_NOGUARD.cedar"
@@ -156,6 +156,7 @@
     "crm___issue_refund"
    ],
    "tags": [
+    "employment",
     "role"
    ],
    "notes": []
@@ -167,6 +168,7 @@
     "crm___issue_refund"
    ],
    "tags": [
+    "employment",
     "role"
    ],
    "notes": []

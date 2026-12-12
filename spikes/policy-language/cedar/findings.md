@@ -13,6 +13,17 @@ All target semantics are models, listed as trust base.
 > content is unchanged apart from formatting, except that the weighted
 > total is corrected from 376 to 386 (§10).
 
+> **Addendum 2026-12-12 (`authztools-ptg`).** The scenario's A2 rule was
+> tightened (`0 < amount`, employees only), and the spike's declared
+> property R2 was promoted to the required invariant **I7** (refund
+> authority). There are now 40 expected decisions (T-016 to T-019
+> added), and two new seeded defects: X7 (no lower bound) and X8 (role
+> name only). Re-run result: 40/40 cases pass, and I1–I5, I7 and R1 are
+> proved. X4, X7 and X8 are each refuted by I7. X8 is caught only by
+> the proof: no expected-decision case can see it, because no principal
+> in the snapshot is a contractor holding a sales-analyst role. The
+> tables below describe the original run and still say R2 and 36.
+
 ## 1. Summary
 
 | Item | Result |

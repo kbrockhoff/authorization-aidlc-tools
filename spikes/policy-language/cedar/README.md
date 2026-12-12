@@ -31,8 +31,8 @@ python3 -m venv .tools/venv && .tools/venv/bin/pip install pyyaml==6.0.3
 | Step | Command | Output |
 |---|---|---|
 | validate + lint | `cedar validate -s policy/schema.cedarschema -p policy/policies.cedar --validation-mode strict`; `.tools/venv/bin/python scripts/lint.py` | stdout |
-| 36 expected decisions | `.tools/venv/bin/python scripts/run_cases.py --json results/cases.json` | `results/cases.json` |
-| I1–I5 (+R1, R2) proofs, rule hygiene | `.tools/venv/bin/python scripts/verify.py --hygiene --json results/invariants.json` | `results/invariants.json` |
+| 40 expected decisions | `.tools/venv/bin/python scripts/run_cases.py --json results/cases.json` | `results/cases.json` |
+| I1–I5, I7 (+R1) proofs, rule hygiene | `.tools/venv/bin/python scripts/verify.py --hygiene --json results/invariants.json` | `results/invariants.json` |
 | Lake Formation plan + I6 | `.tools/venv/bin/python targets/lakeformation/lf_translate.py [--mutate Y1\|Y2]` | `targets/lakeformation/lf-plan.json`, `results/i6_lakeformation*.json` |
 | AgentCore Cedar + I6 proof | `.tools/venv/bin/python targets/agentcore/agentcore_translate.py [--mutate LIKE\|NOGUARD]`; `targets/agentcore/y3_logonly.sh` | `targets/agentcore/policies/*.cedar`, `results/i6_agentcore*.json` |
 | Google UAP + untranslatable report | `.tools/venv/bin/python targets/google/google_translate.py [--mode role-class] [--mutate Y4\|Y5]` | `targets/google/uap-plan*.json`, `results/i6_google*.json` |

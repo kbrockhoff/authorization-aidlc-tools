@@ -36,7 +36,7 @@
    ],
    "query": "implies",
    "status": "proved",
-   "seconds": 0.007,
+   "seconds": 0.006,
    "counterexample": null,
    "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED",
    "cmd": "cedar symcc --cvc5-path $CVC5 --principal-type AgentCore::OAuthUser --action 'AgentCore::Action::\"crm___future_readonly_tool\"' --resource-type AgentCore::Gateway -s out/agentcore_bridge.cedarschema --counterexample implies --policies1 out/agentcore_plus_assumptions.cedar --policies2 out/source_agent_in_bridge.cedar"
@@ -49,7 +49,7 @@
    ],
    "query": "implies",
    "status": "proved",
-   "seconds": 0.007,
+   "seconds": 0.006,
    "counterexample": null,
    "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED",
    "cmd": "cedar symcc --cvc5-path $CVC5 --principal-type AgentCore::OAuthUser --action 'AgentCore::Action::\"crm___future_tool\"' --resource-type AgentCore::Gateway -s out/agentcore_bridge.cedarschema --counterexample implies --policies1 out/agentcore_plus_assumptions.cedar --policies2 out/source_agent_in_bridge.cedar"
@@ -62,7 +62,7 @@
    ],
    "query": "implies",
    "status": "proved",
-   "seconds": 0.019,
+   "seconds": 0.035,
    "counterexample": null,
    "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED",
    "cmd": "cedar symcc --cvc5-path $CVC5 --principal-type AgentCore::OAuthUser --action 'AgentCore::Action::\"crm___issue_refund\"' --resource-type AgentCore::Gateway -s out/agentcore_bridge.cedarschema --counterexample implies --policies1 out/agentcore_plus_assumptions.cedar --policies2 out/source_agent_in_bridge.cedar"
@@ -103,7 +103,7 @@
    ],
    "query": "always-denies",
    "status": "proved",
-   "seconds": 0.007,
+   "seconds": 0.006,
    "counterexample": null,
    "raw": "\u2713 Policy set always denies: VERIFIED",
    "cmd": "cedar symcc --cvc5-path $CVC5 --principal-type AgentCore::OAuthUser --action 'AgentCore::Action::\"crm___future_destructive_tool\"' --resource-type AgentCore::Gateway -s out/agentcore_with_sentinels.cedarschema --counterexample always-denies -p out/agentcore_all.cedar"
@@ -116,7 +116,7 @@
    ],
    "query": "always-denies",
    "status": "proved",
-   "seconds": 0.007,
+   "seconds": 0.006,
    "counterexample": null,
    "raw": "\u2713 Policy set always denies: VERIFIED",
    "cmd": "cedar symcc --cvc5-path $CVC5 --principal-type AgentCore::OAuthUser --action 'AgentCore::Action::\"crm___future_readonly_tool\"' --resource-type AgentCore::Gateway -s out/agentcore_with_sentinels.cedarschema --counterexample always-denies -p out/agentcore_all.cedar"
@@ -129,7 +129,7 @@
    ],
    "query": "always-denies",
    "status": "proved",
-   "seconds": 0.007,
+   "seconds": 0.006,
    "counterexample": null,
    "raw": "\u2713 Policy set always denies: VERIFIED",
    "cmd": "cedar symcc --cvc5-path $CVC5 --principal-type AgentCore::OAuthUser --action 'AgentCore::Action::\"crm___future_tool\"' --resource-type AgentCore::Gateway -s out/agentcore_with_sentinels.cedarschema --counterexample always-denies -p out/agentcore_all.cedar"
@@ -156,6 +156,7 @@
     "crm___issue_refund"
    ],
    "tags": [
+    "employment",
     "role"
    ],
    "notes": []
@@ -167,6 +168,7 @@
     "crm___issue_refund"
    ],
    "tags": [
+    "employment",
     "role"
    ],
    "notes": []

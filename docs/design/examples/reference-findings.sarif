@@ -1,0 +1,297 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "authz-verify",
+          "version": "example",
+          "rules": [
+            {
+              "id": "agentcore/numeric-bound-not-tightened"
+            },
+            {
+              "id": "translate/untranslatable"
+            },
+            {
+              "id": "verify/insufficient-assurance"
+            },
+            {
+              "id": "verify/redundant-rule"
+            }
+          ]
+        }
+      },
+      "automationDetails": {
+        "id": "audit/4e74e11e-fa3b-57f3-bc92-c2b82cf00535"
+      },
+      "results": [
+        {
+          "ruleId": "verify/redundant-rule",
+          "level": "note",
+          "message": {
+            "text": "P7 is redundant: removing it does not change any decision. Kept as defence in depth."
+          },
+          "partialFingerprints": {
+            "findingId/v1": "F-redundant-P7"
+          },
+          "properties": {
+            "property": "H1"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "spikes/policy-language/cedar/policy/policies.cedar"
+                },
+                "region": {
+                  "startLine": 91,
+                  "endLine": 92
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "verify/redundant-rule",
+          "level": "note",
+          "message": {
+            "text": "A3 is redundant: removing it does not change any decision. Kept as defence in depth."
+          },
+          "partialFingerprints": {
+            "findingId/v1": "F-redundant-A3"
+          },
+          "properties": {
+            "property": "H1"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "spikes/policy-language/cedar/policy/policies.cedar"
+                },
+                "region": {
+                  "startLine": 148,
+                  "endLine": 149
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "verify/redundant-rule",
+          "level": "note",
+          "message": {
+            "text": "P6.agent is redundant: removing it does not change any decision. Kept as defence in depth."
+          },
+          "partialFingerprints": {
+            "findingId/v1": "F-redundant-P6.agent"
+          },
+          "properties": {
+            "property": "H1"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "spikes/policy-language/cedar/policy/policies.cedar"
+                },
+                "region": {
+                  "startLine": 153,
+                  "endLine": 155
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "translate/untranslatable",
+          "level": "warning",
+          "message": {
+            "text": "A1 is not enforced on gcp-agent-gateway: condition on end-user attributes (A0); option #8a: accept gap"
+          },
+          "partialFingerprints": {
+            "findingId/v1": "F-untranslatable-A1"
+          },
+          "properties": {
+            "hole_class": "8c.16",
+            "target": "gcp-agent-gateway"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "spikes/policy-language/cedar/policy/policies.cedar"
+                },
+                "region": {
+                  "startLine": 104,
+                  "endLine": 115
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "translate/untranslatable",
+          "level": "warning",
+          "message": {
+            "text": "A2.sales is not enforced on gcp-agent-gateway: condition on tool-argument values (and end user); UAP CEL has no argument attributes"
+          },
+          "partialFingerprints": {
+            "findingId/v1": "F-untranslatable-A2.sales"
+          },
+          "properties": {
+            "hole_class": "8c.16",
+            "target": "gcp-agent-gateway"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "spikes/policy-language/cedar/policy/policies.cedar"
+                },
+                "region": {
+                  "startLine": 118,
+                  "endLine": 130
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "translate/untranslatable",
+          "level": "warning",
+          "message": {
+            "text": "A2.finance is not enforced on gcp-agent-gateway: condition on tool-argument values (and end user); UAP CEL has no argument attributes"
+          },
+          "partialFingerprints": {
+            "findingId/v1": "F-untranslatable-A2.finance"
+          },
+          "properties": {
+            "hole_class": "8c.16",
+            "target": "gcp-agent-gateway"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "spikes/policy-language/cedar/policy/policies.cedar"
+                },
+                "region": {
+                  "startLine": 133,
+                  "endLine": 145
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "translate/untranslatable",
+          "level": "warning",
+          "message": {
+            "text": "P6.agent is not enforced on gcp-agent-gateway: condition on end user; Google egress sees only the agent identity"
+          },
+          "partialFingerprints": {
+            "findingId/v1": "F-untranslatable-P6.agent"
+          },
+          "properties": {
+            "hole_class": "8c.16",
+            "target": "gcp-agent-gateway"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "spikes/policy-language/cedar/policy/policies.cedar"
+                },
+                "region": {
+                  "startLine": 153,
+                  "endLine": 155
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "agentcore/numeric-bound-not-tightened",
+          "level": "warning",
+          "message": {
+            "text": "A2.sales: the AgentCore policy compares context.input.amount with lessThanOrEqual; AgentCore rounds the argument to 4 places but the tool receives the unrounded value, so amounts up to the bound + 0.00005 reach the tool. Emit lessThan, or declare 4-place inputs (assumption T-DECIMAL)."
+          },
+          "partialFingerprints": {
+            "findingId/v1": "F-numeric-bound-A2.sales"
+          },
+          "properties": {
+            "hole_class": "8b.11",
+            "target": "aws-agentcore"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "spikes/policy-language/cedar/targets/agentcore/policies/A2.sales.cedar"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "agentcore/numeric-bound-not-tightened",
+          "level": "warning",
+          "message": {
+            "text": "A2.finance: the AgentCore policy compares context.input.amount with lessThanOrEqual; AgentCore rounds the argument to 4 places but the tool receives the unrounded value, so amounts up to the bound + 0.00005 reach the tool. Emit lessThan, or declare 4-place inputs (assumption T-DECIMAL)."
+          },
+          "partialFingerprints": {
+            "findingId/v1": "F-numeric-bound-A2.finance"
+          },
+          "properties": {
+            "hole_class": "8b.11",
+            "target": "aws-agentcore"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "spikes/policy-language/cedar/targets/agentcore/policies/A2.finance.cedar"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "verify/insufficient-assurance",
+          "level": "error",
+          "message": {
+            "text": "I6.gcp-agent-gateway reached exhaustive assurance; proof is required."
+          },
+          "partialFingerprints": {
+            "findingId/v1": "F-assurance-I6.gcp-agent-gateway"
+          },
+          "properties": {
+            "target": "gcp-agent-gateway",
+            "property": "I6.gcp-agent-gateway"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "spikes/policy-language/cedar/targets/google/uap-plan.json"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

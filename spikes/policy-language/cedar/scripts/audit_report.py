@@ -88,13 +88,17 @@ def main():
         "policy/schema.cedarschema", "policy/policies.cedar", "policy/entities.json",
         "targets/lakeformation/lf-plan.json", "targets/agentcore/agentcore.cedarschema",
         "targets/google/uap-plan.json", "targets/google/uap-plan_role-class.json"] if (ROOT / p).exists()}
-    for f in sorted((ROOT / "targets" / "agentcore" / "policies").glob("*.cedar")) + sorted((ROOT / "results" / "generated").glob("*")):
+    for f in sorted((ROOT / "targets" / "agentcore" / "policies").glob("*.cedar")) + sorted((ROOT / "results" / "generated").glob("*")) \
+            + sorted((ROOT / "verify").glob("*.cedar")):
         artifacts[str(f.relative_to(ROOT))] = sha(f)
+    # Inputs that define the properties and the expected-decision suite, hashed at run time.
+    for f in ("expected-decisions.yaml", "invariants.md"):
+        artifacts[f"../inputs/{f}"] = sha(ROOT.parent / "inputs" / f)
     props = []
     descr = {"I1": "PII confidentiality (direct path)", "I2": "Contractor exclusion (direct + agent)",
              "I3": "Delegation ceiling for lookup_customer", "I4": "No destructive agent actions (incl. future tools)",
              "I5": "Administration closed", "R1": "Clearance bound on read/describe (declared)",
-             "R2": "Refund bounds per role (declared)"}
+             "I7": "Refund authority: employees in refund roles, 0 < amount <= role limit"}
     for k, v in inv.get("invariants", {}).items():
         props.append({"id": k, "property": descr.get(k, k), "result": v["status"], "assurance": ASSURANCE[v["status"]] if v["status"] != "refuted" else "refuted",
                       "queries": v["queries"], "solver_seconds": v["seconds"],

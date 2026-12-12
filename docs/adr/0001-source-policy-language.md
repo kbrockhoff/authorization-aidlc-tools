@@ -212,8 +212,10 @@ Rationale:
   the IR keeps the front end replaceable. An ALFA/XACML front end could
   be added later; the XACML spike shows it is feasible, at the cost of
   owning an encoder.
-- **Implementation language → Rust** (intent open question #6).
-  SymCC, TPE and partial evaluation are Rust-only.
+- ~~**Implementation language → Rust**~~ (intent open question #6).
+  SymCC, TPE and partial evaluation are Rust-only. *Superseded by
+  [ADR-0003](0003-implementation-language.md): Python, with the Cedar
+  analysis tools used as pinned CLIs.*
 - **Verification engine → SymCC + cvc5** for the policy and the
   Cedar-expressible targets (open question #4). Our own encoders are
   still needed for target models Cedar can't express: the Google UAP

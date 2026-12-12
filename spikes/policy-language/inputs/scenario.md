@@ -103,8 +103,14 @@ an end user, whose role is one of the principals above.
   user may `read` `sales.customers` under P1/P6. (Masking PII in the
   response is the data plane's job; see invariant I1.)
 - **A2 – Refund.** `invoke crm.issue_refund` is allowed for
-  `sales_analyst_us` and `sales_analyst_eu` when `amount ≤ 500`, and
-  for `finance_analyst` when `amount ≤ 10000`. Nobody else may call it.
+  `sales_analyst_us` and `sales_analyst_eu` when `0 < amount ≤ 500`,
+  and for `finance_analyst` when `0 < amount ≤ 10000`, in both cases
+  only when `employment = employee`. Nobody else may call it. A missing
+  `amount` is denied.
+  - *Revised 2026-12-12:* the lower bound and the employment condition
+    were added after the spikes' solvers found that the original rule
+    allowed negative refunds and allowed a contractor holding a sales
+    role to refund. Spikes run before this date used the original rule.
 - **A3 – Destructive tools.** Any tool with `destructive_hint: true`,
   including `crm.delete_customer`, is denied for every agent.
 - **A4 – Default deny.** Any other tool, including tools added to `crm`
