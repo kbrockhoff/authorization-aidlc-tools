@@ -1,0 +1,451 @@
+{
+    "": {
+        "entityTypes": {
+            "Column": {
+                "memberOfTypes": [
+                    "Table"
+                ],
+                "shape": {
+                    "type": "Record",
+                    "attributes": {
+                        "pii": {
+                            "type": "EntityOrCommon",
+                            "name": "Bool"
+                        },
+                        "table": {
+                            "type": "EntityOrCommon",
+                            "name": "Table"
+                        }
+                    }
+                }
+            },
+            "Database": {
+                "shape": {
+                    "type": "Record",
+                    "attributes": {
+                        "domain": {
+                            "type": "EntityOrCommon",
+                            "name": "Domain"
+                        }
+                    }
+                }
+            },
+            "Domain": {
+                "enum": [
+                    "sales",
+                    "finance",
+                    "hr"
+                ]
+            },
+            "Employment": {
+                "enum": [
+                    "employee",
+                    "contractor"
+                ]
+            },
+            "Gateway": {},
+            "Region": {
+                "enum": [
+                    "US",
+                    "EU",
+                    "ALL"
+                ]
+            },
+            "Row": {
+                "memberOfTypes": [
+                    "Table"
+                ],
+                "shape": {
+                    "type": "Record",
+                    "attributes": {
+                        "region": {
+                            "type": "EntityOrCommon",
+                            "name": "Region"
+                        },
+                        "table": {
+                            "type": "EntityOrCommon",
+                            "name": "Table"
+                        }
+                    }
+                }
+            },
+            "Table": {
+                "memberOfTypes": [
+                    "Database"
+                ],
+                "shape": {
+                    "type": "Record",
+                    "attributes": {
+                        "classification": {
+                            "type": "EntityOrCommon",
+                            "name": "Long"
+                        },
+                        "database": {
+                            "type": "EntityOrCommon",
+                            "name": "Database"
+                        },
+                        "row_region_column": {
+                            "type": "EntityOrCommon",
+                            "name": "String",
+                            "required": false
+                        }
+                    }
+                }
+            },
+            "User": {
+                "shape": {
+                    "type": "Record",
+                    "attributes": {
+                        "can_write": {
+                            "type": "EntityOrCommon",
+                            "name": "Bool"
+                        },
+                        "clearance": {
+                            "type": "EntityOrCommon",
+                            "name": "Long"
+                        },
+                        "domains": {
+                            "type": "Set",
+                            "element": {
+                                "type": "EntityOrCommon",
+                                "name": "Domain"
+                            }
+                        },
+                        "employment": {
+                            "type": "EntityOrCommon",
+                            "name": "Employment"
+                        },
+                        "pii_access": {
+                            "type": "EntityOrCommon",
+                            "name": "Bool"
+                        },
+                        "regions": {
+                            "type": "Set",
+                            "element": {
+                                "type": "EntityOrCommon",
+                                "name": "Region"
+                            }
+                        },
+                        "role": {
+                            "type": "EntityOrCommon",
+                            "name": "String"
+                        }
+                    }
+                }
+            }
+        },
+        "actions": {
+            "Destructive": {
+                "appliesTo": {
+                    "resourceTypes": [],
+                    "principalTypes": []
+                }
+            },
+            "ReadOnly": {
+                "appliesTo": {
+                    "resourceTypes": [],
+                    "principalTypes": []
+                }
+            },
+            "TouchesConfidential": {
+                "appliesTo": {
+                    "resourceTypes": [],
+                    "principalTypes": []
+                }
+            },
+            "admin": {
+                "appliesTo": {
+                    "resourceTypes": [],
+                    "principalTypes": []
+                }
+            },
+            "alter": {
+                "appliesTo": {
+                    "resourceTypes": [
+                        "Database",
+                        "Table"
+                    ],
+                    "principalTypes": [
+                        "User"
+                    ]
+                },
+                "memberOf": [
+                    {
+                        "id": "admin"
+                    }
+                ]
+            },
+            "crm": {
+                "appliesTo": {
+                    "resourceTypes": [],
+                    "principalTypes": []
+                }
+            },
+            "crm___delete_customer": {
+                "appliesTo": {
+                    "resourceTypes": [
+                        "Gateway"
+                    ],
+                    "principalTypes": [
+                        "User"
+                    ],
+                    "context": {
+                        "type": "Record",
+                        "attributes": {
+                            "input": {
+                                "type": "Record",
+                                "attributes": {
+                                    "customer_id": {
+                                        "type": "EntityOrCommon",
+                                        "name": "String"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "memberOf": [
+                    {
+                        "id": "crm"
+                    },
+                    {
+                        "id": "Destructive"
+                    },
+                    {
+                        "id": "TouchesConfidential"
+                    }
+                ]
+            },
+            "crm___future_destructive_tool": {
+                "appliesTo": {
+                    "resourceTypes": [
+                        "Gateway"
+                    ],
+                    "principalTypes": [
+                        "User"
+                    ],
+                    "context": {
+                        "type": "Record",
+                        "attributes": {
+                            "input": {
+                                "type": "Record",
+                                "attributes": {}
+                            }
+                        }
+                    }
+                },
+                "memberOf": [
+                    {
+                        "id": "crm"
+                    },
+                    {
+                        "id": "Destructive"
+                    }
+                ]
+            },
+            "crm___future_readonly_tool": {
+                "appliesTo": {
+                    "resourceTypes": [
+                        "Gateway"
+                    ],
+                    "principalTypes": [
+                        "User"
+                    ],
+                    "context": {
+                        "type": "Record",
+                        "attributes": {
+                            "input": {
+                                "type": "Record",
+                                "attributes": {}
+                            }
+                        }
+                    }
+                },
+                "memberOf": [
+                    {
+                        "id": "crm"
+                    },
+                    {
+                        "id": "ReadOnly"
+                    }
+                ]
+            },
+            "crm___future_tool": {
+                "appliesTo": {
+                    "resourceTypes": [
+                        "Gateway"
+                    ],
+                    "principalTypes": [
+                        "User"
+                    ],
+                    "context": {
+                        "type": "Record",
+                        "attributes": {
+                            "input": {
+                                "type": "Record",
+                                "attributes": {}
+                            }
+                        }
+                    }
+                },
+                "memberOf": [
+                    {
+                        "id": "crm"
+                    }
+                ]
+            },
+            "crm___issue_refund": {
+                "appliesTo": {
+                    "resourceTypes": [
+                        "Gateway"
+                    ],
+                    "principalTypes": [
+                        "User"
+                    ],
+                    "context": {
+                        "type": "Record",
+                        "attributes": {
+                            "input": {
+                                "type": "Record",
+                                "attributes": {
+                                    "amount": {
+                                        "type": "EntityOrCommon",
+                                        "name": "decimal",
+                                        "required": false
+                                    },
+                                    "order_id": {
+                                        "type": "EntityOrCommon",
+                                        "name": "String"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "memberOf": [
+                    {
+                        "id": "crm"
+                    }
+                ]
+            },
+            "crm___lookup_customer": {
+                "appliesTo": {
+                    "resourceTypes": [
+                        "Gateway"
+                    ],
+                    "principalTypes": [
+                        "User"
+                    ],
+                    "context": {
+                        "type": "Record",
+                        "attributes": {
+                            "input": {
+                                "type": "Record",
+                                "attributes": {
+                                    "customer_id": {
+                                        "type": "EntityOrCommon",
+                                        "name": "String"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "memberOf": [
+                    {
+                        "id": "crm"
+                    },
+                    {
+                        "id": "ReadOnly"
+                    },
+                    {
+                        "id": "TouchesConfidential"
+                    }
+                ]
+            },
+            "describe": {
+                "appliesTo": {
+                    "resourceTypes": [
+                        "Table",
+                        "Column"
+                    ],
+                    "principalTypes": [
+                        "User"
+                    ]
+                }
+            },
+            "drop": {
+                "appliesTo": {
+                    "resourceTypes": [
+                        "Database",
+                        "Table"
+                    ],
+                    "principalTypes": [
+                        "User"
+                    ]
+                },
+                "memberOf": [
+                    {
+                        "id": "admin"
+                    }
+                ]
+            },
+            "grant": {
+                "appliesTo": {
+                    "resourceTypes": [
+                        "Database",
+                        "Table",
+                        "Column"
+                    ],
+                    "principalTypes": [
+                        "User"
+                    ]
+                },
+                "memberOf": [
+                    {
+                        "id": "admin"
+                    }
+                ]
+            },
+            "manage_tags": {
+                "appliesTo": {
+                    "resourceTypes": [
+                        "Database",
+                        "Table",
+                        "Column"
+                    ],
+                    "principalTypes": [
+                        "User"
+                    ]
+                },
+                "memberOf": [
+                    {
+                        "id": "admin"
+                    }
+                ]
+            },
+            "read": {
+                "appliesTo": {
+                    "resourceTypes": [
+                        "Table",
+                        "Column",
+                        "Row"
+                    ],
+                    "principalTypes": [
+                        "User"
+                    ]
+                }
+            },
+            "write": {
+                "appliesTo": {
+                    "resourceTypes": [
+                        "Table"
+                    ],
+                    "principalTypes": [
+                        "User"
+                    ]
+                }
+            }
+        }
+    }
+}

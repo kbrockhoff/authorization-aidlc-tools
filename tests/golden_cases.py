@@ -45,6 +45,9 @@ CASES: dict[str, Case] = {
     "symcc_implies_I1_proved": lambda tc: tc.cedar.implies(
         READ_COLUMN, SCHEMA, POLICIES, REF / "I1_pii.cedar"
     ),
+    "symcc_implies_I1_proved_json_schema": lambda tc: tc.cedar.implies(
+        READ_COLUMN, REF / "schema.json", POLICIES, REF / "I1_pii.cedar"
+    ),
     "symcc_implies_I1_refuted_seeded": lambda tc: tc.cedar.implies(
         READ_COLUMN, SCHEMA, REF / "defects" / "no_pii_forbid.cedar", REF / "I1_pii.cedar"
     ),

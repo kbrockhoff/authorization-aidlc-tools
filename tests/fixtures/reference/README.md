@@ -8,6 +8,7 @@ spike directories.
 | File | What |
 |---|---|
 | `schema.cedarschema`, `policies.cedar`, `entities.json` | reference source policy |
+| `schema.json` | the same schema in Cedar JSON form (`cedar translate-schema`), for `--schema-format json` |
 | `I1_pii.cedar` | I1 envelope: a PII column is readable only with `pii_access` |
 | `defects/no_pii_forbid.cedar` | seeded defect: `P3` removed, so I1 is refuted |
 | `policies.dw`, `dogwood.cedarschema` | Cedar + Dogwood temporal policy (AgentCore namespace) |
