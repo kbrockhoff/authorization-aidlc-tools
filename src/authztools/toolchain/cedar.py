@@ -364,6 +364,7 @@ class CedarCli:
             r,
             "-s",
             str(schema),
+            *(["--schema-format", "json"] if schema.suffix == ".json" else []),
             "--counterexample" if counterexample else "--no-counterexample",
             query,
             "-f",

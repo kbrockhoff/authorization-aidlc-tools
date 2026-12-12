@@ -1,0 +1,10 @@
+# GENERATED. Serve with: keto serve -c keto.yml
+version: v0.11.0
+dsn: memory
+namespaces:
+  location: file://./namespaces.keto.ts
+  experimental_strict_mode: true
+limit:
+  max_read_depth: 22
+log:
+  level: warn
