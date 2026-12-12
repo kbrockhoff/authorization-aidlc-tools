@@ -520,9 +520,8 @@ At minimum, beyond the logic checks on the source policy.
    than the tool. Anyone who can write tuples can grant themselves
    access.
 8. Tuples or namespaces changed outside the tool (drift). This includes
-   applications writing relationships directly, which may be intended:
-   in that case the tool owns the namespaces and the *verifier* re-runs
-   on the live tuples.
+   applications writing relationships directly: the tool owns every
+   tuple (ADR-0002), so any tuple it did not generate is drift.
 9. Applications that call Keto with a request-level `max-depth` lower
    than the configured one (same effect as items 1 and 2).
 
@@ -566,8 +565,9 @@ and diffs), so CI systems and AI agents can act on the results.
   that Google **can** express. Cases that depend on the end user's role
   or on tool-argument values (the reference scenario's A0–A2) are
   reported as untranslatable at compile time and listed as gaps in the
-  audit report, unless a compensating design is chosen (open question
-  #8). They are never found by a failing test.
+  audit report. In the opt-in per-role-class mode (ADR-0002), A0/A1
+  are enforced and only A2 remains a gap. They are never found by a
+  failing test.
 - The ReBAC reference policy compiles to Ory Keto. Loaded into a test
   Keto, it gives the same decision as Cedar on every request in the
   relationship snapshot that Keto can express. Context and temporal
@@ -651,10 +651,10 @@ and diffs), so CI systems and AI agents can act on the results.
   Agent Identity auth providers. It has nothing for Semantic Governance.
 - Ory Keto: OSS v26.2.0 (CalVer; the OSS build ships only `.0`
   releases, and fixes between them are Enterprise-only). The tool owns
-  the namespaces (OPL). Relationship tuples are generated from the
-  relationship snapshot. If applications also write tuples, the verifier
-  re-runs on the live tuples (drift). The generated config requires
-  strict mode.
+  the namespaces (OPL) and every relationship tuple, all generated from
+  the relationship snapshot (ADR-0002). Applications change
+  relationships through the snapshot, not the Keto write API. The
+  generated config requires strict mode.
 - Dogwood: `dogwood-cli` 1.2.1 (AWS, Apache-2.0, not part of
   cedar-policy or CNCF). It pins `cedar-policy` 4.14 while our
   toolchain uses 4.15. Temporal policies have a narrower AgentCore
@@ -675,7 +675,7 @@ and diffs), so CI systems and AI agents can act on the results.
 | Google's gateway can't condition on the end user or on tool-argument values | The IR carries per-target capability flags. Unsupported conditions fail compilation and are listed per rule in the audit report, never widened. Compensating designs are open question #8 |
 | Keto's depth limit makes access silently wrong. Positive paths are denied; exclusions are dropped (fail-open) | Compute and set `max_read_depth`. Flatten relations used under negation. Diff exhaustively against a live Keto in CI and at drift checks |
 | Dogwood is young (v1.x, about 2 months old, single vendor; its interpreter is "not for production") and could change or stall | Keep temporal rules in a separate, small profile that lowers to plain Cedar. Pin the version. Replay suites detect semantic changes |
-| Caller-chosen session IDs reset temporal limits | Rate and budget forbids count as defence in depth, never as access control, unless the session ID is server-assigned (open question #10) |
+| Caller-chosen session IDs reset temporal limits | Rate and budget forbids count as defence in depth, never as access control, unless the session ID is server-assigned (ADR-0002; was open question #10) |
 | The targets model principals differently (IAM roles, JWT claims, SPIFFE agent identities) | A principal-mapping layer in the IR, verified so a person's agent never exceeds that person's data access |
 
 ## 13. Open Questions
@@ -707,8 +707,10 @@ and diffs), so CI systems and AI agents can act on the results.
    user's access" checked across targets? Google ties agent identity to
    the hosting resource, with end-user access only through 3LO
    delegation. AWS supports both OAuth-user and IAM principals.
-8. **Google end-user and argument rules:** Google's gateway sees only
-   the agent identity and can't read argument values. Options:
+8. ~~**Google end-user and argument rules**~~ **Resolved
+   ([ADR-0002](docs/adr/0002-target-gaps-and-ownership.md)):** (a) by
+   default, with (b) per-role-class agent identities as an opt-in. (c)
+   and (d) are rejected for the MVP. The options considered were:
    - (a) Accept the gap: report it and rely on the downstream 3LO scopes
      and the tool's own checks, listed as assumptions in the audit
      report.
@@ -728,11 +730,15 @@ and diffs), so CI systems and AI agents can act on the results.
    attestation, on by default in the release profile; user-supplied
    control mappings, with no default framework. The choice of
    frameworks is still open.*
-10. **AgentCore temporal session IDs:** Can the gateway assign the
-    session ID or bind it to the authenticated principal, so that
-    temporal caps can be treated as controls? Or do temporal forbids
-    stay defence in depth only?
-11. **Keto relationship ownership:** Does the tool generate all tuples
+10. ~~**AgentCore temporal session IDs**~~ **Resolved (ADR-0002):**
+    temporal forbids are defence in depth only. They get no credit
+    toward the invariants, and the audit report lists them as a
+    `temporal` assumption plus a `DW-SESSION-1` note. Revisit if the
+    gateway is shown to assign or bind session IDs.
+11. ~~**Keto relationship ownership**~~ **Resolved (ADR-0002):** the
+    tool generates every tuple from the relationship snapshot, and any
+    other live tuple is drift. The original question: does the tool
+    generate all tuples
     (the snapshot is the source of truth), or do applications write
     relationships while the tool owns only the namespaces? The latter
     moves materialisation and flattening into a runtime sync, and the

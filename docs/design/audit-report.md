@@ -230,7 +230,7 @@ point to exactly the assumptions it relies on.
 | `encoding` | Rank encoding of classification levels; sentinel "future tool" actions |
 | `hand-maintained-map` | Tool → data dependency map behind I3 |
 | `experimental-feature` | Row filters from Cedar's experimental partial evaluation |
-| `temporal` | Free temporal slots; session ID chosen by the caller (`DW-SESSION-1`, intent OQ #10) |
+| `temporal` | Free temporal slots; session ID chosen by the caller. Under ADR-0002, temporal forbids are defence in depth only: no property takes credit for them, and each has a `DW-SESSION-1` note finding |
 | `out-of-model` | Network paths that bypass gateways, probabilistic controls (Model Armor, Semantic Governance) |
 
 Each assumption carries a `validation` status (`validated`,
