@@ -17,7 +17,7 @@ $PY tests/run_cases.py --quiet
 echo "== 4. SMT encoder vs OPA (36 cases + random differential)"
 $PY smt/crosscheck.py 1000
 echo "== 5. invariants I1-I5, observations, rule hygiene"
-$PY smt/invariants.py 2>/dev/null || true
+$PY smt/invariants.py
 $PY smt/coverage.py > out/coverage.jsonl
 echo "== 6. seeded defects X1-X6"
 $PY defects/run_defects.py 2>/dev/null

@@ -14,7 +14,9 @@ echo "== 2. 36 cases against the PDP (CheckResources + PlanResources)"
 
 echo "== 3. Z3 encoding: cross-check vs PDP, invariants I1-I5"
 "$PY" verify/crosscheck.py
-"$PY" verify/invariants.py > out/invariants.json && cat out/invariants.json
+inv_rc=0; "$PY" verify/invariants.py > out/invariants.json || inv_rc=$?
+cat out/invariants.json
+[ "$inv_rc" -eq 0 ] || { echo "invariants I1-I5 not all proved"; exit "$inv_rc"; }
 "$PY" verify/semantics_probe.py
 
 echo "== 4. Google CEL Verifier (dev.cel:verifier 0.15.0)"

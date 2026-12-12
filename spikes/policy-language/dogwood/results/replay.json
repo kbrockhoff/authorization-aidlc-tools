@@ -153,6 +153,51 @@
   "pass": true
  },
  {
+  "trace": "t3_budget_negative",
+  "ts": 0,
+  "tool": "crm___lookup_customer",
+  "input": "{ customer_id: \"c1\" }",
+  "expected": "ALLOW",
+  "actual": "ALLOW",
+  "pass": true
+ },
+ {
+  "trace": "t3_budget_negative",
+  "ts": 10,
+  "tool": "crm___issue_refund",
+  "input": "{ order_id: \"o10\", amountCents: 600000 }",
+  "expected": "ALLOW",
+  "actual": "ALLOW",
+  "pass": true
+ },
+ {
+  "trace": "t3_budget_negative",
+  "ts": 700,
+  "tool": "crm___issue_refund",
+  "input": "{ order_id: \"o700\", amountCents: -1000000 }",
+  "expected": "DENY",
+  "actual": "DENY",
+  "pass": true
+ },
+ {
+  "trace": "t3_budget_negative",
+  "ts": 1300,
+  "tool": "crm___lookup_customer",
+  "input": "{ customer_id: \"c1\" }",
+  "expected": "ALLOW",
+  "actual": "ALLOW",
+  "pass": true
+ },
+ {
+  "trace": "t3_budget_negative",
+  "ts": 1400,
+  "tool": "crm___issue_refund",
+  "input": "{ order_id: \"o1400\", amountCents: 1000000 }",
+  "expected": "DENY",
+  "actual": "DENY",
+  "pass": true
+ },
+ {
   "trace": "t2_denied_attempts_count",
   "ts": 0,
   "tool": "crm___lookup_customer",

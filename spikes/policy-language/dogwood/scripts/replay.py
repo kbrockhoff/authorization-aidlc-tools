@@ -13,7 +13,8 @@ Lowering and SymCC (verify.py) run on the unmodified source.
 Each trace file is ONE session: AgentCore scopes temporal history to the
 caller-supplied session id, so a new trace file models a new session.
 
-Usage: replay.py [--json OUT]   exit 0 iff every expected verdict matches
+Usage: replay.py [--json OUT]   exit 0 iff every expected verdict matches;
+       exit 1 on a verdict mismatch only; exit 2 if any trace failed to run
 """
 import argparse
 import json
@@ -102,6 +103,15 @@ def scenarios():
     refund(t, 700, 400000, "ALLOW")             # total 1,000,000: not > cap
     refund(t, 1400, 1, "DENY")                  # total 1,000,001
     S["t3_budget"] = (t, "T3: refunds in 24h may not exceed USD 10,000")
+    # T3 regression: a denied NEGATIVE refund must not reduce the budget sum.
+    # Requests spaced beyond the 5-minute rate window so T2 does not interfere.
+    t = Trace("frank", "finance_analyst")
+    lookup(t, 0)
+    refund(t, 10, 600000, "ALLOW")
+    refund(t, 700, -1000000, "DENY")            # negative amount: denied by A2
+    lookup(t, 1300)
+    refund(t, 1400, 1000000, "DENY")            # 1,600,000 of non-negative refunds
+    S["t3_budget_negative"] = (t, "T3: denied negative refunds do not offset the budget")
     # Denied attempts still count (requests, not responses)
     t = Trace("bob", "sales_analyst_eu")
     lookup(t, 0)
@@ -125,16 +135,21 @@ def main():
     a = ap.parse_args()
     replay_variant(a.policies)
     TR.mkdir(exist_ok=True)
-    out, fails = [], 0
+    out, fails, errors = [], 0, 0
     for name, (t, desc) in scenarios().items():
         f = TR / f"{name}.log"
         f.write_text("\n".join(t.lines) + "\n")
-        r = subprocess.run([DW, "replay", "--policy-schema", OUT / "replay_schema.cedarschema", "--trace", f,
-                            OUT / "replay_policies.dw"], capture_output=True, text=True)
+        try:
+            r = subprocess.run([DW, "replay", "--policy-schema", OUT / "replay_schema.cedarschema", "--trace", f,
+                                OUT / "replay_policies.dw"], capture_output=True, text=True)
+        except OSError as e:
+            print(f"ERROR {name}: cannot run {DW}: {e}")
+            errors += 1
+            continue
         verdicts = {int(m.group(1)): m.group(2) for m in re.finditer(r"^@(\d+) \(time point \d+\): (ALLOW|DENY)", r.stdout, re.M)}
         if r.returncode != 0 or not verdicts:
             print(f"ERROR {name}: {r.stdout[-800:]}{r.stderr[-800:]}")
-            fails += 1
+            errors += 1
             continue
         print(f"{name}: {desc}")
         for ts, (tool, inp, exp) in sorted(t.expect.items()):
@@ -144,10 +159,10 @@ def main():
             print(f"  {'PASS' if ok else 'FAIL'} @{ts:<5} {tool:22} {inp:42} expected {exp:5} got {got}")
             out.append({"trace": name, "ts": ts, "tool": tool, "input": inp, "expected": exp, "actual": got, "pass": ok})
     n = len(out)
-    print(f"\n{n - fails}/{n} replayed verdicts match")
+    print(f"\n{n - fails}/{n} replayed verdicts match" + (f"; {errors} trace(s) failed to run" if errors else ""))
     if a.json:
         Path(a.json).write_text(json.dumps(out, indent=1) + "\n")
-    sys.exit(1 if fails else 0)
+    sys.exit(2 if errors else 1 if fails else 0)
 
 
 if __name__ == "__main__":

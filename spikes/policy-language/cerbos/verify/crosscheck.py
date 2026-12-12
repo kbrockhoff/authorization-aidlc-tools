@@ -179,7 +179,8 @@ def main(n=int(os.environ.get("N_RANDOM", "3000"))):
     print(f"differential: {d['requests']} random requests ({d['pdp_allows']} PDP allows), disagreements={d['disagreements']}")
     for e in d["examples"]:
         print("  ", json.dumps(e)[:600])
-    return 0 if not c["disagreements"] and not d["disagreements"] else 1
+    plan_ok = all(x["equivalent"] == "proved" for x in pe)
+    return 0 if not c["disagreements"] and not d["disagreements"] and plan_ok else 1
 
 
 if __name__ == "__main__":

@@ -152,7 +152,20 @@ def main():
     with open(os.path.join(args.out, "results.md"), "w") as f:
         f.write("\n".join(lines) + "\n")
     print("\n".join(lines))
+    # Gate: every expected decision passes and the selected `anyfalse` encoder
+    # agrees with AuthzForce. The `ltr` variant is compared for information only.
+    failures = []
+    if res["pass"] != res["total"]:
+        failures.append(f"{res['total'] - res['pass']} case(s) fail")
+    if xc["anyfalse"]["disagree"]:
+        failures.append(f"anyfalse cross-check: {len(xc['anyfalse']['disagree'])} disagreement(s)")
+    for k in ("anyfalse", "anyfalse@main"):
+        if rnd.get(k, {}).get("disagree"):
+            failures.append(f"{k} random differential: {rnd[k]['disagree']} disagreement(s)")
+    for f in failures:
+        print("GATE FAILED:", f, file=sys.stderr)
+    return 1 if failures else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

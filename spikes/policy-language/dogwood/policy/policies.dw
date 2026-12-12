@@ -47,11 +47,13 @@ when temporal {
 };
 
 // T3 - budget: refunds requested in the last 24h may not total more than USD 10,000.
+// Negative amounts are excluded: they are always denied by A2 but are still
+// recorded as requests, and would otherwise offset the running sum.
 @id("T3.refund.budget")
 forbid (principal, action == AgentCore::Action::"crm___issue_refund", resource)
 when temporal {
   exists (total: Long).
     (sum amt for (amt: Long), (t: Timepoint).
-       where (formerly within 24h (AgentCore::Action::"crm___issue_refund"::request{ input.amountCents: amt } && tp(t)))) == total
+       where (formerly within 24h (AgentCore::Action::"crm___issue_refund"::request{ input.amountCents: amt } && amt >= 0 && tp(t)))) == total
     && total > 1000000
 };

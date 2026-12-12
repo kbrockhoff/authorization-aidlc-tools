@@ -29,11 +29,15 @@ def diff(dir_a: Path, dir_b: Path, pkg: str, mode: str = "schema") -> dict:
     except Unsupported as e:
         return {"package": pkg, "error": f"unsupported: {e}"}
     out = {"package": pkg, "mode": mode}
+    inconclusive = []
     for label, cond in (("gains", z3.And(ab, z3.Not(aa))), ("losses", z3.And(aa, z3.Not(ab)))):
         s = z3.Solver()
         s.add(*ca.constraints, *cb.constraints, cond)
         examples = []
-        if s.check() == z3.sat:  # one witness per direction
+        r = s.check()
+        if r == z3.unknown:  # neither a witness nor a proof of absence
+            inconclusive.append(f"{label}: {s.reason_unknown()}")
+        if r == z3.sat:  # one witness per direction
             m = harness.minimize(list(ca.nodes.values()) + list(cb.nodes.values()),
                                  [*ca.constraints, *cb.constraints, cond])
             # rebuild the input from the union of nodes both encodings created
@@ -45,7 +49,11 @@ def diff(dir_a: Path, dir_b: Path, pkg: str, mode: str = "schema") -> dict:
             cx = _clean(ca.model_to_json(m, "input", {"strings": harness.HINT_STRINGS}))
             examples.append(cx)
         out[label] = examples
-    out["equivalent"] = not out["gains"] and not out["losses"]
+    if inconclusive:
+        out["error"] = "inconclusive: solver returned unknown (" + "; ".join(inconclusive) + ")"
+        out["equivalent"] = None
+    else:
+        out["equivalent"] = not out["gains"] and not out["losses"]
     return out
 
 

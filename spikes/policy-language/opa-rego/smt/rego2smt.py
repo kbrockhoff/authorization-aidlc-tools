@@ -470,9 +470,17 @@ class Context:
         for p, q in ((x, y), (y, x)):
             if q.const is not None and isinstance(q.const, (list, dict)):
                 raise Unsupported("equality with an aggregate")
+        # The encoding below is exact for scalars only. If both operands can be
+        # aggregates of the same type (e.g. input.a == input.a with array-typed
+        # a), refuse rather than encode them as unequal: that silent
+        # under-approximation could drop a permit and yield a false proof.
+        s = z3.Solver()
+        s.add(*self.constraints, x.d, y.d, x.ty == y.ty, x.ty >= ARR)
+        if s.check() != z3.unsat:
+            raise Unsupported("equality between symbolic aggregates")
         same = {BOOL: x.b == y.b, NUM: x.n == y.n, STR: x.s == y.s, NULL: TRUE}
         return z3.And(x.ty == y.ty, z3.Or(*[z3.And(x.ty == k, c) for k, c in same.items()]),
-                      x.ty <= STR)  # symbolic aggregates never compare equal here (approximation)
+                      x.ty <= STR)  # same-type aggregates excluded by the check above
 
     def cmp(self, x: V, y: V, strict: bool):
         lt = {BOOL: z3.And(z3.Not(x.b), y.b), NUM: x.n < y.n, STR: z3.StrLT(x.s, y.s) if hasattr(z3, "StrLT") else x.s < y.s}

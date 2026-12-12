@@ -47,7 +47,7 @@ cp out/lf_model.cedar out/lf_bindings.cedar out/agentcore_all.cedar out/agentcor
    out/agentcore_bridge.cedarschema out/source_agent_in_bridge.cedar out/I3_residual.cedar results/generated/
 
 step "8. audit report"
-$PY scripts/audit_report.py
+$PY scripts/audit_report.py || status=1
 
 echo; echo "run.sh overall status: $status (0 = reference policy passes everything)"
 exit $status

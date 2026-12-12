@@ -50,7 +50,7 @@
    "id": "D1",
    "property": "no agent can ever call delete_customer (I4), any history",
    "status": "proved",
-   "seconds": 0.008,
+   "seconds": 0.006,
    "counterexample": null,
    "raw": "\u2713 Policy set always denies: VERIFIED"
   },
@@ -58,7 +58,7 @@
    "id": "D2",
    "property": "refund amount within the role bound (A2), any history",
    "status": "proved",
-   "seconds": 0.013,
+   "seconds": 0.012,
    "counterexample": null,
    "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED"
   },
@@ -66,7 +66,7 @@
    "id": "D3",
    "property": "every allowed refund depends on the T1 lookup prerequisite (modulo history)",
    "status": "proved",
-   "seconds": 0.011,
+   "seconds": 0.009,
    "counterexample": null,
    "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED"
   },
@@ -74,7 +74,7 @@
    "id": "D4",
    "property": "every allowed refund has the T2 rate and T3 budget slots false (modulo history)",
    "status": "proved",
-   "seconds": 0.011,
+   "seconds": 0.008,
    "counterexample": null,
    "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED"
   }
@@ -84,7 +84,7 @@
    "folding": "fail-closed (permit slot=false, forbid slot=true)",
    "expected": "proved",
    "status": "proved",
-   "seconds": 0.008,
+   "seconds": 0.006,
    "counterexample": null,
    "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED"
   },
@@ -92,14 +92,14 @@
    "folding": "unsound (permit slot=true, forbid slot=false)",
    "expected": "refuted",
    "status": "refuted",
-   "seconds": 0.013,
-   "counterexample": "principal: AgentCore::OAuthUser::\"\", action: AgentCore::Action::\"crm___issue_refund\", resource: AgentCore::Gateway::\"\"\ncontext: {input: {amountCents: 1000000, order_id: \"A\"}, policy_1__temporal_0: true, policy_2__temporal_0: true, policy_4__temporal_0: true, policy_5__temporal_0: true, system: {now: datetime(\"1970-01-01\").offset(duration(\"-1ms\"))}}\nentities: [\n  AgentCore::Action::\"crm___delete_customer\" in [AgentCore::Action::\"CallTool\", AgentCore::Action::\"Mcp\"],\n  AgentCore::Action::\"CallTool\" in [AgentCore::Action::\"Mcp\"],\n  AgentCore::Action::\"crm___issue_refund\" in [AgentCore::Action::\"CallTool\", AgentCore::Action::\"Mcp\"],\n  AgentCore::OAuthUser::\"\" {\n    id: \"\",\n  } tags {\n    role: \"finance_analyst\",\n  },\n  AgentCore::Action::\"Mcp\",\n  AgentCore::Action::\"crm___lookup_customer\" in [AgentCore::Action::\"Mcp\", AgentCore::Action::\"CallTool\"],\n  AgentCore::Gateway::\"\",\n]",
+   "seconds": 0.012,
+   "counterexample": "principal: AgentCore::OAuthUser::\"\", action: AgentCore::Action::\"crm___issue_refund\", resource: AgentCore::Gateway::\"\"\ncontext: {input: {amountCents: 1000000, order_id: \"A\"}, policy_1__temporal_0: true, policy_2__temporal_0: true, policy_4__temporal_0: true, policy_5__temporal_0: true, system: {now: datetime(\"1970-01-01\").offset(duration(\"-1ms\"))}}\nentities: [\n  AgentCore::Gateway::\"\",\n  AgentCore::OAuthUser::\"\" {\n    id: \"\",\n  } tags {\n    role: \"finance_analyst\",\n  },\n  AgentCore::Action::\"CallTool\" in [AgentCore::Action::\"Mcp\"],\n  AgentCore::Action::\"Mcp\",\n  AgentCore::Action::\"crm___delete_customer\" in [AgentCore::Action::\"CallTool\", AgentCore::Action::\"Mcp\"],\n  AgentCore::Action::\"crm___lookup_customer\" in [AgentCore::Action::\"Mcp\", AgentCore::Action::\"CallTool\"],\n  AgentCore::Action::\"crm___issue_refund\" in [AgentCore::Action::\"CallTool\", AgentCore::Action::\"Mcp\"],\n]",
    "raw": "\u2717 Policy set 1 implies policy set 2: DOES NOT HOLD"
   },
   {
    "folding": "fail-closed always denies refund",
    "status": "proved",
-   "seconds": 0.008,
+   "seconds": 0.006,
    "counterexample": null,
    "raw": "\u2713 Policy set always denies: VERIFIED"
   }

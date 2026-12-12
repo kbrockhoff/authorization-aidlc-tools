@@ -28,7 +28,7 @@ step "5. I6 exhaustive: real Keto v26.2.0 vs real Cedar on every request in the 
 $PY -I targets/keto/keto_diff.py --json results/keto_diff.json || status=1
 
 step "6. seeded TRANSLATOR defects K1-K5"
-$PY -I targets/keto/run_mutants.py
+$PY -I targets/keto/run_mutants.py || status=1
 
 echo; echo "run.sh overall status: $status (0 = reference translation passes everything)"
 exit $status

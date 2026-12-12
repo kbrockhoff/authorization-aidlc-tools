@@ -18,9 +18,16 @@ step "2. replay traces with the Dogwood reference evaluator (one trace = one ses
 $PY -I scripts/replay.py --json results/replay.json || status=1
 
 step "3. seeded defect TP1 (tp(t) outside formerly): replay must FAIL on it"
-if $PY -I scripts/replay.py --policies defects/TP1/policies.dw | grep -E "FAIL|match"; then :; fi
-$PY -I scripts/replay.py --policies defects/TP1/policies.dw > /dev/null && { echo "TP1 NOT caught"; status=1; } || echo "TP1 caught by replay"
-$PY -I scripts/replay.py > /dev/null  # restore generated traces/variant for the reference policy
+# replay.py exits 1 only for verdict mismatches and 2 for runtime errors, so a
+# crash, missing binary or parse error is never mistaken for detection.
+tp1_out=$($PY -I scripts/replay.py --policies defects/TP1/policies.dw 2>&1); tp1_rc=$?
+echo "$tp1_out" | grep -E "FAIL|ERROR|match"
+if [ "$tp1_rc" -eq 1 ] && echo "$tp1_out" | grep -q "FAIL" && ! echo "$tp1_out" | grep -q "^ERROR"; then
+  echo "TP1 caught by replay"
+else
+  echo "TP1 NOT caught (replay exit $tp1_rc)"; status=1
+fi
+$PY -I scripts/replay.py > /dev/null || status=1  # restore generated traces/variant for the reference policy
 
 echo; echo "run.sh overall status: $status"
 exit $status

@@ -32,5 +32,5 @@ cargo install dogwood-cli@1.2.1 --locked --root .tools   # rustc >= 1.85 (editio
 |---|---|---|
 | Validate | `dogwood validate --policy-schema policy/schema.cedarschema policy/policies.dw` | stdout |
 | Lower, run SymCC D1–D4, check folding, lint | `scripts/verify.py` | `results/verify.json`, `results/generated/` |
-| Replay 6 traces (24 verdicts) | `scripts/replay.py` | `traces/*.log`, `results/replay.json` |
+| Replay 7 traces (29 verdicts) | `scripts/replay.py` | `traces/*.log`, `results/replay.json` |
 | Seeded defect TP1 | `scripts/replay.py --policies defects/TP1/policies.dw` | must FAIL |

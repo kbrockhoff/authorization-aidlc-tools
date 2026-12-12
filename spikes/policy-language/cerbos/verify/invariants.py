@@ -224,4 +224,7 @@ if __name__ == "__main__":
     from pdp import PDP
     d = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(HERE), "policies")
     with PDP(policy_dir=os.path.abspath(d)) as pdp:
-        print(json.dumps(run_all(d, pdp), indent=1, default=str))
+        res = run_all(d, pdp)
+    print(json.dumps(res, indent=1, default=str))
+    # exit nonzero unless every invariant I1-I5 is proved (refuted/unknown fail)
+    sys.exit(0 if all(r["status"] == "proved" for r in res.values()) else 1)

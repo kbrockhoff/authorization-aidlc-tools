@@ -93,7 +93,14 @@ class Keto:
         try:
             return "allow" if json.load(urllib.request.urlopen(req)).get("allowed") else "deny"
         except urllib.error.HTTPError as e:
-            return f"error:{e.code}"
+            body = e.read()[:300]
+            try:
+                reason = json.loads(body).get("error", {}).get("reason", "")
+            except ValueError:
+                reason = ""
+            if e.code == 400 and reason == f'relation "{rel}" does not exist':
+                return "missing-relation"
+            return f"error:{e.code}:{body!r}"
 
     def stop(self):
         self.p.terminate()
@@ -114,7 +121,13 @@ def main():
         omitted = set(json.loads((outdir / "summary.json").read_text()).get("omitted_permits", []))
         rows, sound, gaps, errors = [], [], [], []
         for (u, act, t, o, ctx), cd in sorted(cedar.items()):
-            kd = "deny" if f"{t}.{act}" in omitted else k.check(t, o, act, u)
+            # Always ask the server, even for permits the translator says it
+            # omitted: a renderer/model mismatch must show up here. Keto
+            # answers 400 "relation does not exist" for an absent permit; that
+            # is a deny only when the translator really omitted it.
+            kd = k.check(t, o, act, u)
+            if kd == "missing-relation":
+                kd = "deny" if f"{t}.{act}" in omitted else f"error:relation {act} missing from OPL"
             row = {"user": u, "action": act, "resource": f"{t}:{o}", "context": json.loads(ctx), "cedar": cd, "keto": kd}
             rows.append(row)
             if kd.startswith("error"):

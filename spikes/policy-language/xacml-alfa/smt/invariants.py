@@ -307,7 +307,9 @@ def main():
     for h in res.get("rule_hygiene", []):
         print(f"rule {h['rule']}: can_fire={h['can_fire']} redundant={h['redundant']}")
     print("total", res["total_seconds"], "s")
+    # diagnostics are written above; the exit code gates on I1-I5 all proved
+    return 0 if all(r["result"] == "proved" for r in res["invariants"]) else 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

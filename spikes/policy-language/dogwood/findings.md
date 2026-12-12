@@ -78,7 +78,7 @@ slot is replaced by the constant that makes the target stricter.
 The sound folding denies every refund, which SymCC proves. That outcome
 is a **completeness gap** and goes into the untranslatable report.
 
-**Replay** with the Dogwood reference evaluator gives 24/24 verdicts as
+**Replay** with the Dogwood reference evaluator gives 29/29 verdicts as
 expected (`results/replay.json`). Each trace file models one session.
 
 | Trace | Shows |
@@ -87,6 +87,7 @@ expected (`results/replay.json`). Each trace file models one session.
 | `t2_rate` | The 4th attempt within 5 minutes is denied. Once the window slides, refunds are allowed again |
 | **`t2_rate_new_session`** | **The same user opens a new session and refunds again: the rate limit is bypassed.** The caller chooses the session ID |
 | `t3_budget` | A total of exactly 1,000,000 cents is allowed. The next cent is denied |
+| `t3_budget_negative` | A denied **negative** refund does not offset the budget: 600,000 + (−1,000,000 denied) + 1,000,000 is denied |
 | `t2_denied_attempts_count` | **Denied** attempts count toward the rate limit, because `::request` events include denials |
 | `a3_delete` | Delete is always denied |
 
@@ -108,12 +109,20 @@ expected (`results/replay.json`). Each trace file models one session.
      access on reset, so it fails closed (`DW-SESSION-0`).
    - Rate and budget caps therefore count as defence in depth, not
      access control, unless the session ID is assigned by the server.
-3. **`dogwood replay` traces cannot carry entity tags.** Replay therefore
+3. **Aggregates over `::request` include denied requests.**
+   - `sum` over refund requests also sums requests that A2 denied. A
+     denied negative amount would lower the total and let a later
+     refund exceed the cap (600,000, then −1,000,000 denied, then
+     1,000,000 is allowed although the allowed refunds total 1,600,000).
+   - T3 therefore filters `amt >= 0` inside `formerly`; the
+     `t3_budget_negative` trace is the regression. Any `sum` rule must
+     filter, inside the operator, every value that the permits reject.
+4. **`dogwood replay` traces cannot carry entity tags.** Replay therefore
    runs on a mechanically rewritten variant, which maps tag `role` to an
    optional attribute. Lowering and SymCC use the real source.
-4. **Version skew.** Dogwood 1.2.1 pins `cedar-policy = 4.14.0`, while
+5. **Version skew.** Dogwood 1.2.1 pins `cedar-policy = 4.14.0`, while
    our toolchain uses 4.15.0. The lowered output validated under 4.15.
-5. **Numbers.** `sum` needs `Long`. AgentCore maps JSON numbers to
+6. **Numbers.** `sum` needs `Long`. AgentCore maps JSON numbers to
    `decimal`, which is the cross-cutting issue in `authztools-hl5`.
    Amounts should be modelled in integer cents.
 
