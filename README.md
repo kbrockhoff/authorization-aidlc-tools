@@ -61,7 +61,8 @@ policy (*.cedar, *.dw) ──► lint ──► verify (SymCC proofs, counterexa
 | Keto deployment safety checks and tuple apply | **Working** | `src/authztools/translate/keto/{safety,apply}.py` |
 | Counterexamples: confirmed, minimised, replayable (`authztools explain`) | **Working** | `src/authztools/verify/{counterexample,evidence,values}.py` |
 | Dogwood temporal-profile lint (`authztools lint dogwood`) | **Working** | `src/authztools/lint/dogwood/` |
-| IR, Cedar lint, `verify` command, audit report | Planned | `src/authztools/{ir,lint,verify,report}/` |
+| IR: rule conditions with leaf polarity and fail-closed folding; ReBAC userset rewrites and derived edges (`authztools lint rebac`) | **Working** | `src/authztools/ir/` |
+| Cedar lint, `verify` command, audit report | Planned | `src/authztools/{lint,verify,report}/` |
 | Lake Formation, AgentCore, Google Agent Gateway translators | Planned (spike prototypes exist) | `spikes/policy-language/cedar/targets/` |
 
 Work is tracked with [beads](https://github.com/gastownhall/beads):
@@ -258,6 +259,41 @@ port of Dogwood's own grammar and reports:
 | DW-PARSE | error | Dogwood rejects the file, or lint's parser disagrees with Dogwood |
 
 The command exits 1 if there is any error.
+
+### Declare ReBAC inheritance
+
+In the Cedar ReBAC encoding, inheritance (folder viewers can see the
+documents inside) is a `Userset`-in-`Userset` hierarchy edge. Declare it
+as a rewrite instead of writing the edges by hand:
+
+```yaml
+# rebac.yaml
+userset_type: Userset
+relations:
+  Folder:
+    viewer: viewer | parent.viewer   # direct tuples, plus the parent folder's viewers
+    banned: banned                   # a ban is not inherited
+  Document:
+    viewer: viewer | folder.viewer
+```
+
+```bash
+uv run authztools lint rebac --schema schema.cedarschema --declarations rebac.yaml \
+  --entities snapshot.json --materialise snapshot-with-edges.json
+```
+
+Lint rejects:
+
+- `REBAC-REWRITE`: a rewrite with `&` or `!`. Cedar's hierarchy is a
+  union, so "a ban on a folder blocks inheritance below it" cannot be
+  encoded; write the exclusion as a forbid on the object;
+- `REBAC-EDGE-UNDECLARED`: a hand-written edge no rewrite derives;
+- `REBAC-EDGE-MISSING`: a derived edge absent from a materialised snapshot;
+- `REBAC-CYCLE`: cyclic relationship data;
+- `REBAC-USERSET-MISMATCH`: an object whose relation attribute does not
+  name its own userset.
+
+`tests/fixtures/rebac-derived/` is a complete example.
 
 ### Replay a counterexample
 

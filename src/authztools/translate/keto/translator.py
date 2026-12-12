@@ -111,7 +111,7 @@ class KetoTranslation:
             "negated_relations": sorted(self.negated_relations),
             "materialised": [{"name": m.name, "rule": m.rule, "expr": m.expr} for m in self.materialised],
             "untranslatable": [
-                {"rule": f.rule, "leaf": f.expr, "reason": f.reason, "replaced_with": f.replaced_with}
+                {"rule": f.rule, "leaf": f.leaf, "reason": f.reason, "replaced_with": f.replaced_with}
                 for f in self.foldings
             ],
             "omitted_permits": self.omitted_permits,

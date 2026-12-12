@@ -65,6 +65,8 @@ def from_entities(entities: list[dict[str, Any]], enc: Encoding) -> list[KetoTup
                         f"(ReBAC encoding), got {ref}"
                     )
             for via, target in enc.traversals[typ].items():
+                if via not in attrs:  # optional attribute, e.g. a root folder's parent
+                    continue
                 ref = _o(_o(attrs.get(via)).get("__entity"))
                 if ref.get("type") != target:
                     raise TranslationError(f"{typ}::{eid!r}.{via} must reference a {target}")

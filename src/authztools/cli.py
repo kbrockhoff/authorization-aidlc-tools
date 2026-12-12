@@ -222,6 +222,28 @@ def _lint_dogwood(args: argparse.Namespace) -> int:
     return EXIT_UNSOUND if errors else 0
 
 
+def _lint_rebac(args: argparse.Namespace) -> int:
+    from authztools.ir import rebac  # noqa: PLC0415
+
+    tc = Toolchain.discover()
+    try:
+        decl = rebac.load(args.declarations.read_text(), tc.cedar.translate_schema(args.schema))
+    except rebac.DeclarationError as e:
+        for f in e.findings:
+            print(f"{args.declarations}: {f.severity} {f.code} [{f.where}]: {f.message}")
+        return EXIT_UNSOUND
+    entities = json.loads(args.entities.read_text())
+    findings = rebac.lint_snapshot(decl, entities, materialised=args.materialise is None)
+    for f in findings:
+        print(f"{args.entities}: {f.severity} {f.code} [{f.where}]: {f.message}")
+    if findings:
+        return EXIT_UNSOUND
+    if args.materialise is not None:
+        args.materialise.write_text(json.dumps(rebac.materialise(decl, entities), indent=1) + "\n")
+        print(f"wrote {args.materialise} with the derived Userset edges")
+    return 0
+
+
 def _add_source_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--schema", type=Path, required=True)
     p.add_argument("--policies", type=Path, required=True)
@@ -241,16 +263,36 @@ def build_parser() -> argparse.ArgumentParser:
     k.add_argument("--out", type=Path, required=True)
     k.add_argument("--no-proof", action="store_true", help="skip the SymCC I6 soundness proof")
     k.set_defaults(func=_translate_keto)
+    _add_lint_parsers(sub)
+    ex = sub.add_parser("explain", help="replay a counterexample from an audit evidence bundle")
+    ex.add_argument("--bundle", type=Path, required=True, help="report bundle directory")
+    ex.add_argument("--counterexample", required=True, metavar="ID")
+    ex.set_defaults(func=_explain)
+    _add_keto_parsers(sub)
+    return p
+
+
+def _add_lint_parsers(sub: Any) -> None:
     li = sub.add_parser("lint", help="lint policy sources")
     lis = li.add_subparsers(dest="lint_target", required=True)
     ld = lis.add_parser("dogwood", help="the restricted Dogwood temporal profile (.dw)")
     ld.add_argument("files", type=Path, nargs="+")
     ld.add_argument("-v", "--verbose", action="store_true", help="also print info findings")
     ld.set_defaults(func=_lint_dogwood)
-    ex = sub.add_parser("explain", help="replay a counterexample from an audit evidence bundle")
-    ex.add_argument("--bundle", type=Path, required=True, help="report bundle directory")
-    ex.add_argument("--counterexample", required=True, metavar="ID")
-    ex.set_defaults(func=_explain)
+    lr = lis.add_parser("rebac", help="relationship snapshot against declared userset rewrites")
+    lr.add_argument("--schema", type=Path, required=True)
+    lr.add_argument("--entities", type=Path, required=True)
+    lr.add_argument("--declarations", type=Path, required=True, help="rebac.yaml: userset rewrites")
+    lr.add_argument(
+        "--materialise",
+        type=Path,
+        metavar="OUT",
+        help="the input has no derived edges yet: lint it, then write it with the derived edges to OUT",
+    )
+    lr.set_defaults(func=_lint_rebac)
+
+
+def _add_keto_parsers(sub: Any) -> None:
     kg = sub.add_parser("keto", help="live checks against Ory Keto")
     kgs = kg.add_subparsers(dest="keto_command", required=True)
     kd = kgs.add_parser(
@@ -286,7 +328,6 @@ def build_parser() -> argparse.ArgumentParser:
     ka.add_argument("--accept", action="append", metavar="CODE", help=acc_help)
     ka.add_argument("--dry-run", action="store_true", help="print the plan, change nothing")
     ka.set_defaults(func=_keto_apply)
-    return p
 
 
 def main(argv: Sequence[str] | None = None) -> int:

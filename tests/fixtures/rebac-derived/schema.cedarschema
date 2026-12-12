@@ -1,0 +1,49 @@
+// Zanzibar-style ReBAC in Cedar (ADR-0001 revision, ReBAC spike).
+//
+// Zanzibar concept          -> Cedar encoding
+//   object#relation (userset) -> a `Userset` entity, e.g. Userset::"Document:spec#viewer"
+//   tuple obj#rel@user        -> User in Userset (entity hierarchy edge)
+//   tuple obj#rel@grp#members -> Group in Userset
+//   group nesting             -> Group in Group (transitive)
+//   tuple-to-userset, recursive (folder -> child inherits) -> Userset in Userset edge
+//   tuple-to-userset, one hop -> attribute path, e.g. resource.folder.editor
+//   computed userset, union, intersection, exclusion -> policy text (||, &&, forbid)
+
+entity User in [Group, Userset] = {
+  employment: String,           // "employee" | "contractor"  (ABAC, mixed with ReBAC)
+};
+entity Group in [Group, Userset];
+entity Userset in [Userset];
+
+entity Folder = {
+  parent?: Folder,              // folder tree: drives the derived inheritance edges
+  viewer: Userset,
+  editor: Userset,
+  owner: Userset,
+  banned: Userset,
+  classification: String,       // "public" | "internal" | "confidential"
+};
+entity Document = {
+  folder: Folder,
+  viewer: Userset,
+  editor: Userset,
+  owner: Userset,
+  banned: Userset,
+  classification: String,
+};
+
+action view, edit, share appliesTo {
+  principal: User,
+  resource: [Folder, Document],
+  context: {},
+};
+action delete appliesTo {
+  principal: User,
+  resource: Document,
+  context: {},
+};
+action purge appliesTo {
+  principal: User,
+  resource: Document,
+  context: { mfa: Bool },
+};

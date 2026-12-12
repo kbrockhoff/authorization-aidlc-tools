@@ -1,0 +1,861 @@
+[
+ {
+  "uid": {
+   "type": "User",
+   "id": "alice"
+  },
+  "attrs": {
+   "employment": "employee"
+  },
+  "parents": [
+   {
+    "type": "Group",
+    "id": "eng-leads"
+   },
+   {
+    "type": "Userset",
+    "id": "Folder:root#owner"
+   },
+   {
+    "type": "Userset",
+    "id": "Document:roadmap#owner"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "User",
+   "id": "bob"
+  },
+  "attrs": {
+   "employment": "employee"
+  },
+  "parents": [
+   {
+    "type": "Group",
+    "id": "eng"
+   },
+   {
+    "type": "Userset",
+    "id": "Document:spec#owner"
+   },
+   {
+    "type": "Userset",
+    "id": "Document:notes#owner"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "User",
+   "id": "carol"
+  },
+  "attrs": {
+   "employment": "employee"
+  },
+  "parents": [
+   {
+    "type": "Group",
+    "id": "eng"
+   },
+   {
+    "type": "Userset",
+    "id": "Document:notes#banned"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "User",
+   "id": "dave"
+  },
+  "attrs": {
+   "employment": "employee"
+  },
+  "parents": [
+   {
+    "type": "Group",
+    "id": "sales"
+   },
+   {
+    "type": "Userset",
+    "id": "Document:budget#owner"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "User",
+   "id": "erin"
+  },
+  "attrs": {
+   "employment": "contractor"
+  },
+  "parents": [
+   {
+    "type": "Group",
+    "id": "sales"
+   },
+   {
+    "type": "Userset",
+    "id": "Folder:eng#viewer"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "User",
+   "id": "frank"
+  },
+  "attrs": {
+   "employment": "employee"
+  },
+  "parents": [
+   {
+    "type": "Group",
+    "id": "all-staff"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "User",
+   "id": "mallory"
+  },
+  "attrs": {
+   "employment": "employee"
+  },
+  "parents": [
+   {
+    "type": "Group",
+    "id": "all-staff"
+   },
+   {
+    "type": "Group",
+    "id": "q0"
+   },
+   {
+    "type": "Userset",
+    "id": "Document:notes#viewer"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "User",
+   "id": "zoe"
+  },
+  "attrs": {
+   "employment": "employee"
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Group",
+   "id": "eng"
+  },
+  "attrs": {},
+  "parents": [
+   {
+    "type": "Group",
+    "id": "all-staff"
+   },
+   {
+    "type": "Userset",
+    "id": "Folder:eng#editor"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Group",
+   "id": "eng-leads"
+  },
+  "attrs": {},
+  "parents": [
+   {
+    "type": "Group",
+    "id": "eng"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Group",
+   "id": "sales"
+  },
+  "attrs": {},
+  "parents": [
+   {
+    "type": "Group",
+    "id": "all-staff"
+   },
+   {
+    "type": "Userset",
+    "id": "Document:budget#editor"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Group",
+   "id": "all-staff"
+  },
+  "attrs": {},
+  "parents": [
+   {
+    "type": "Userset",
+    "id": "Folder:root#viewer"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Group",
+   "id": "q0"
+  },
+  "attrs": {},
+  "parents": [
+   {
+    "type": "Group",
+    "id": "q1"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Group",
+   "id": "q1"
+  },
+  "attrs": {},
+  "parents": [
+   {
+    "type": "Group",
+    "id": "q2"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Group",
+   "id": "q2"
+  },
+  "attrs": {},
+  "parents": [
+   {
+    "type": "Group",
+    "id": "q3"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Group",
+   "id": "q3"
+  },
+  "attrs": {},
+  "parents": [
+   {
+    "type": "Group",
+    "id": "q4"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Group",
+   "id": "q4"
+  },
+  "attrs": {},
+  "parents": [
+   {
+    "type": "Group",
+    "id": "q5"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Group",
+   "id": "q5"
+  },
+  "attrs": {},
+  "parents": [
+   {
+    "type": "Userset",
+    "id": "Document:notes#banned"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Userset",
+   "id": "Document:budget#banned"
+  },
+  "attrs": {},
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Userset",
+   "id": "Document:budget#editor"
+  },
+  "attrs": {},
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Userset",
+   "id": "Document:budget#owner"
+  },
+  "attrs": {},
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Userset",
+   "id": "Document:budget#viewer"
+  },
+  "attrs": {},
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Userset",
+   "id": "Document:notes#banned"
+  },
+  "attrs": {},
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Userset",
+   "id": "Document:notes#editor"
+  },
+  "attrs": {},
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Userset",
+   "id": "Document:notes#owner"
+  },
+  "attrs": {},
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Userset",
+   "id": "Document:notes#viewer"
+  },
+  "attrs": {},
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Userset",
+   "id": "Document:roadmap#banned"
+  },
+  "attrs": {},
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Userset",
+   "id": "Document:roadmap#editor"
+  },
+  "attrs": {},
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Userset",
+   "id": "Document:roadmap#owner"
+  },
+  "attrs": {},
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Userset",
+   "id": "Document:roadmap#viewer"
+  },
+  "attrs": {},
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Userset",
+   "id": "Document:spec#banned"
+  },
+  "attrs": {},
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Userset",
+   "id": "Document:spec#editor"
+  },
+  "attrs": {},
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Userset",
+   "id": "Document:spec#owner"
+  },
+  "attrs": {},
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Userset",
+   "id": "Document:spec#viewer"
+  },
+  "attrs": {},
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Userset",
+   "id": "Folder:design#banned"
+  },
+  "attrs": {},
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Userset",
+   "id": "Folder:design#editor"
+  },
+  "attrs": {},
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Userset",
+   "id": "Folder:design#owner"
+  },
+  "attrs": {},
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Userset",
+   "id": "Folder:design#viewer"
+  },
+  "attrs": {},
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Userset",
+   "id": "Folder:drafts#banned"
+  },
+  "attrs": {},
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Userset",
+   "id": "Folder:drafts#editor"
+  },
+  "attrs": {},
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Userset",
+   "id": "Folder:drafts#owner"
+  },
+  "attrs": {},
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Userset",
+   "id": "Folder:drafts#viewer"
+  },
+  "attrs": {},
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Userset",
+   "id": "Folder:eng#banned"
+  },
+  "attrs": {},
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Userset",
+   "id": "Folder:eng#editor"
+  },
+  "attrs": {},
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Userset",
+   "id": "Folder:eng#owner"
+  },
+  "attrs": {},
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Userset",
+   "id": "Folder:eng#viewer"
+  },
+  "attrs": {},
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Userset",
+   "id": "Folder:root#banned"
+  },
+  "attrs": {},
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Userset",
+   "id": "Folder:root#editor"
+  },
+  "attrs": {},
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Userset",
+   "id": "Folder:root#owner"
+  },
+  "attrs": {},
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Userset",
+   "id": "Folder:root#viewer"
+  },
+  "attrs": {},
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Folder",
+   "id": "root"
+  },
+  "attrs": {
+   "viewer": {
+    "__entity": {
+     "type": "Userset",
+     "id": "Folder:root#viewer"
+    }
+   },
+   "editor": {
+    "__entity": {
+     "type": "Userset",
+     "id": "Folder:root#editor"
+    }
+   },
+   "owner": {
+    "__entity": {
+     "type": "Userset",
+     "id": "Folder:root#owner"
+    }
+   },
+   "banned": {
+    "__entity": {
+     "type": "Userset",
+     "id": "Folder:root#banned"
+    }
+   },
+   "classification": "internal"
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Folder",
+   "id": "eng"
+  },
+  "attrs": {
+   "viewer": {
+    "__entity": {
+     "type": "Userset",
+     "id": "Folder:eng#viewer"
+    }
+   },
+   "editor": {
+    "__entity": {
+     "type": "Userset",
+     "id": "Folder:eng#editor"
+    }
+   },
+   "owner": {
+    "__entity": {
+     "type": "Userset",
+     "id": "Folder:eng#owner"
+    }
+   },
+   "banned": {
+    "__entity": {
+     "type": "Userset",
+     "id": "Folder:eng#banned"
+    }
+   },
+   "classification": "internal",
+   "parent": {
+    "__entity": {
+     "type": "Folder",
+     "id": "root"
+    }
+   }
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Folder",
+   "id": "design"
+  },
+  "attrs": {
+   "viewer": {
+    "__entity": {
+     "type": "Userset",
+     "id": "Folder:design#viewer"
+    }
+   },
+   "editor": {
+    "__entity": {
+     "type": "Userset",
+     "id": "Folder:design#editor"
+    }
+   },
+   "owner": {
+    "__entity": {
+     "type": "Userset",
+     "id": "Folder:design#owner"
+    }
+   },
+   "banned": {
+    "__entity": {
+     "type": "Userset",
+     "id": "Folder:design#banned"
+    }
+   },
+   "classification": "internal",
+   "parent": {
+    "__entity": {
+     "type": "Folder",
+     "id": "eng"
+    }
+   }
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Folder",
+   "id": "drafts"
+  },
+  "attrs": {
+   "viewer": {
+    "__entity": {
+     "type": "Userset",
+     "id": "Folder:drafts#viewer"
+    }
+   },
+   "editor": {
+    "__entity": {
+     "type": "Userset",
+     "id": "Folder:drafts#editor"
+    }
+   },
+   "owner": {
+    "__entity": {
+     "type": "Userset",
+     "id": "Folder:drafts#owner"
+    }
+   },
+   "banned": {
+    "__entity": {
+     "type": "Userset",
+     "id": "Folder:drafts#banned"
+    }
+   },
+   "classification": "internal",
+   "parent": {
+    "__entity": {
+     "type": "Folder",
+     "id": "design"
+    }
+   }
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Document",
+   "id": "roadmap"
+  },
+  "attrs": {
+   "viewer": {
+    "__entity": {
+     "type": "Userset",
+     "id": "Document:roadmap#viewer"
+    }
+   },
+   "editor": {
+    "__entity": {
+     "type": "Userset",
+     "id": "Document:roadmap#editor"
+    }
+   },
+   "owner": {
+    "__entity": {
+     "type": "Userset",
+     "id": "Document:roadmap#owner"
+    }
+   },
+   "banned": {
+    "__entity": {
+     "type": "Userset",
+     "id": "Document:roadmap#banned"
+    }
+   },
+   "classification": "public",
+   "folder": {
+    "__entity": {
+     "type": "Folder",
+     "id": "root"
+    }
+   }
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Document",
+   "id": "spec"
+  },
+  "attrs": {
+   "viewer": {
+    "__entity": {
+     "type": "Userset",
+     "id": "Document:spec#viewer"
+    }
+   },
+   "editor": {
+    "__entity": {
+     "type": "Userset",
+     "id": "Document:spec#editor"
+    }
+   },
+   "owner": {
+    "__entity": {
+     "type": "Userset",
+     "id": "Document:spec#owner"
+    }
+   },
+   "banned": {
+    "__entity": {
+     "type": "Userset",
+     "id": "Document:spec#banned"
+    }
+   },
+   "classification": "confidential",
+   "folder": {
+    "__entity": {
+     "type": "Folder",
+     "id": "design"
+    }
+   }
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Document",
+   "id": "notes"
+  },
+  "attrs": {
+   "viewer": {
+    "__entity": {
+     "type": "Userset",
+     "id": "Document:notes#viewer"
+    }
+   },
+   "editor": {
+    "__entity": {
+     "type": "Userset",
+     "id": "Document:notes#editor"
+    }
+   },
+   "owner": {
+    "__entity": {
+     "type": "Userset",
+     "id": "Document:notes#owner"
+    }
+   },
+   "banned": {
+    "__entity": {
+     "type": "Userset",
+     "id": "Document:notes#banned"
+    }
+   },
+   "classification": "internal",
+   "folder": {
+    "__entity": {
+     "type": "Folder",
+     "id": "drafts"
+    }
+   }
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Document",
+   "id": "budget"
+  },
+  "attrs": {
+   "viewer": {
+    "__entity": {
+     "type": "Userset",
+     "id": "Document:budget#viewer"
+    }
+   },
+   "editor": {
+    "__entity": {
+     "type": "Userset",
+     "id": "Document:budget#editor"
+    }
+   },
+   "owner": {
+    "__entity": {
+     "type": "Userset",
+     "id": "Document:budget#owner"
+    }
+   },
+   "banned": {
+    "__entity": {
+     "type": "Userset",
+     "id": "Document:budget#banned"
+    }
+   },
+   "classification": "confidential",
+   "folder": {
+    "__entity": {
+     "type": "Folder",
+     "id": "root"
+    }
+   }
+  },
+  "parents": []
+ }
+]

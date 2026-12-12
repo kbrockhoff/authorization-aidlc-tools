@@ -7,11 +7,12 @@ import re
 from dataclasses import dataclass
 from typing import Any, cast
 
+from authztools.ir.expr import Folding, fold
+from authztools.ir.policy import to_cedar
 from authztools.translate.keto.encoding import Encoding
 from authztools.translate.keto.model import (
     TRUE,
     And,
-    Const,
     Expr,
     Mat,
     Not,
@@ -22,32 +23,6 @@ from authztools.translate.keto.model import (
     Untranslatable,
     simplify,
 )
-
-_BINOPS = {
-    "==": "==",
-    "!=": "!=",
-    "<": "<",
-    "<=": "<=",
-    ">": ">",
-    ">=": ">=",
-    "in": "in",
-    "&&": "&&",
-    "||": "||",
-    "+": "+",
-    "-": "-",
-    "*": "*",
-}
-_METHODS = ("contains", "containsAll", "containsAny")
-
-
-@dataclass(frozen=True)
-class Folding:
-    """An untranslatable leaf replaced by the constant that makes Keto stricter."""
-
-    rule: str
-    expr: str
-    reason: str
-    replaced_with: bool
 
 
 @dataclass(frozen=True)
@@ -60,41 +35,6 @@ class Rule:
 
 def _o(v: object) -> dict[str, Any]:
     return cast("dict[str, Any]", v) if isinstance(v, dict) else {}
-
-
-def to_cedar(e: dict[str, Any]) -> str | None:
-    """Render an EST expression as Cedar text, or None if unsupported."""
-    if "Var" in e:
-        return str(e["Var"])
-    if "Value" in e:
-        v: object = e["Value"]
-        ent = _o(v).get("__entity")
-        if ent is not None:
-            return f"{ent['type']}::{json.dumps(ent['id'])}"
-        if isinstance(v, bool | int | str):
-            return json.dumps(v)
-        return None
-    if "." in e:
-        left = to_cedar(_o(e["."]["left"]))
-        return None if left is None else f"{left}.{e['.']['attr']}"
-    if "has" in e:
-        left = to_cedar(_o(e["has"]["left"]))
-        return None if left is None else f"({left} has {e['has']['attr']})"
-    for op, sym in _BINOPS.items():
-        if op in e:
-            a, b = to_cedar(_o(e[op]["left"])), to_cedar(_o(e[op]["right"]))
-            return None if a is None or b is None else f"({a} {sym} {b})"
-    for m in _METHODS:
-        if m in e:
-            a, b = to_cedar(_o(e[m]["left"])), to_cedar(_o(e[m]["right"]))
-            return None if a is None or b is None else f"{a}.{m}({b})"
-    if "!" in e:
-        a = to_cedar(_o(e["!"]["arg"]))
-        return None if a is None else f"!({a})"
-    if "Set" in e:
-        items = [to_cedar(_o(x)) for x in cast("list[object]", e["Set"])]
-        return None if any(x is None for x in items) else "[" + ", ".join(cast("list[str]", items)) + "]"
-    return None
 
 
 def _reads_var(e: object, var: str) -> bool:
@@ -162,22 +102,8 @@ class _Reader:
         return m
 
 
-def fold(e: Expr, effect: str, rule: str, out: list[Folding], negated: bool = False) -> Expr:
-    """Replace untranslatable leaves by the constant that makes the target stricter:
-    a positive leaf in a permit (or a negated one in a forbid) becomes false."""
-    match e:
-        case And(left=a, right=b):
-            return And(fold(a, effect, rule, out, negated), fold(b, effect, rule, out, negated))
-        case Or(left=a, right=b):
-            return Or(fold(a, effect, rule, out, negated), fold(b, effect, rule, out, negated))
-        case Not(arg=a):
-            return Not(fold(a, effect, rule, out, not negated))
-        case Untranslatable(expr=x, reason=why):
-            safe = (effect == "forbid") != negated
-            out.append(Folding(rule=rule, expr=x, reason=why, replaced_with=safe))
-            return Const(safe)
-        case _:
-            return e
+def _untranslatable(leaf: Any) -> tuple[str, str] | None:
+    return (leaf.expr, leaf.reason) if isinstance(leaf, Untranslatable) else None
 
 
 def _scope(p: dict[str, Any], enc: Encoding, rid: str) -> frozenset[tuple[str, str]]:
@@ -228,7 +154,7 @@ def read_rules(est: dict[str, Any], enc: Encoding) -> tuple[list[Rule], list[Mat
             if c["kind"] == "unless":
                 ce = Not(ce)
             cond = ce if cond == TRUE else And(cond, ce)
-        cond = simplify(fold(cond, effect, rid, foldings))
+        cond = simplify(fold(cond, effect, rid, _untranslatable, foldings))
         mats.extend(reader.mats)
         rules.append(Rule(id=rid, effect=effect, scope=scope, condition=cond))
     return rules, mats, foldings

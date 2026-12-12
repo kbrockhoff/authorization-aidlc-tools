@@ -2,8 +2,29 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
 from dataclasses import dataclass
+
+from authztools.ir.expr import FALSE, TRUE, And, Const, Not, Or, any_of, leaves, simplify
+
+__all__ = [
+    "FALSE",
+    "TRUE",
+    "And",
+    "Const",
+    "Expr",
+    "KetoTuple",
+    "Mat",
+    "Not",
+    "Or",
+    "Rel",
+    "SubjectSet",
+    "TranslationError",
+    "Ttu",
+    "Untranslatable",
+    "any_of",
+    "leaves",
+    "simplify",
+]
 
 
 class TranslationError(Exception):
@@ -45,74 +66,7 @@ class Untranslatable:
     reason: str
 
 
-@dataclass(frozen=True)
-class Const:
-    value: bool
-
-
-@dataclass(frozen=True)
-class And:
-    left: Expr
-    right: Expr
-
-
-@dataclass(frozen=True)
-class Or:
-    left: Expr
-    right: Expr
-
-
-@dataclass(frozen=True)
-class Not:
-    arg: Expr
-
-
 Expr = Rel | Ttu | Mat | Untranslatable | Const | And | Or | Not
-TRUE = Const(True)
-FALSE = Const(False)
-
-
-def leaves(e: Expr, negated: bool = False) -> Iterator[tuple[Expr, bool]]:
-    """Every leaf with its polarity (True = under an odd number of `!`)."""
-    match e:
-        case And(left=a, right=b) | Or(left=a, right=b):
-            yield from leaves(a, negated)
-            yield from leaves(b, negated)
-        case Not(arg=a):
-            yield from leaves(a, not negated)
-        case _:
-            yield e, negated
-
-
-def simplify(e: Expr) -> Expr:
-    """Constant folding only; structure is otherwise kept."""
-    match e:
-        case And(left=a, right=b):
-            a, b = simplify(a), simplify(b)
-            if FALSE in (a, b):
-                return FALSE
-            if a == TRUE:
-                return b
-            return a if b == TRUE else And(a, b)
-        case Or(left=a, right=b):
-            a, b = simplify(a), simplify(b)
-            if TRUE in (a, b):
-                return TRUE
-            if a == FALSE:
-                return b
-            return a if b == FALSE else Or(a, b)
-        case Not(arg=a):
-            a = simplify(a)
-            return Const(not a.value) if isinstance(a, Const) else Not(a)
-        case _:
-            return e
-
-
-def any_of(es: list[Expr]) -> Expr:
-    out: Expr = FALSE
-    for x in es:
-        out = x if out == FALSE else Or(out, x)
-    return out
 
 
 # --------------------------------------------------------------------------- tuples
