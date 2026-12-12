@@ -719,6 +719,11 @@ and diffs), so CI systems and AI agents can act on the results.
    to (for example SOC 2 CC6, ISO 27001 A.5.15/A.8.3, NIST 800-53 AC)?
    Should it be signed (for example with Sigstore/in-toto attestations)?
    Is it HTML/PDF for humans plus JSON for machines?
+   *Proposal in [docs/design/audit-report.md](docs/design/audit-report.md)
+   §8–§10: JSON plus Markdown/HTML, no PDF in the MVP; in-toto/Sigstore
+   attestation, on by default in the release profile; user-supplied
+   control mappings, with no default framework. The choice of
+   frameworks is still open.*
 10. **AgentCore temporal session IDs:** Can the gateway assign the
     session ID or bind it to the authenticated principal, so that
     temporal caps can be treated as controls? Or do temporal forbids

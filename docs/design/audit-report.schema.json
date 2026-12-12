@@ -1,0 +1,832 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/kbrockhoff/authorization-aidlc-tools/docs/design/audit-report.schema.json",
+  "title": "Verification audit report (intent G3b)",
+  "description": "Machine-readable audit report produced by every verification run. The Markdown/HTML report and the SARIF findings file are renderings of this document. See docs/design/audit-report.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "report_id",
+    "verdict",
+    "run",
+    "inputs",
+    "toolchain",
+    "properties",
+    "assumptions",
+    "targets",
+    "traceability",
+    "effective_access",
+    "findings"
+  ],
+  "properties": {
+    "schema_version": {
+      "description": "Version of this schema. Semver: a major bump means a reader of the old version may misread the new one.",
+      "type": "string",
+      "pattern": "^1\\.[0-9]+\\.[0-9]+$"
+    },
+    "report_id": {
+      "description": "UUID of this run's report.",
+      "type": "string",
+      "format": "uuid"
+    },
+    "verdict": { "$ref": "#/$defs/verdict" },
+    "run": { "$ref": "#/$defs/run" },
+    "inputs": {
+      "description": "Everything that was verified, content-addressed. Every path referenced elsewhere in the report must appear here or in proof_artifacts.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/input" }
+    },
+    "toolchain": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/tool" }
+    },
+    "properties": {
+      "description": "One entry per checked property, sorted by id.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/property" }
+    },
+    "assumptions": {
+      "description": "The trust base: everything a result depends on that the run did not itself establish.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/assumption" }
+    },
+    "targets": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/target" }
+    },
+    "traceability": { "$ref": "#/$defs/traceability" },
+    "effective_access": { "$ref": "#/$defs/effective_access" },
+    "findings": {
+      "description": "Lint and hole-class findings. The same set is emitted as SARIF 2.1.0.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/finding" }
+    },
+    "proof_artifacts": {
+      "description": "Solver inputs, logs and certificates kept in the evidence bundle so a result can be re-checked independently.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/proof_artifact" }
+    },
+    "waivers": {
+      "description": "Accepted exceptions. A waiver never changes a property result; it only stops that result from failing the verdict.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/waiver" }
+    },
+    "compliance": { "$ref": "#/$defs/compliance" }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:\\-]*$"
+    },
+    "location": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path"],
+      "properties": {
+        "path": { "type": "string" },
+        "start_line": { "type": "integer", "minimum": 1 },
+        "end_line": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "assurance_level": {
+      "description": "Ordered: proof > exhaustive > tested > none (intent G3).",
+      "enum": ["proof", "exhaustive", "tested", "none"]
+    },
+    "verdict": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "reasons"],
+      "properties": {
+        "status": { "enum": ["pass", "fail"] },
+        "reasons": {
+          "description": "Why the verdict is fail, one entry per failing item. Empty when status is pass.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["code", "ref"],
+            "properties": {
+              "code": {
+                "enum": [
+                  "property-violated",
+                  "property-unknown",
+                  "property-error",
+                  "property-not-run",
+                  "insufficient-assurance",
+                  "error-finding",
+                  "untranslatable-unacknowledged",
+                  "drift",
+                  "waiver-expired"
+                ]
+              },
+              "ref": { "description": "Property, finding, target or waiver id.", "type": "string" },
+              "detail": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["started_at", "finished_at", "command"],
+      "properties": {
+        "started_at": { "type": "string", "format": "date-time" },
+        "finished_at": { "type": "string", "format": "date-time" },
+        "command": {
+          "description": "argv of the invocation, with secrets removed.",
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "profile": {
+          "description": "Verification profile, e.g. ci, release, drift.",
+          "type": "string"
+        },
+        "source_revision": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "vcs": { "const": "git" },
+            "commit": { "type": "string", "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$" },
+            "ref": { "type": "string" },
+            "dirty": { "type": "boolean" }
+          }
+        },
+        "ci": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "provider": { "type": "string" },
+            "run_url": { "type": "string", "format": "uri" },
+            "job": { "type": "string" }
+          }
+        }
+      }
+    },
+    "input": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "role", "sha256"],
+      "properties": {
+        "path": { "type": "string" },
+        "role": {
+          "enum": [
+            "source-policy",
+            "source-temporal-policy",
+            "source-schema",
+            "entity-snapshot",
+            "catalog-snapshot",
+            "principal-directory",
+            "relationship-snapshot",
+            "invariants",
+            "expected-decisions",
+            "ir",
+            "target-plan",
+            "target-schema",
+            "platform-model",
+            "derived-model",
+            "live-state",
+            "compliance-mapping"
+          ]
+        },
+        "sha256": { "$ref": "#/$defs/sha256" },
+        "media_type": { "type": "string" },
+        "target": {
+          "description": "Target id for target-plan, target-schema, platform-model and live-state inputs.",
+          "$ref": "#/$defs/id"
+        },
+        "derived_from": {
+          "description": "Input paths this file was generated from (e.g. IR from source policy).",
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version", "role"],
+      "properties": {
+        "name": { "type": "string" },
+        "version": { "type": "string" },
+        "role": {
+          "enum": [
+            "orchestrator",
+            "verifier",
+            "solver",
+            "evaluator",
+            "partial-evaluator",
+            "lowering",
+            "replay",
+            "translator",
+            "linter",
+            "platform"
+          ]
+        },
+        "sha256": {
+          "description": "Digest of the binary or locked package, when available.",
+          "$ref": "#/$defs/sha256"
+        },
+        "notes": { "type": "string" }
+      }
+    },
+    "property": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "kind",
+        "result",
+        "assurance",
+        "required_assurance",
+        "meets_requirement",
+        "assumptions",
+        "evidence"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "title": { "type": "string" },
+        "kind": {
+          "enum": [
+            "invariant",
+            "declared-requirement",
+            "policy-hygiene",
+            "coverage",
+            "hole-class",
+            "translation-soundness",
+            "translation-completeness",
+            "expected-decisions",
+            "trace-property",
+            "live-differential"
+          ]
+        },
+        "statement": {
+          "description": "The property in words, with its quantifiers.",
+          "type": "string"
+        },
+        "defined_at": { "$ref": "#/$defs/location" },
+        "target": {
+          "description": "Target id for per-target properties (soundness, completeness, hole classes, live differential).",
+          "$ref": "#/$defs/id"
+        },
+        "hole_class": {
+          "description": "intent.md §8 item, e.g. 8b.1.",
+          "type": "string",
+          "pattern": "^8[a-d]\\.[0-9]+$"
+        },
+        "result": {
+          "description": "unknown, error and not-run always fail the verdict; they are never reported as a pass.",
+          "enum": ["holds", "violated", "unknown", "error", "not-run"]
+        },
+        "assurance": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["level"],
+          "properties": {
+            "level": { "$ref": "#/$defs/assurance_level" },
+            "qualifier": {
+              "description": "modulo-history: Dogwood temporal conditions were treated as free booleans (ADR-0001 rev. 1).",
+              "enum": ["modulo-history"]
+            },
+            "domain": {
+              "description": "Required when level is exhaustive or tested: what was enumerated and how large it was.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["description", "size"],
+              "properties": {
+                "description": { "type": "string" },
+                "size": { "type": "integer", "minimum": 0 },
+                "finite_by": {
+                  "description": "Why the domain is genuinely finite (exhaustive only), e.g. the snapshot input it was drawn from.",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": { "level": { "enum": ["exhaustive", "tested"] } }
+              },
+              "then": { "required": ["domain"] }
+            }
+          ]
+        },
+        "required_assurance": { "$ref": "#/$defs/assurance_level" },
+        "meets_requirement": {
+          "description": "result is holds and assurance.level is at least required_assurance.",
+          "type": "boolean"
+        },
+        "shortfall_reason": {
+          "description": "Required when meets_requirement is false and result is holds: why the property could not reach the required level.",
+          "type": "string"
+        },
+        "rules": {
+          "description": "Source rule ids the property is about.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/id" }
+        },
+        "assumptions": {
+          "description": "Assumption ids the result depends on.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/id" }
+        },
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/evidence" }
+        },
+        "counterexamples": {
+          "description": "Required and non-empty when result is violated.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/counterexample" }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "result": { "const": "violated" } } },
+          "then": {
+            "required": ["counterexamples"],
+            "properties": { "counterexamples": { "minItems": 1 } }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "result": { "const": "holds" },
+              "meets_requirement": { "const": false }
+            }
+          },
+          "then": { "required": ["shortfall_reason"] }
+        }
+      ]
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["method"],
+      "properties": {
+        "method": {
+          "enum": [
+            "symcc",
+            "smt-encoding",
+            "enumeration",
+            "replay",
+            "test-suite",
+            "live-differential",
+            "lint",
+            "structural"
+          ]
+        },
+        "engine": {
+          "description": "Tool name from toolchain, e.g. cedar-policy-symcc + cvc5.",
+          "type": "string"
+        },
+        "queries": { "type": "integer", "minimum": 0 },
+        "solver_seconds": { "type": "number", "minimum": 0 },
+        "environments": {
+          "description": "Request environments covered, e.g. principal type x action x resource type.",
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "artifacts": {
+          "description": "proof_artifacts ids.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/id" }
+        },
+        "cross_check": {
+          "description": "Independent re-check of the same result, e.g. exported SMT-LIB re-solved by a second solver.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["engine", "agrees"],
+          "properties": {
+            "engine": { "type": "string" },
+            "agrees": { "type": "boolean" }
+          }
+        },
+        "passed": { "type": "integer", "minimum": 0 },
+        "total": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["principal", "action", "resource"],
+      "properties": {
+        "principal": { "type": "string" },
+        "action": { "type": "string" },
+        "resource": { "type": "string" },
+        "context": { "type": "object" }
+      }
+    },
+    "counterexample": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "request", "reproduce"],
+      "properties": {
+        "kind": {
+          "enum": ["wrongly-allowed", "wrongly-denied", "target-exceeds-source", "target-misses-source"]
+        },
+        "target": { "$ref": "#/$defs/id" },
+        "request": { "$ref": "#/$defs/request" },
+        "entities": {
+          "description": "Minimal entity slice in Cedar JSON entity format.",
+          "type": "array",
+          "items": { "type": "object" }
+        },
+        "history": {
+          "description": "Temporal counterexamples: the prior events, oldest first, in Dogwood replay format.",
+          "type": "array",
+          "items": { "type": "object" }
+        },
+        "expected": { "enum": ["allow", "deny"] },
+        "actual": { "enum": ["allow", "deny"] },
+        "determining_rules": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/id" }
+        },
+        "reproduce": {
+          "description": "A command that reproduces the decision from the evidence bundle.",
+          "type": "string"
+        },
+        "artifact": {
+          "description": "proof_artifacts id holding the raw solver output.",
+          "$ref": "#/$defs/id"
+        }
+      }
+    },
+    "assumption": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "category", "statement", "validation"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "category": {
+          "enum": [
+            "language-semantics",
+            "solver",
+            "platform-model",
+            "finite-domain",
+            "data-binding",
+            "encoding",
+            "hand-maintained-map",
+            "experimental-feature",
+            "temporal",
+            "out-of-model"
+          ]
+        },
+        "statement": { "type": "string" },
+        "target": { "$ref": "#/$defs/id" },
+        "artifact": {
+          "description": "Input path where the assumption is encoded, if it is.",
+          "type": "string"
+        },
+        "validation": {
+          "description": "How, if at all, the assumption is checked against reality.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status"],
+          "properties": {
+            "status": {
+              "enum": ["validated", "partially-validated", "unvalidated", "not-applicable"]
+            },
+            "method": { "type": "string" },
+            "last_validated_at": { "type": "string", "format": "date-time" },
+            "reference": { "type": "string" }
+          }
+        }
+      }
+    },
+    "untranslatable": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rule", "reasons", "handling"],
+      "properties": {
+        "rule": { "$ref": "#/$defs/id" },
+        "reasons": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "enum": [
+              "end-user-attribute",
+              "tool-argument",
+              "request-context",
+              "numeric-comparison",
+              "temporal",
+              "deny-not-narrowable",
+              "negation",
+              "wildcard-subject",
+              "platform-limit"
+            ]
+          }
+        },
+        "detail": { "type": "string" },
+        "handling": {
+          "description": "What the translator did. Never widening.",
+          "enum": ["folded-fail-closed", "omitted-permit", "compile-error", "compensating-control"]
+        },
+        "effect_on_target": { "type": "string" },
+        "compensating_control": { "type": "string" },
+        "acknowledged": {
+          "description": "True when the gap is accepted by configuration (e.g. intent OQ #8 option a). An unacknowledged gap fails the verdict.",
+          "type": "boolean"
+        }
+      }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "plan", "soundness", "untranslatable"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "kind": {
+          "enum": ["lakeformation", "agentcore", "google-agent-gateway", "ory-keto"]
+        },
+        "plan": {
+          "description": "Input paths of the generated plan for this target.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string" }
+        },
+        "soundness": {
+          "description": "Id of the translation-soundness property (target ⊆ source).",
+          "$ref": "#/$defs/id"
+        },
+        "completeness": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["requests_checked", "gaps"],
+          "properties": {
+            "requests_checked": { "type": "integer", "minimum": 0 },
+            "gaps": {
+              "description": "Requests the source allows and the target denies, grouped by source rule.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["rule", "count"],
+                "properties": {
+                  "rule": { "$ref": "#/$defs/id" },
+                  "count": { "type": "integer", "minimum": 1 },
+                  "examples": {
+                    "type": "array",
+                    "items": { "$ref": "#/$defs/request" }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "untranslatable": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/untranslatable" }
+        },
+        "deployment": {
+          "description": "Expected enforcement settings, checked by drift.",
+          "type": "object",
+          "additionalProperties": true
+        },
+        "drift": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status"],
+          "properties": {
+            "status": { "enum": ["in-sync", "drifted", "not-checked", "error"] },
+            "checked_at": { "type": "string", "format": "date-time" },
+            "differences": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["kind", "element"],
+                "properties": {
+                  "kind": { "enum": ["extra", "missing", "changed"] },
+                  "element": { "type": "string" },
+                  "detail": { "type": "string" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "traceability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source_rules", "links"],
+      "properties": {
+        "source_rules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "effect", "location"],
+            "properties": {
+              "id": { "$ref": "#/$defs/id" },
+              "effect": { "enum": ["permit", "forbid"] },
+              "plane": { "enum": ["data", "agent", "application", "admin"] },
+              "location": { "$ref": "#/$defs/location" },
+              "sha256": {
+                "description": "Digest of the rule's normalised text, so a reviewer can see which rules changed between reports.",
+                "$ref": "#/$defs/sha256"
+              },
+              "description": { "type": "string" }
+            }
+          }
+        },
+        "links": {
+          "description": "Source rule -> target element. Every (source rule, target) pair appears at least once, with relation not-applicable if the rule does not concern that target.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["rule", "target", "relation", "elements"],
+            "properties": {
+              "rule": { "$ref": "#/$defs/id" },
+              "target": { "$ref": "#/$defs/id" },
+              "relation": {
+                "enum": [
+                  "exact",
+                  "narrowed",
+                  "expanded",
+                  "folded-fail-closed",
+                  "untranslatable",
+                  "not-applicable"
+                ]
+              },
+              "elements": {
+                "description": "Generated elements, as '<plan path>#<element id>' (LF grant id, Cedar policy name, UAP rule, OPL permit, tuple set).",
+                "type": "array",
+                "items": { "type": "string" }
+              },
+              "note": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "effective_access": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["basis", "principals"],
+      "properties": {
+        "basis": {
+          "description": "What the summary enumerates over, e.g. the principal directory and catalog snapshot inputs. It is exhaustive for that snapshot only.",
+          "type": "string"
+        },
+        "principals": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["principal", "grants"],
+            "properties": {
+              "principal": { "type": "string" },
+              "attributes": { "type": "object" },
+              "grants": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["resource", "actions"],
+                  "properties": {
+                    "resource": { "type": "string" },
+                    "resource_type": { "type": "string" },
+                    "actions": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["action", "by"],
+                        "properties": {
+                          "action": { "type": "string" },
+                          "by": {
+                            "description": "Determining source rules.",
+                            "type": "array",
+                            "minItems": 1,
+                            "items": { "$ref": "#/$defs/id" }
+                          }
+                        }
+                      }
+                    },
+                    "columns": { "type": "array", "items": { "type": "string" } },
+                    "row_filter": { "type": "string" },
+                    "conditions": {
+                      "description": "Residual conditions that still apply at request time (tool arguments, context, history).",
+                      "type": "string"
+                    },
+                    "enforced_on": {
+                      "description": "Target ids that enforce this grant. A grant enforced on no target is a completeness gap.",
+                      "type": "array",
+                      "items": { "$ref": "#/$defs/id" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "rule_id", "level", "message"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "rule_id": {
+          "description": "Lint or check rule, e.g. L3, DW-TP-1, keto/max-read-depth.",
+          "type": "string"
+        },
+        "level": { "enum": ["error", "warning", "note"] },
+        "message": { "type": "string" },
+        "location": { "$ref": "#/$defs/location" },
+        "hole_class": { "type": "string", "pattern": "^8[a-d]\\.[0-9]+$" },
+        "target": { "$ref": "#/$defs/id" },
+        "property": { "$ref": "#/$defs/id" }
+      }
+    },
+    "proof_artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "path", "sha256"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "kind": {
+          "enum": [
+            "smt-lib",
+            "solver-log",
+            "proof-certificate",
+            "counterexample",
+            "replay-trace",
+            "query-command",
+            "derived-policy"
+          ]
+        },
+        "path": {
+          "description": "Path inside the evidence bundle.",
+          "type": "string"
+        },
+        "sha256": { "$ref": "#/$defs/sha256" },
+        "property": { "$ref": "#/$defs/id" }
+      }
+    },
+    "waiver": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "ref", "reason", "approved_by", "expires"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "ref": { "description": "Property, finding or untranslatable rule waived.", "type": "string" },
+        "reason": { "type": "string" },
+        "approved_by": { "type": "string" },
+        "approved_at": { "type": "string", "format": "date" },
+        "expires": { "type": "string", "format": "date" },
+        "defined_at": { "$ref": "#/$defs/location" }
+      }
+    },
+    "compliance": {
+      "description": "Optional mapping of evidence to control frameworks (intent OQ #9). Read from a user-supplied mapping file; the tool never claims a control is met, only which evidence relates to it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mapping", "controls"],
+      "properties": {
+        "mapping": {
+          "description": "Input path of the mapping file (role compliance-mapping).",
+          "type": "string"
+        },
+        "controls": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["framework", "control", "evidence", "evidence_status"],
+            "properties": {
+              "framework": { "type": "string" },
+              "control": { "type": "string" },
+              "title": { "type": "string" },
+              "evidence": {
+                "description": "Property, finding or target ids.",
+                "type": "array",
+                "items": { "type": "string" }
+              },
+              "evidence_status": {
+                "description": "Aggregate of the referenced evidence: all met, some failing, or none present in this run.",
+                "enum": ["met", "failing", "absent"]
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

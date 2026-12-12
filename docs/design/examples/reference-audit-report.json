@@ -1,0 +1,2263 @@
+{
+  "schema_version": "1.0.0",
+  "report_id": "84980ebb-efd1-54f3-95f5-a39d4a7a9add",
+  "verdict": {
+    "status": "fail",
+    "reasons": [
+      {
+        "code": "insufficient-assurance",
+        "ref": "I6.gcp-agent-gateway",
+        "detail": "exhaustive < required proof"
+      }
+    ]
+  },
+  "run": {
+    "started_at": "2026-12-12T17:12:46+00:00",
+    "finished_at": "2026-12-12T17:12:46+00:00",
+    "command": [
+      "spikes/policy-language/cedar/run.sh"
+    ],
+    "profile": "example (transcribed from the Cedar spike run)"
+  },
+  "inputs": [
+    {
+      "path": "spikes/policy-language/cedar/policy/schema.cedarschema",
+      "role": "source-schema",
+      "sha256": "2a87ddaaacff8d9b02b414bc91cb92a540f922c0ff673508068c9384d30ab7de"
+    },
+    {
+      "path": "spikes/policy-language/cedar/policy/policies.cedar",
+      "role": "source-policy",
+      "sha256": "66f4991a91ba521e96c3de90633897594df92fb799514fc494c119b8ee60e6c6"
+    },
+    {
+      "path": "spikes/policy-language/cedar/policy/entities.json",
+      "role": "entity-snapshot",
+      "sha256": "5dce5a06547d88f0ea43e4d9c794651b7777d0ee4300f9125819e8ae306448e2"
+    },
+    {
+      "path": "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json",
+      "role": "target-plan",
+      "sha256": "f3d1e55322de9e39106b20ec320830fa0096bf84f66cd137312a648c8396306c",
+      "target": "aws-lf",
+      "derived_from": [
+        "spikes/policy-language/cedar/policy/policies.cedar"
+      ]
+    },
+    {
+      "path": "spikes/policy-language/cedar/targets/agentcore/agentcore.cedarschema",
+      "role": "target-schema",
+      "sha256": "6f965944aa6e0ed2b8a281e079d8f72a9c3dd7ae5afd589f057e968c76dc38b3",
+      "target": "aws-agentcore"
+    },
+    {
+      "path": "spikes/policy-language/cedar/targets/google/uap-plan.json",
+      "role": "target-plan",
+      "sha256": "f16dc71024c683580604d364cd0b8124be0975c0a3fed8c6bc1231a5a4ec7920",
+      "target": "gcp-agent-gateway",
+      "derived_from": [
+        "spikes/policy-language/cedar/policy/policies.cedar"
+      ]
+    },
+    {
+      "path": "spikes/policy-language/cedar/targets/google/uap-plan_role-class.json",
+      "role": "target-plan",
+      "sha256": "3a5fd4e6868c9d95483b66db804420d716d81977a0bfd8b53e8f3a5be15ce470",
+      "target": "gcp-agent-gateway",
+      "derived_from": [
+        "spikes/policy-language/cedar/policy/policies.cedar"
+      ]
+    },
+    {
+      "path": "spikes/policy-language/cedar/targets/agentcore/policies/A1.cedar",
+      "role": "target-plan",
+      "sha256": "64c0d4d71186464d4b00bf2b6b71a980bce282d0fca3e1763d4985707c48cdfe",
+      "target": "aws-agentcore",
+      "derived_from": [
+        "spikes/policy-language/cedar/policy/policies.cedar"
+      ]
+    },
+    {
+      "path": "spikes/policy-language/cedar/targets/agentcore/policies/A2.finance.cedar",
+      "role": "target-plan",
+      "sha256": "c20170399574561a2c5f4f595ff4a55c21de2ace6aef5e248952fc48dad20beb",
+      "target": "aws-agentcore",
+      "derived_from": [
+        "spikes/policy-language/cedar/policy/policies.cedar"
+      ]
+    },
+    {
+      "path": "spikes/policy-language/cedar/targets/agentcore/policies/A2.sales.cedar",
+      "role": "target-plan",
+      "sha256": "a56dad8223d366a2f306824d0ddf6cb42f019238f6e14be9b14ad03312c92fc7",
+      "target": "aws-agentcore",
+      "derived_from": [
+        "spikes/policy-language/cedar/policy/policies.cedar"
+      ]
+    },
+    {
+      "path": "spikes/policy-language/cedar/targets/agentcore/policies/A3.cedar",
+      "role": "target-plan",
+      "sha256": "bae3f845a1e08f9930725b01b6b538d731a40548ba1cded5aba5e876d2bcbabc",
+      "target": "aws-agentcore",
+      "derived_from": [
+        "spikes/policy-language/cedar/policy/policies.cedar"
+      ]
+    },
+    {
+      "path": "spikes/policy-language/cedar/targets/agentcore/policies/P6.agent.cedar",
+      "role": "target-plan",
+      "sha256": "e9c36a5fc5c8b0eaca1323e307390652e36f6d7c656d46f16895a928f886592a",
+      "target": "aws-agentcore",
+      "derived_from": [
+        "spikes/policy-language/cedar/policy/policies.cedar"
+      ]
+    },
+    {
+      "path": "spikes/policy-language/cedar/results/generated/I3_residual.cedar",
+      "role": "derived-model",
+      "sha256": "ca3e512aff903cc196390be1bf77e1283959a78e292fbf773087d7f77d053441",
+      "derived_from": [
+        "spikes/policy-language/cedar/policy/policies.cedar"
+      ]
+    },
+    {
+      "path": "spikes/policy-language/cedar/results/generated/agentcore_all.cedar",
+      "role": "derived-model",
+      "sha256": "3067ccacf4a139f4a7afcf86334e1c322d3a649fe3c59fb3eabecf35a56a4676",
+      "derived_from": [
+        "spikes/policy-language/cedar/policy/policies.cedar"
+      ]
+    },
+    {
+      "path": "spikes/policy-language/cedar/results/generated/agentcore_bridge.cedarschema",
+      "role": "platform-model",
+      "sha256": "d3a702feac5db9ca6fe33ef25a8b21f484bdf8624be59908bcb0f5e4dccf28fc",
+      "target": "aws-agentcore",
+      "derived_from": [
+        "spikes/policy-language/cedar/policy/policies.cedar"
+      ]
+    },
+    {
+      "path": "spikes/policy-language/cedar/results/generated/agentcore_plus_assumptions.cedar",
+      "role": "platform-model",
+      "sha256": "f77745dbc0d52a411bfff4ad8924d8227d15ec9b11375ff78bcaeec04aa8a909",
+      "target": "aws-agentcore",
+      "derived_from": [
+        "spikes/policy-language/cedar/policy/policies.cedar"
+      ]
+    },
+    {
+      "path": "spikes/policy-language/cedar/results/generated/lf_bindings.cedar",
+      "role": "platform-model",
+      "sha256": "fa1f85e97b17cdb6c1bad5a5dcb36e197843df2594375758d88fc47a9199ea29",
+      "target": "aws-lf",
+      "derived_from": [
+        "spikes/policy-language/cedar/policy/policies.cedar"
+      ]
+    },
+    {
+      "path": "spikes/policy-language/cedar/results/generated/lf_model.cedar",
+      "role": "platform-model",
+      "sha256": "7cd387199b3d398e6b730a5cd02bc321f7593c8b47cfbf45184b3d5a47cc3f2a",
+      "target": "aws-lf",
+      "derived_from": [
+        "spikes/policy-language/cedar/policy/policies.cedar"
+      ]
+    },
+    {
+      "path": "spikes/policy-language/cedar/results/generated/source_agent_in_bridge.cedar",
+      "role": "derived-model",
+      "sha256": "729e0e124e21837477485c9c38233501e5d30f32ed5dbdb1d7923c6c140663ca",
+      "derived_from": [
+        "spikes/policy-language/cedar/policy/policies.cedar"
+      ]
+    },
+    {
+      "path": "spikes/policy-language/inputs/invariants.md",
+      "role": "invariants",
+      "sha256": "fe4275f42361e9e2619b71cff0d87dc2da9a369428e27215842d6e2948809308"
+    },
+    {
+      "path": "spikes/policy-language/inputs/expected-decisions.yaml",
+      "role": "expected-decisions",
+      "sha256": "594fa19f109bfbbe15df5a2b84cd9b9185e7d8d7cd653b301fb4296301ead4af"
+    }
+  ],
+  "toolchain": [
+    {
+      "name": "cedar-policy-cli",
+      "version": "4.15.0",
+      "role": "evaluator"
+    },
+    {
+      "name": "cedar-policy-symcc",
+      "version": "0.9.0",
+      "role": "verifier",
+      "notes": "locked dependency of cedar-policy-cli 4.15.0, feature `analyze`"
+    },
+    {
+      "name": "cvc5",
+      "version": "1.3.1",
+      "role": "solver",
+      "notes": "This is cvc5 version 1.3.1 [git ea1b484 on branch HEAD]"
+    },
+    {
+      "name": "cedar-spike-scripts",
+      "version": "spike",
+      "role": "orchestrator",
+      "notes": "Python 3.14.10; stands in for the Rust verifier"
+    }
+  ],
+  "properties": [
+    {
+      "id": "C6.aws-lf",
+      "title": "Every source-allowed catalog request is allowed by the LF plan",
+      "kind": "translation-completeness",
+      "result": "holds",
+      "assurance": {
+        "level": "exhaustive",
+        "domain": {
+          "description": "principal directory x catalog snapshot x {read, describe, write}",
+          "size": 518,
+          "finite_by": "spikes/policy-language/cedar/policy/entities.json"
+        }
+      },
+      "required_assurance": "exhaustive",
+      "assumptions": [
+        "T-LF",
+        "T-LFBIND"
+      ],
+      "evidence": [
+        {
+          "method": "enumeration",
+          "engine": "cedar-policy-cli 4.15.0",
+          "total": 518,
+          "passed": 518
+        }
+      ],
+      "meets_requirement": true,
+      "target": "aws-lf"
+    },
+    {
+      "id": "EXPECTED",
+      "title": "Expected-decision suite",
+      "kind": "expected-decisions",
+      "result": "holds",
+      "assurance": {
+        "level": "tested",
+        "domain": {
+          "description": "spikes/policy-language/inputs/expected-decisions.yaml",
+          "size": 40
+        }
+      },
+      "required_assurance": "tested",
+      "assumptions": [
+        "T-CEDAR",
+        "T-ROWS"
+      ],
+      "evidence": [
+        {
+          "method": "test-suite",
+          "engine": "cedar-policy-cli 4.15.0",
+          "total": 40,
+          "passed": 40
+        }
+      ],
+      "meets_requirement": true
+    },
+    {
+      "id": "H1",
+      "title": "No dead rules and no rule that may error",
+      "kind": "policy-hygiene",
+      "result": "holds",
+      "assurance": {
+        "level": "proof"
+      },
+      "required_assurance": "proof",
+      "assumptions": [
+        "T-CEDAR",
+        "T-SOLVER"
+      ],
+      "evidence": [
+        {
+          "method": "symcc",
+          "engine": "cedar-policy-symcc 0.9.0 + cvc5 1.3.1"
+        }
+      ],
+      "meets_requirement": true,
+      "statement": "Checked for each of the 18 source rules. Redundant rules (P7, A3, P6.agent) are reported as findings, not failures: they are deliberate defence in depth."
+    },
+    {
+      "id": "I1",
+      "title": "PII confidentiality (direct path)",
+      "kind": "invariant",
+      "result": "holds",
+      "assurance": {
+        "level": "proof"
+      },
+      "required_assurance": "proof",
+      "assumptions": [
+        "T-CEDAR",
+        "T-SOLVER",
+        "T-RANK"
+      ],
+      "evidence": [
+        {
+          "method": "symcc",
+          "engine": "cedar-policy-symcc 0.9.0 + cvc5 1.3.1",
+          "queries": 1,
+          "solver_seconds": 0.007
+        }
+      ],
+      "meets_requirement": true,
+      "rules": [
+        "P3"
+      ],
+      "defined_at": {
+        "path": "spikes/policy-language/inputs/invariants.md"
+      }
+    },
+    {
+      "id": "I2",
+      "title": "Contractor exclusion (direct + agent)",
+      "kind": "invariant",
+      "result": "holds",
+      "assurance": {
+        "level": "proof"
+      },
+      "required_assurance": "proof",
+      "assumptions": [
+        "T-CEDAR",
+        "T-SOLVER",
+        "T-RANK",
+        "T-TOOLMAP"
+      ],
+      "evidence": [
+        {
+          "method": "symcc",
+          "engine": "cedar-policy-symcc 0.9.0 + cvc5 1.3.1",
+          "queries": 18,
+          "solver_seconds": 0.124
+        }
+      ],
+      "meets_requirement": true,
+      "rules": [
+        "P6.table",
+        "P6.column",
+        "P6.row",
+        "P6.agent"
+      ],
+      "defined_at": {
+        "path": "spikes/policy-language/inputs/invariants.md"
+      }
+    },
+    {
+      "id": "I3",
+      "title": "Delegation ceiling for lookup_customer",
+      "kind": "invariant",
+      "result": "holds",
+      "assurance": {
+        "level": "proof"
+      },
+      "required_assurance": "proof",
+      "assumptions": [
+        "T-CEDAR",
+        "T-SOLVER",
+        "T-TOOLMAP"
+      ],
+      "evidence": [
+        {
+          "method": "symcc",
+          "engine": "cedar-policy-symcc 0.9.0 + cvc5 1.3.1",
+          "queries": 1,
+          "solver_seconds": 0.007
+        }
+      ],
+      "meets_requirement": true,
+      "rules": [
+        "A1"
+      ],
+      "defined_at": {
+        "path": "spikes/policy-language/inputs/invariants.md"
+      }
+    },
+    {
+      "id": "I4",
+      "title": "No destructive agent actions (incl. future tools)",
+      "kind": "invariant",
+      "result": "holds",
+      "assurance": {
+        "level": "proof"
+      },
+      "required_assurance": "proof",
+      "assumptions": [
+        "T-CEDAR",
+        "T-SOLVER",
+        "T-OPENSET"
+      ],
+      "evidence": [
+        {
+          "method": "symcc",
+          "engine": "cedar-policy-symcc 0.9.0 + cvc5 1.3.1",
+          "queries": 4,
+          "solver_seconds": 0.024
+        }
+      ],
+      "meets_requirement": true,
+      "rules": [
+        "A3"
+      ],
+      "defined_at": {
+        "path": "spikes/policy-language/inputs/invariants.md"
+      }
+    },
+    {
+      "id": "I5",
+      "title": "Administration closed",
+      "kind": "invariant",
+      "result": "holds",
+      "assurance": {
+        "level": "proof"
+      },
+      "required_assurance": "proof",
+      "assumptions": [
+        "T-CEDAR",
+        "T-SOLVER"
+      ],
+      "evidence": [
+        {
+          "method": "symcc",
+          "engine": "cedar-policy-symcc 0.9.0 + cvc5 1.3.1",
+          "queries": 10,
+          "solver_seconds": 0.061
+        }
+      ],
+      "meets_requirement": true,
+      "rules": [
+        "P7"
+      ],
+      "defined_at": {
+        "path": "spikes/policy-language/inputs/invariants.md"
+      }
+    },
+    {
+      "id": "I6.aws-agentcore",
+      "title": "AgentCore output ⊆ source (all users/inputs, under claim-encoding assumption)",
+      "kind": "translation-soundness",
+      "result": "holds",
+      "assurance": {
+        "level": "proof"
+      },
+      "required_assurance": "proof",
+      "assumptions": [
+        "T-CEDAR",
+        "T-SOLVER",
+        "T-PRINCIPAL",
+        "T-DECIMAL",
+        "T-OPENSET"
+      ],
+      "evidence": [
+        {
+          "method": "symcc",
+          "engine": "cedar-policy-symcc 0.9.0 + cvc5 1.3.1",
+          "queries": 6,
+          "solver_seconds": 0.082,
+          "environments": [
+            "AgentCore::OAuthUser x AgentCore::Action::\"crm___delete_customer\" x AgentCore::Gateway",
+            "AgentCore::OAuthUser x AgentCore::Action::\"crm___future_destructive_tool\" x AgentCore::Gateway",
+            "AgentCore::OAuthUser x AgentCore::Action::\"crm___future_readonly_tool\" x AgentCore::Gateway",
+            "AgentCore::OAuthUser x AgentCore::Action::\"crm___future_tool\" x AgentCore::Gateway",
+            "AgentCore::OAuthUser x AgentCore::Action::\"crm___issue_refund\" x AgentCore::Gateway",
+            "AgentCore::OAuthUser x AgentCore::Action::\"crm___lookup_customer\" x AgentCore::Gateway"
+          ],
+          "artifacts": [
+            "pa-ac-assumptions",
+            "pa-ac-bridge",
+            "pa-ac-source"
+          ]
+        }
+      ],
+      "meets_requirement": true,
+      "target": "aws-agentcore",
+      "statement": "For every OAuthUser, tool (including sentinel future tools) and input: generated AgentCore policies + claim encoding allow => source policy allows."
+    },
+    {
+      "id": "I6.aws-lf",
+      "title": "LF plan ⊆ source (all attribute values, under bindings)",
+      "kind": "translation-soundness",
+      "result": "holds",
+      "assurance": {
+        "level": "proof"
+      },
+      "required_assurance": "proof",
+      "assumptions": [
+        "T-CEDAR",
+        "T-SOLVER",
+        "T-LF",
+        "T-LFBIND",
+        "T-ROWS"
+      ],
+      "evidence": [
+        {
+          "method": "symcc",
+          "engine": "cedar-policy-symcc 0.9.0 + cvc5 1.3.1",
+          "queries": 6,
+          "solver_seconds": 0.165,
+          "environments": [
+            "User x Action::\"describe\" x Table",
+            "User x Action::\"describe\" x Column",
+            "User x Action::\"read\" x Table",
+            "User x Action::\"read\" x Column",
+            "User x Action::\"read\" x Row",
+            "User x Action::\"write\" x Table"
+          ],
+          "artifacts": [
+            "pa-lf-model",
+            "pa-lf-bindings"
+          ]
+        }
+      ],
+      "meets_requirement": true,
+      "target": "aws-lf",
+      "statement": "For every principal, table/column/row, action and attribute value: LF model + bindings allows => source policy allows."
+    },
+    {
+      "id": "I6.gcp-agent-gateway",
+      "title": "UAP plan ⊆ source (finite roles x tools x case inputs)",
+      "kind": "translation-soundness",
+      "result": "holds",
+      "assurance": {
+        "level": "exhaustive",
+        "domain": {
+          "description": "roles x tools x expected-decision inputs",
+          "size": 91,
+          "finite_by": "spikes/policy-language/cedar/targets/google/uap-plan.json"
+        }
+      },
+      "required_assurance": "proof",
+      "assumptions": [
+        "T-UAP",
+        "T-UAP-DOMAIN"
+      ],
+      "evidence": [
+        {
+          "method": "enumeration",
+          "engine": "spike Python UAP model",
+          "total": 91,
+          "passed": 91
+        }
+      ],
+      "meets_requirement": false,
+      "target": "gcp-agent-gateway",
+      "shortfall_reason": "No solver encoding of the UAP CEL subset yet (intent OQ #4); the domain enumerated is the test-case inputs, which is not the full input space."
+    },
+    {
+      "id": "I7",
+      "title": "Refund authority: employees in refund roles, 0 < amount <= role limit",
+      "kind": "invariant",
+      "result": "holds",
+      "assurance": {
+        "level": "proof"
+      },
+      "required_assurance": "proof",
+      "assumptions": [
+        "T-CEDAR",
+        "T-SOLVER",
+        "T-DECIMAL"
+      ],
+      "evidence": [
+        {
+          "method": "symcc",
+          "engine": "cedar-policy-symcc 0.9.0 + cvc5 1.3.1",
+          "queries": 1,
+          "solver_seconds": 0.01
+        }
+      ],
+      "meets_requirement": true,
+      "rules": [
+        "A2.sales",
+        "A2.finance"
+      ],
+      "defined_at": {
+        "path": "spikes/policy-language/inputs/invariants.md"
+      }
+    },
+    {
+      "id": "R1",
+      "title": "Clearance bound on read/describe (declared)",
+      "kind": "declared-requirement",
+      "result": "holds",
+      "assurance": {
+        "level": "proof"
+      },
+      "required_assurance": "proof",
+      "assumptions": [
+        "T-CEDAR",
+        "T-SOLVER",
+        "T-RANK"
+      ],
+      "evidence": [
+        {
+          "method": "symcc",
+          "engine": "cedar-policy-symcc 0.9.0 + cvc5 1.3.1",
+          "queries": 5,
+          "solver_seconds": 0.035
+        }
+      ],
+      "meets_requirement": true,
+      "rules": [
+        "P1.table",
+        "P1.column",
+        "P1.row"
+      ],
+      "defined_at": {
+        "path": "spikes/policy-language/cedar/verify/R1_clearance_child.cedar"
+      }
+    }
+  ],
+  "assumptions": [
+    {
+      "id": "T-CEDAR",
+      "category": "language-semantics",
+      "statement": "Cedar semantics are those of the cedar-policy 4.15.0 Rust evaluator; SymCC is sound and complete for them per the Lean proofs in cedar-spec, which this run does not re-check.",
+      "validation": {
+        "status": "not-applicable",
+        "reference": "cedar-spec Lean proofs"
+      }
+    },
+    {
+      "id": "T-SOLVER",
+      "category": "solver",
+      "statement": "cvc5 1.3.1 results are trusted. SymCC emits no proof certificate, so no result in this report can be re-checked independently of cvc5.",
+      "validation": {
+        "status": "unvalidated",
+        "method": "no second solver re-check yet (intent OQ #4)"
+      }
+    },
+    {
+      "id": "T-RANK",
+      "category": "encoding",
+      "statement": "classification and clearance are ranks in 0..2, enforced by lint L2/L4; proofs quantify over all Long values.",
+      "validation": {
+        "status": "validated",
+        "method": "lint L2/L4 on every run"
+      }
+    },
+    {
+      "id": "T-ROWS",
+      "category": "experimental-feature",
+      "statement": "Rows are modelled as one entity per region value; the row filter is the residual of Cedar's experimental partial evaluation, which is outside SymCC.",
+      "validation": {
+        "status": "partially-validated",
+        "method": "expected-decision cases D-001, D-002, D-003 and D-010 compare the residual to the expected SQL filter"
+      }
+    },
+    {
+      "id": "T-PRINCIPAL",
+      "category": "platform-model",
+      "statement": "The agent acts as the end user: AgentCore OAuthUser JWT claims become principal tags as encoded in agentcore_plus_assumptions.cedar.",
+      "validation": {
+        "status": "unvalidated",
+        "method": "differential test against a live gateway (planned)"
+      },
+      "target": "aws-agentcore",
+      "artifact": "spikes/policy-language/cedar/results/generated/agentcore_plus_assumptions.cedar"
+    },
+    {
+      "id": "T-DECIMAL",
+      "category": "platform-model",
+      "statement": "AgentCore converts JSON numbers in context.input to Cedar decimal exactly, with no truncation or rounding beyond 4 places. If it truncates, amount <= 10000.0 admits 10000.00009.",
+      "validation": {
+        "status": "unvalidated",
+        "reference": "beads authztools-hl5"
+      },
+      "target": "aws-agentcore"
+    },
+    {
+      "id": "T-TOOLMAP",
+      "category": "hand-maintained-map",
+      "statement": "The tool -> data dependency map (TouchesConfidential group, A1 @depends_on sales.customers:read) is maintained by hand.",
+      "validation": {
+        "status": "unvalidated"
+      },
+      "artifact": "spikes/policy-language/cedar/policy/policies.cedar"
+    },
+    {
+      "id": "T-OPENSET",
+      "category": "encoding",
+      "statement": "I4 covers tools added later by including sentinel 'future' tool actions, together with lint L3 (permits name tools literally).",
+      "validation": {
+        "status": "validated",
+        "method": "lint L3 on every run"
+      }
+    },
+    {
+      "id": "T-LF",
+      "category": "platform-model",
+      "statement": "Lake Formation semantics: grants combine as a union, LF-Tags inherit database -> table -> column, a full-table grant covers all rows.",
+      "validation": {
+        "status": "unvalidated",
+        "method": "integration tests against a real account (planned)"
+      },
+      "target": "aws-lf",
+      "artifact": "spikes/policy-language/cedar/results/generated/lf_model.cedar"
+    },
+    {
+      "id": "T-LFBIND",
+      "category": "data-binding",
+      "statement": "Directory and catalog bindings for the named roles and tables are as in lf_bindings.cedar.",
+      "validation": {
+        "status": "unvalidated"
+      },
+      "target": "aws-lf",
+      "artifact": "spikes/policy-language/cedar/results/generated/lf_bindings.cedar"
+    },
+    {
+      "id": "T-UAP",
+      "category": "platform-model",
+      "statement": "Google UAP semantics: any DENY, then any ALLOW, default deny; DRY_RUN enforces nothing. Modelled in Python and checked only by enumeration.",
+      "validation": {
+        "status": "unvalidated"
+      },
+      "target": "gcp-agent-gateway"
+    },
+    {
+      "id": "T-UAP-DOMAIN",
+      "category": "finite-domain",
+      "statement": "Google soundness is enumerated over the roles, tools and test-case inputs in the snapshot, not over all inputs.",
+      "validation": {
+        "status": "not-applicable"
+      },
+      "target": "gcp-agent-gateway"
+    },
+    {
+      "id": "T-OUT",
+      "category": "out-of-model",
+      "statement": "Outside the model: network paths to tools and data that bypass the gateways, direct S3 access to registered locations (unless modelled), and probabilistic controls (Model Armor, Semantic Governance).",
+      "validation": {
+        "status": "not-applicable"
+      }
+    }
+  ],
+  "targets": [
+    {
+      "id": "aws-lf",
+      "kind": "lakeformation",
+      "plan": [
+        "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json"
+      ],
+      "soundness": "I6.aws-lf",
+      "completeness": {
+        "requests_checked": 518,
+        "gaps": []
+      },
+      "untranslatable": [],
+      "drift": {
+        "status": "not-checked"
+      }
+    },
+    {
+      "id": "aws-agentcore",
+      "kind": "agentcore",
+      "plan": [
+        "spikes/policy-language/cedar/targets/agentcore/policies/A1.cedar",
+        "spikes/policy-language/cedar/targets/agentcore/policies/A2.finance.cedar",
+        "spikes/policy-language/cedar/targets/agentcore/policies/A2.sales.cedar",
+        "spikes/policy-language/cedar/targets/agentcore/policies/A3.cedar",
+        "spikes/policy-language/cedar/targets/agentcore/policies/P6.agent.cedar"
+      ],
+      "soundness": "I6.aws-agentcore",
+      "untranslatable": [],
+      "deployment": {
+        "engine_mode": "ENFORCE",
+        "policy_enforcement_mode": "ACTIVE"
+      },
+      "drift": {
+        "status": "not-checked"
+      }
+    },
+    {
+      "id": "gcp-agent-gateway",
+      "kind": "google-agent-gateway",
+      "plan": [
+        "spikes/policy-language/cedar/targets/google/uap-plan.json"
+      ],
+      "soundness": "I6.gcp-agent-gateway",
+      "completeness": {
+        "requests_checked": 91,
+        "gaps": [
+          {
+            "rule": "A1",
+            "count": 2,
+            "examples": [
+              {
+                "principal": "role::\"sales_analyst_us\"",
+                "action": "crm___lookup_customer",
+                "resource": "Gateway::\"crm\"",
+                "context": {
+                  "input": {
+                    "customer_id": "C-100"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "rule": "A2.finance",
+            "count": 5,
+            "examples": [
+              {
+                "principal": "role::\"finance_analyst\"",
+                "action": "crm___issue_refund",
+                "resource": "Gateway::\"crm\"",
+                "context": {
+                  "input": {
+                    "amount": 500,
+                    "order_id": "O-1"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "rule": "A2.sales",
+            "count": 6,
+            "examples": [
+              {
+                "principal": "role::\"sales_analyst_us\"",
+                "action": "crm___issue_refund",
+                "resource": "Gateway::\"crm\"",
+                "context": {
+                  "input": {
+                    "amount": 500,
+                    "order_id": "O-1"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "untranslatable": [
+        {
+          "rule": "A1",
+          "reasons": [
+            "end-user-attribute"
+          ],
+          "detail": "condition on end-user attributes (A0); option #8a: accept gap",
+          "handling": "omitted-permit",
+          "effect_on_target": "no ALLOW rule emitted: tool denied on Google (fail closed)",
+          "acknowledged": true
+        },
+        {
+          "rule": "A2.sales",
+          "reasons": [
+            "tool-argument",
+            "end-user-attribute"
+          ],
+          "detail": "condition on tool-argument values (and end user); UAP CEL has no argument attributes",
+          "handling": "omitted-permit",
+          "effect_on_target": "no ALLOW rule emitted: tool denied on Google (fail closed)",
+          "acknowledged": true
+        },
+        {
+          "rule": "A2.finance",
+          "reasons": [
+            "tool-argument",
+            "end-user-attribute"
+          ],
+          "detail": "condition on tool-argument values (and end user); UAP CEL has no argument attributes",
+          "handling": "omitted-permit",
+          "effect_on_target": "no ALLOW rule emitted: tool denied on Google (fail closed)",
+          "acknowledged": true
+        },
+        {
+          "rule": "P6.agent",
+          "reasons": [
+            "end-user-attribute"
+          ],
+          "detail": "condition on end user; Google egress sees only the agent identity",
+          "handling": "compensating-control",
+          "compensating_control": "sound only because every ALLOW rule it would narrow is itself withheld or restricted to role classes that do not satisfy it (checked exhaustively)",
+          "acknowledged": true
+        }
+      ],
+      "deployment": {
+        "iamEnforcementMode": "ENFORCED",
+        "oq8_option": "a (accept gap)"
+      },
+      "drift": {
+        "status": "not-checked"
+      }
+    }
+  ],
+  "traceability": {
+    "source_rules": [
+      {
+        "id": "P1.table",
+        "effect": "permit",
+        "plane": "data",
+        "location": {
+          "path": "spikes/policy-language/cedar/policy/policies.cedar",
+          "start_line": 8,
+          "end_line": 13
+        },
+        "sha256": "98ec0975ee7299cf37455f37f6966d8dad2b4ead6b658e3281d91b994dbe8d02"
+      },
+      {
+        "id": "P1.column",
+        "effect": "permit",
+        "plane": "data",
+        "location": {
+          "path": "spikes/policy-language/cedar/policy/policies.cedar",
+          "start_line": 16,
+          "end_line": 21
+        },
+        "sha256": "3188f592eb65f684953acd6447ca19a51c3f10b553a840f660d9905921c80371"
+      },
+      {
+        "id": "P1.row",
+        "effect": "permit",
+        "plane": "data",
+        "location": {
+          "path": "spikes/policy-language/cedar/policy/policies.cedar",
+          "start_line": 24,
+          "end_line": 29
+        },
+        "sha256": "f81ce0d6f92a3358ef553e4a5e28fc5034c3d258aa0485f12767a20c1f486fd9"
+      },
+      {
+        "id": "P2.table",
+        "effect": "permit",
+        "plane": "data",
+        "location": {
+          "path": "spikes/policy-language/cedar/policy/policies.cedar",
+          "start_line": 32,
+          "end_line": 34
+        },
+        "sha256": "380b4539774a37e9b06473da43b44282ad4f291165c39afbf360b769882448d9"
+      },
+      {
+        "id": "P2.column",
+        "effect": "permit",
+        "plane": "data",
+        "location": {
+          "path": "spikes/policy-language/cedar/policy/policies.cedar",
+          "start_line": 36,
+          "end_line": 38
+        },
+        "sha256": "1e39d1f8eaaed1528240864bc586bbecd9f7338ad150d4b3c2ba9ad2e9d7b592"
+      },
+      {
+        "id": "P2.row",
+        "effect": "permit",
+        "plane": "data",
+        "location": {
+          "path": "spikes/policy-language/cedar/policy/policies.cedar",
+          "start_line": 40,
+          "end_line": 42
+        },
+        "sha256": "6d6897aada7d72d3ceee05bd01771100b2bd02c31f91977def21dd46a43ab4f9"
+      },
+      {
+        "id": "P3",
+        "effect": "forbid",
+        "plane": "data",
+        "location": {
+          "path": "spikes/policy-language/cedar/policy/policies.cedar",
+          "start_line": 45,
+          "end_line": 47
+        },
+        "sha256": "1966de04354532b1058cc825e463bf510b65c60f0064bb0c39a7b0d1b30f746e"
+      },
+      {
+        "id": "P4",
+        "effect": "forbid",
+        "plane": "data",
+        "location": {
+          "path": "spikes/policy-language/cedar/policy/policies.cedar",
+          "start_line": 50,
+          "end_line": 56
+        },
+        "sha256": "8caa52b943071b9a706c026432a1b4ad7e08a872bd34060a10e9feaccb8c3da1"
+      },
+      {
+        "id": "P5",
+        "effect": "permit",
+        "plane": "data",
+        "location": {
+          "path": "spikes/policy-language/cedar/policy/policies.cedar",
+          "start_line": 59,
+          "end_line": 65
+        },
+        "sha256": "4fafef4914e697fd50a9d2c0764f115e633087420170e7ab4854b0260fb015a8"
+      },
+      {
+        "id": "P6.table",
+        "effect": "forbid",
+        "plane": "data",
+        "location": {
+          "path": "spikes/policy-language/cedar/policy/policies.cedar",
+          "start_line": 68,
+          "end_line": 73
+        },
+        "sha256": "6279227d428ac047e0f40cdf9d3a448a6ca9b09e3afe12c0d56482c2e152947b"
+      },
+      {
+        "id": "P6.column",
+        "effect": "forbid",
+        "plane": "data",
+        "location": {
+          "path": "spikes/policy-language/cedar/policy/policies.cedar",
+          "start_line": 75,
+          "end_line": 80
+        },
+        "sha256": "6f96c543aab4b2adcd2a361c003641d4b7f88af6aeb980865a31f0b4c93ace68"
+      },
+      {
+        "id": "P6.row",
+        "effect": "forbid",
+        "plane": "data",
+        "location": {
+          "path": "spikes/policy-language/cedar/policy/policies.cedar",
+          "start_line": 82,
+          "end_line": 87
+        },
+        "sha256": "ba7b86672ba2dfeeb0fd64b4bc5aae9f83f8b33df75dcc140fca704ea6afc43b"
+      },
+      {
+        "id": "P7",
+        "effect": "forbid",
+        "plane": "admin",
+        "location": {
+          "path": "spikes/policy-language/cedar/policy/policies.cedar",
+          "start_line": 91,
+          "end_line": 92
+        },
+        "sha256": "46048360bca8ac18d260f519cbdbd3f00170e68d2608168a01d4523b14362617"
+      },
+      {
+        "id": "A1",
+        "effect": "permit",
+        "plane": "agent",
+        "location": {
+          "path": "spikes/policy-language/cedar/policy/policies.cedar",
+          "start_line": 104,
+          "end_line": 115
+        },
+        "sha256": "5bb312dfae4a5f34b6b98a161bd4e68930323ff062c0866cce58a9afda8e299c"
+      },
+      {
+        "id": "A2.sales",
+        "effect": "permit",
+        "plane": "agent",
+        "location": {
+          "path": "spikes/policy-language/cedar/policy/policies.cedar",
+          "start_line": 118,
+          "end_line": 130
+        },
+        "sha256": "1c5b83d811f275711a1eda885b5030b9261134cc74142be5da76c3c380437cd5"
+      },
+      {
+        "id": "A2.finance",
+        "effect": "permit",
+        "plane": "agent",
+        "location": {
+          "path": "spikes/policy-language/cedar/policy/policies.cedar",
+          "start_line": 133,
+          "end_line": 145
+        },
+        "sha256": "62349909bcbf9243245fc04f9353f520a9999161119f6161398da0149712bbc2"
+      },
+      {
+        "id": "A3",
+        "effect": "forbid",
+        "plane": "agent",
+        "location": {
+          "path": "spikes/policy-language/cedar/policy/policies.cedar",
+          "start_line": 148,
+          "end_line": 149
+        },
+        "sha256": "18865e99e8f233d98fb3891a94c71eac337ad1c9b96e77a1e21792c853165021"
+      },
+      {
+        "id": "P6.agent",
+        "effect": "forbid",
+        "plane": "agent",
+        "location": {
+          "path": "spikes/policy-language/cedar/policy/policies.cedar",
+          "start_line": 153,
+          "end_line": 155
+        },
+        "sha256": "faca03a67b7628c029c0a8afbcf2b12ba52bb31e0eb8777dd4f0d558da61dbd3"
+      }
+    ],
+    "links": [
+      {
+        "rule": "P1.table",
+        "target": "aws-lf",
+        "relation": "exact",
+        "elements": [
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/sales_analyst_us SELECT {\"classification\": [\"public\"], \"domain\": [\"finance\", \"hr\"], \"pii\": [\"false\"], \"row_filtered\": [\"false\"]}",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/sales_analyst_us SELECT {\"classification\": [\"confidential\", \"internal\", \"public\"], \"domain\": [\"sales\"], \"pii\": [\"false\"], \"row_filtered\": [\"false\"]}",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/sales_analyst_us DESCRIBE {\"classification\": [\"public\"], \"domain\": [\"finance\", \"hr\"]}",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/sales_analyst_us DESCRIBE {\"classification\": [\"confidential\", \"internal\", \"public\"], \"domain\": [\"sales\"]}",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/sales_analyst_eu SELECT {\"classification\": [\"public\"], \"domain\": [\"finance\", \"hr\"], \"pii\": [\"false\"], \"row_filtered\": [\"false\"]}",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/sales_analyst_eu SELECT {\"classification\": [\"confidential\", \"internal\", \"public\"], \"domain\": [\"sales\"], \"pii\": [\"false\"], \"row_filtered\": [\"false\"]}",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/sales_analyst_eu DESCRIBE {\"classification\": [\"public\"], \"domain\": [\"finance\", \"hr\"]}",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/sales_analyst_eu DESCRIBE {\"classification\": [\"confidential\", \"internal\", \"public\"], \"domain\": [\"sales\"]}",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/sales_contractor SELECT {\"classification\": [\"public\"], \"domain\": [\"finance\", \"hr\"], \"pii\": [\"false\"], \"row_filtered\": [\"false\"]}",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/sales_contractor SELECT {\"classification\": [\"internal\", \"public\"], \"domain\": [\"sales\"], \"pii\": [\"false\"], \"row_filtered\": [\"false\"]}",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/sales_contractor DESCRIBE {\"classification\": [\"public\"], \"domain\": [\"finance\", \"hr\"]}",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/sales_contractor DESCRIBE {\"classification\": [\"internal\", \"public\"], \"domain\": [\"sales\"]}",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/finance_analyst SELECT {\"classification\": [\"confidential\", \"internal\", \"public\"], \"domain\": [\"finance\"], \"pii\": [\"false\"]}",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/finance_analyst SELECT {\"classification\": [\"public\"], \"domain\": [\"hr\", \"sales\"], \"pii\": [\"false\"]}",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/finance_analyst DESCRIBE {\"classification\": [\"confidential\", \"internal\", \"public\"], \"domain\": [\"finance\"]}",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/finance_analyst DESCRIBE {\"classification\": [\"public\"], \"domain\": [\"hr\", \"sales\"]}",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/hr_partner SELECT {\"classification\": [\"public\"], \"domain\": [\"finance\", \"sales\"]}",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/hr_partner SELECT {\"classification\": [\"confidential\", \"internal\", \"public\"], \"domain\": [\"hr\"]}",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/hr_partner DESCRIBE {\"classification\": [\"public\"], \"domain\": [\"finance\", \"sales\"]}",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/hr_partner DESCRIBE {\"classification\": [\"confidential\", \"internal\", \"public\"], \"domain\": [\"hr\"]}",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/data_engineer SELECT {\"classification\": [\"internal\", \"public\"], \"domain\": [\"finance\", \"hr\", \"sales\"], \"pii\": [\"false\"]}",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/data_engineer DESCRIBE {\"classification\": [\"internal\", \"public\"], \"domain\": [\"finance\", \"hr\", \"sales\"]}",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#data cells filter orders__sales_analyst_us",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#data cells filter customers__sales_analyst_us",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#data cells filter orders__sales_analyst_eu",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#data cells filter customers__sales_analyst_eu",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#data cells filter orders__sales_contractor"
+        ]
+      },
+      {
+        "rule": "P1.table",
+        "target": "aws-agentcore",
+        "relation": "not-applicable",
+        "elements": []
+      },
+      {
+        "rule": "P1.table",
+        "target": "gcp-agent-gateway",
+        "relation": "not-applicable",
+        "elements": []
+      },
+      {
+        "rule": "P1.column",
+        "target": "aws-lf",
+        "relation": "exact",
+        "elements": [],
+        "note": "realised by the plan but the spike did not record which elements; the production translator must emit this link"
+      },
+      {
+        "rule": "P1.column",
+        "target": "aws-agentcore",
+        "relation": "not-applicable",
+        "elements": []
+      },
+      {
+        "rule": "P1.column",
+        "target": "gcp-agent-gateway",
+        "relation": "not-applicable",
+        "elements": []
+      },
+      {
+        "rule": "P1.row",
+        "target": "aws-lf",
+        "relation": "exact",
+        "elements": [],
+        "note": "realised by the plan but the spike did not record which elements; the production translator must emit this link"
+      },
+      {
+        "rule": "P1.row",
+        "target": "aws-agentcore",
+        "relation": "not-applicable",
+        "elements": []
+      },
+      {
+        "rule": "P1.row",
+        "target": "gcp-agent-gateway",
+        "relation": "not-applicable",
+        "elements": []
+      },
+      {
+        "rule": "P2.table",
+        "target": "aws-lf",
+        "relation": "exact",
+        "elements": [
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/sales_analyst_us SELECT {\"classification\": [\"public\"], \"domain\": [\"finance\", \"hr\"], \"pii\": [\"false\"], \"row_filtered\": [\"false\"]}",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/sales_analyst_us SELECT {\"classification\": [\"confidential\", \"internal\", \"public\"], \"domain\": [\"sales\"], \"pii\": [\"false\"], \"row_filtered\": [\"false\"]}",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/sales_analyst_us DESCRIBE {\"classification\": [\"public\"], \"domain\": [\"finance\", \"hr\"]}",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/sales_analyst_us DESCRIBE {\"classification\": [\"confidential\", \"internal\", \"public\"], \"domain\": [\"sales\"]}",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/sales_analyst_eu SELECT {\"classification\": [\"public\"], \"domain\": [\"finance\", \"hr\"], \"pii\": [\"false\"], \"row_filtered\": [\"false\"]}",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/sales_analyst_eu SELECT {\"classification\": [\"confidential\", \"internal\", \"public\"], \"domain\": [\"sales\"], \"pii\": [\"false\"], \"row_filtered\": [\"false\"]}",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/sales_analyst_eu DESCRIBE {\"classification\": [\"public\"], \"domain\": [\"finance\", \"hr\"]}",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/sales_analyst_eu DESCRIBE {\"classification\": [\"confidential\", \"internal\", \"public\"], \"domain\": [\"sales\"]}",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/sales_contractor SELECT {\"classification\": [\"public\"], \"domain\": [\"finance\", \"hr\"], \"pii\": [\"false\"], \"row_filtered\": [\"false\"]}",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/sales_contractor SELECT {\"classification\": [\"internal\", \"public\"], \"domain\": [\"sales\"], \"pii\": [\"false\"], \"row_filtered\": [\"false\"]}",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/sales_contractor DESCRIBE {\"classification\": [\"public\"], \"domain\": [\"finance\", \"hr\"]}",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/sales_contractor DESCRIBE {\"classification\": [\"internal\", \"public\"], \"domain\": [\"sales\"]}",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/finance_analyst SELECT {\"classification\": [\"confidential\", \"internal\", \"public\"], \"domain\": [\"finance\"], \"pii\": [\"false\"]}",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/finance_analyst SELECT {\"classification\": [\"public\"], \"domain\": [\"hr\", \"sales\"], \"pii\": [\"false\"]}",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/finance_analyst DESCRIBE {\"classification\": [\"confidential\", \"internal\", \"public\"], \"domain\": [\"finance\"]}",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/finance_analyst DESCRIBE {\"classification\": [\"public\"], \"domain\": [\"hr\", \"sales\"]}",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/hr_partner SELECT {\"classification\": [\"public\"], \"domain\": [\"finance\", \"sales\"]}",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/hr_partner SELECT {\"classification\": [\"confidential\", \"internal\", \"public\"], \"domain\": [\"hr\"]}",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/hr_partner DESCRIBE {\"classification\": [\"public\"], \"domain\": [\"finance\", \"sales\"]}",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/hr_partner DESCRIBE {\"classification\": [\"confidential\", \"internal\", \"public\"], \"domain\": [\"hr\"]}",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/data_engineer SELECT {\"classification\": [\"internal\", \"public\"], \"domain\": [\"finance\", \"hr\", \"sales\"], \"pii\": [\"false\"]}",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/data_engineer DESCRIBE {\"classification\": [\"internal\", \"public\"], \"domain\": [\"finance\", \"hr\", \"sales\"]}",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/employee_viewer SELECT {\"classification\": [\"public\"], \"domain\": [\"finance\", \"hr\", \"sales\"], \"pii\": [\"false\"]}",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/employee_viewer DESCRIBE {\"classification\": [\"public\"], \"domain\": [\"finance\", \"hr\", \"sales\"]}"
+        ]
+      },
+      {
+        "rule": "P2.table",
+        "target": "aws-agentcore",
+        "relation": "not-applicable",
+        "elements": []
+      },
+      {
+        "rule": "P2.table",
+        "target": "gcp-agent-gateway",
+        "relation": "not-applicable",
+        "elements": []
+      },
+      {
+        "rule": "P2.column",
+        "target": "aws-lf",
+        "relation": "exact",
+        "elements": [],
+        "note": "realised by the plan but the spike did not record which elements; the production translator must emit this link"
+      },
+      {
+        "rule": "P2.column",
+        "target": "aws-agentcore",
+        "relation": "not-applicable",
+        "elements": []
+      },
+      {
+        "rule": "P2.column",
+        "target": "gcp-agent-gateway",
+        "relation": "not-applicable",
+        "elements": []
+      },
+      {
+        "rule": "P2.row",
+        "target": "aws-lf",
+        "relation": "exact",
+        "elements": [],
+        "note": "realised by the plan but the spike did not record which elements; the production translator must emit this link"
+      },
+      {
+        "rule": "P2.row",
+        "target": "aws-agentcore",
+        "relation": "not-applicable",
+        "elements": []
+      },
+      {
+        "rule": "P2.row",
+        "target": "gcp-agent-gateway",
+        "relation": "not-applicable",
+        "elements": []
+      },
+      {
+        "rule": "P3",
+        "target": "aws-lf",
+        "relation": "narrowed",
+        "elements": [
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#data cells filter orders__sales_analyst_us",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#data cells filter customers__sales_analyst_us",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#data cells filter orders__sales_analyst_eu",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#data cells filter customers__sales_analyst_eu",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#data cells filter orders__sales_contractor"
+        ]
+      },
+      {
+        "rule": "P3",
+        "target": "aws-agentcore",
+        "relation": "not-applicable",
+        "elements": []
+      },
+      {
+        "rule": "P3",
+        "target": "gcp-agent-gateway",
+        "relation": "not-applicable",
+        "elements": []
+      },
+      {
+        "rule": "P4",
+        "target": "aws-lf",
+        "relation": "narrowed",
+        "elements": [
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#data cells filter orders__sales_analyst_us",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#data cells filter customers__sales_analyst_us",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#data cells filter orders__sales_analyst_eu",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#data cells filter customers__sales_analyst_eu",
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#data cells filter orders__sales_contractor"
+        ]
+      },
+      {
+        "rule": "P4",
+        "target": "aws-agentcore",
+        "relation": "not-applicable",
+        "elements": []
+      },
+      {
+        "rule": "P4",
+        "target": "gcp-agent-gateway",
+        "relation": "not-applicable",
+        "elements": []
+      },
+      {
+        "rule": "P5",
+        "target": "aws-lf",
+        "relation": "exact",
+        "elements": [
+          "spikes/policy-language/cedar/targets/lakeformation/lf-plan.json#role/data_engineer INSERT+DELETE {\"classification\": [\"internal\", \"public\"], \"domain\": [\"finance\", \"hr\", \"sales\"], \"pii\": [\"false\"]}"
+        ]
+      },
+      {
+        "rule": "P5",
+        "target": "aws-agentcore",
+        "relation": "not-applicable",
+        "elements": []
+      },
+      {
+        "rule": "P5",
+        "target": "gcp-agent-gateway",
+        "relation": "not-applicable",
+        "elements": []
+      },
+      {
+        "rule": "P6.table",
+        "target": "aws-lf",
+        "relation": "narrowed",
+        "elements": [],
+        "note": "realised by the plan but the spike did not record which elements; the production translator must emit this link"
+      },
+      {
+        "rule": "P6.table",
+        "target": "aws-agentcore",
+        "relation": "not-applicable",
+        "elements": []
+      },
+      {
+        "rule": "P6.table",
+        "target": "gcp-agent-gateway",
+        "relation": "not-applicable",
+        "elements": []
+      },
+      {
+        "rule": "P6.column",
+        "target": "aws-lf",
+        "relation": "narrowed",
+        "elements": [],
+        "note": "realised by the plan but the spike did not record which elements; the production translator must emit this link"
+      },
+      {
+        "rule": "P6.column",
+        "target": "aws-agentcore",
+        "relation": "not-applicable",
+        "elements": []
+      },
+      {
+        "rule": "P6.column",
+        "target": "gcp-agent-gateway",
+        "relation": "not-applicable",
+        "elements": []
+      },
+      {
+        "rule": "P6.row",
+        "target": "aws-lf",
+        "relation": "narrowed",
+        "elements": [],
+        "note": "realised by the plan but the spike did not record which elements; the production translator must emit this link"
+      },
+      {
+        "rule": "P6.row",
+        "target": "aws-agentcore",
+        "relation": "not-applicable",
+        "elements": []
+      },
+      {
+        "rule": "P6.row",
+        "target": "gcp-agent-gateway",
+        "relation": "not-applicable",
+        "elements": []
+      },
+      {
+        "rule": "P7",
+        "target": "aws-lf",
+        "relation": "narrowed",
+        "elements": [],
+        "note": "realised by the plan but the spike did not record which elements; the production translator must emit this link"
+      },
+      {
+        "rule": "P7",
+        "target": "aws-agentcore",
+        "relation": "not-applicable",
+        "elements": []
+      },
+      {
+        "rule": "P7",
+        "target": "gcp-agent-gateway",
+        "relation": "not-applicable",
+        "elements": []
+      },
+      {
+        "rule": "A1",
+        "target": "aws-lf",
+        "relation": "not-applicable",
+        "elements": []
+      },
+      {
+        "rule": "A1",
+        "target": "aws-agentcore",
+        "relation": "exact",
+        "elements": [
+          "spikes/policy-language/cedar/targets/agentcore/policies/A1.cedar"
+        ]
+      },
+      {
+        "rule": "A1",
+        "target": "gcp-agent-gateway",
+        "relation": "untranslatable",
+        "elements": [],
+        "note": "condition on end-user attributes (A0); option #8a: accept gap"
+      },
+      {
+        "rule": "A2.sales",
+        "target": "aws-lf",
+        "relation": "not-applicable",
+        "elements": []
+      },
+      {
+        "rule": "A2.sales",
+        "target": "aws-agentcore",
+        "relation": "exact",
+        "elements": [
+          "spikes/policy-language/cedar/targets/agentcore/policies/A2.sales.cedar"
+        ]
+      },
+      {
+        "rule": "A2.sales",
+        "target": "gcp-agent-gateway",
+        "relation": "untranslatable",
+        "elements": [],
+        "note": "condition on tool-argument values (and end user); UAP CEL has no argument attributes"
+      },
+      {
+        "rule": "A2.finance",
+        "target": "aws-lf",
+        "relation": "not-applicable",
+        "elements": []
+      },
+      {
+        "rule": "A2.finance",
+        "target": "aws-agentcore",
+        "relation": "exact",
+        "elements": [
+          "spikes/policy-language/cedar/targets/agentcore/policies/A2.finance.cedar"
+        ]
+      },
+      {
+        "rule": "A2.finance",
+        "target": "gcp-agent-gateway",
+        "relation": "untranslatable",
+        "elements": [],
+        "note": "condition on tool-argument values (and end user); UAP CEL has no argument attributes"
+      },
+      {
+        "rule": "A3",
+        "target": "aws-lf",
+        "relation": "not-applicable",
+        "elements": []
+      },
+      {
+        "rule": "A3",
+        "target": "aws-agentcore",
+        "relation": "expanded",
+        "elements": [
+          "spikes/policy-language/cedar/targets/agentcore/policies/A3.cedar"
+        ]
+      },
+      {
+        "rule": "A3",
+        "target": "gcp-agent-gateway",
+        "relation": "exact",
+        "elements": [
+          "spikes/policy-language/cedar/targets/google/uap-plan.json#[A3] deny destructive tools (annotation-based, covers tools added later)",
+          "spikes/policy-language/cedar/targets/google/uap-plan.json#[A3] deny destructive tools by name (belt and braces for 8c.5)"
+        ]
+      },
+      {
+        "rule": "P6.agent",
+        "target": "aws-lf",
+        "relation": "not-applicable",
+        "elements": []
+      },
+      {
+        "rule": "P6.agent",
+        "target": "aws-agentcore",
+        "relation": "expanded",
+        "elements": [
+          "spikes/policy-language/cedar/targets/agentcore/policies/P6.agent.cedar"
+        ]
+      },
+      {
+        "rule": "P6.agent",
+        "target": "gcp-agent-gateway",
+        "relation": "untranslatable",
+        "elements": [],
+        "note": "condition on end user; Google egress sees only the agent identity"
+      }
+    ]
+  },
+  "effective_access": {
+    "basis": "every principal in spikes/policy-language/cedar/policy/entities.json x every table and column in the catalog snapshot x every tool on gateway crm; exhaustive for this snapshot only",
+    "principals": [
+      {
+        "principal": "User::\"sales_analyst_us\"",
+        "grants": [
+          {
+            "resource": "Table::\"sales.orders\"",
+            "resource_type": "Table",
+            "actions": [
+              {
+                "action": "read",
+                "by": [
+                  "P1.table"
+                ]
+              },
+              {
+                "action": "describe",
+                "by": [
+                  "P1.table"
+                ]
+              }
+            ],
+            "enforced_on": [
+              "aws-lf"
+            ],
+            "columns": [
+              "order_id",
+              "customer_id",
+              "amount",
+              "region",
+              "order_date"
+            ],
+            "row_filter": "region IN ('US')"
+          },
+          {
+            "resource": "Table::\"sales.customers\"",
+            "resource_type": "Table",
+            "actions": [
+              {
+                "action": "read",
+                "by": [
+                  "P1.table"
+                ]
+              },
+              {
+                "action": "describe",
+                "by": [
+                  "P1.table"
+                ]
+              }
+            ],
+            "enforced_on": [
+              "aws-lf"
+            ],
+            "columns": [
+              "customer_id",
+              "region",
+              "segment"
+            ],
+            "row_filter": "region IN ('US')"
+          },
+          {
+            "resource": "Table::\"hr.org_chart\"",
+            "resource_type": "Table",
+            "actions": [
+              {
+                "action": "read",
+                "by": [
+                  "P2.table"
+                ]
+              },
+              {
+                "action": "describe",
+                "by": [
+                  "P2.table"
+                ]
+              }
+            ],
+            "enforced_on": [
+              "aws-lf"
+            ],
+            "columns": [
+              "emp_id",
+              "manager_id",
+              "department",
+              "title"
+            ]
+          },
+          {
+            "resource": "Gateway::\"crm\"",
+            "resource_type": "Gateway",
+            "actions": [
+              {
+                "action": "crm___lookup_customer",
+                "by": [
+                  "A1"
+                ]
+              }
+            ],
+            "enforced_on": [
+              "aws-agentcore"
+            ]
+          },
+          {
+            "resource": "Gateway::\"crm\"",
+            "resource_type": "Gateway",
+            "actions": [
+              {
+                "action": "crm___issue_refund",
+                "by": [
+                  "A2.sales"
+                ]
+              }
+            ],
+            "enforced_on": [
+              "aws-agentcore"
+            ],
+            "conditions": "0.0 < context.input.amount <= 500.0"
+          }
+        ]
+      },
+      {
+        "principal": "User::\"sales_analyst_eu\"",
+        "grants": [
+          {
+            "resource": "Table::\"sales.orders\"",
+            "resource_type": "Table",
+            "actions": [
+              {
+                "action": "read",
+                "by": [
+                  "P1.table"
+                ]
+              },
+              {
+                "action": "describe",
+                "by": [
+                  "P1.table"
+                ]
+              }
+            ],
+            "enforced_on": [
+              "aws-lf"
+            ],
+            "columns": [
+              "order_id",
+              "customer_id",
+              "amount",
+              "region",
+              "order_date"
+            ],
+            "row_filter": "region IN ('EU')"
+          },
+          {
+            "resource": "Table::\"sales.customers\"",
+            "resource_type": "Table",
+            "actions": [
+              {
+                "action": "read",
+                "by": [
+                  "P1.table"
+                ]
+              },
+              {
+                "action": "describe",
+                "by": [
+                  "P1.table"
+                ]
+              }
+            ],
+            "enforced_on": [
+              "aws-lf"
+            ],
+            "columns": [
+              "customer_id",
+              "region",
+              "segment"
+            ],
+            "row_filter": "region IN ('EU')"
+          },
+          {
+            "resource": "Table::\"hr.org_chart\"",
+            "resource_type": "Table",
+            "actions": [
+              {
+                "action": "read",
+                "by": [
+                  "P2.table"
+                ]
+              },
+              {
+                "action": "describe",
+                "by": [
+                  "P2.table"
+                ]
+              }
+            ],
+            "enforced_on": [
+              "aws-lf"
+            ],
+            "columns": [
+              "emp_id",
+              "manager_id",
+              "department",
+              "title"
+            ]
+          },
+          {
+            "resource": "Gateway::\"crm\"",
+            "resource_type": "Gateway",
+            "actions": [
+              {
+                "action": "crm___lookup_customer",
+                "by": [
+                  "A1"
+                ]
+              }
+            ],
+            "enforced_on": [
+              "aws-agentcore"
+            ]
+          },
+          {
+            "resource": "Gateway::\"crm\"",
+            "resource_type": "Gateway",
+            "actions": [
+              {
+                "action": "crm___issue_refund",
+                "by": [
+                  "A2.sales"
+                ]
+              }
+            ],
+            "enforced_on": [
+              "aws-agentcore"
+            ],
+            "conditions": "0.0 < context.input.amount <= 500.0"
+          }
+        ]
+      },
+      {
+        "principal": "User::\"sales_contractor\"",
+        "grants": [
+          {
+            "resource": "Table::\"sales.orders\"",
+            "resource_type": "Table",
+            "actions": [
+              {
+                "action": "read",
+                "by": [
+                  "P1.table"
+                ]
+              },
+              {
+                "action": "describe",
+                "by": [
+                  "P1.table"
+                ]
+              }
+            ],
+            "enforced_on": [
+              "aws-lf"
+            ],
+            "columns": [
+              "order_id",
+              "customer_id",
+              "amount",
+              "region",
+              "order_date"
+            ],
+            "row_filter": "region IN ('US')"
+          },
+          {
+            "resource": "Table::\"hr.org_chart\"",
+            "resource_type": "Table",
+            "actions": [
+              {
+                "action": "read",
+                "by": [
+                  "P2.table"
+                ]
+              },
+              {
+                "action": "describe",
+                "by": [
+                  "P2.table"
+                ]
+              }
+            ],
+            "enforced_on": [
+              "aws-lf"
+            ],
+            "columns": [
+              "emp_id",
+              "manager_id",
+              "department",
+              "title"
+            ]
+          }
+        ]
+      },
+      {
+        "principal": "User::\"finance_analyst\"",
+        "grants": [
+          {
+            "resource": "Table::\"finance.revenue_summary\"",
+            "resource_type": "Table",
+            "actions": [
+              {
+                "action": "read",
+                "by": [
+                  "P1.table"
+                ]
+              },
+              {
+                "action": "describe",
+                "by": [
+                  "P1.table"
+                ]
+              }
+            ],
+            "enforced_on": [
+              "aws-lf"
+            ],
+            "columns": [
+              "period",
+              "region",
+              "revenue"
+            ]
+          },
+          {
+            "resource": "Table::\"finance.ledger\"",
+            "resource_type": "Table",
+            "actions": [
+              {
+                "action": "read",
+                "by": [
+                  "P1.table"
+                ]
+              },
+              {
+                "action": "describe",
+                "by": [
+                  "P1.table"
+                ]
+              }
+            ],
+            "enforced_on": [
+              "aws-lf"
+            ],
+            "columns": [
+              "entry_id",
+              "account",
+              "amount",
+              "memo"
+            ]
+          },
+          {
+            "resource": "Table::\"hr.org_chart\"",
+            "resource_type": "Table",
+            "actions": [
+              {
+                "action": "read",
+                "by": [
+                  "P2.table"
+                ]
+              },
+              {
+                "action": "describe",
+                "by": [
+                  "P2.table"
+                ]
+              }
+            ],
+            "enforced_on": [
+              "aws-lf"
+            ],
+            "columns": [
+              "emp_id",
+              "manager_id",
+              "department",
+              "title"
+            ]
+          },
+          {
+            "resource": "Gateway::\"crm\"",
+            "resource_type": "Gateway",
+            "actions": [
+              {
+                "action": "crm___issue_refund",
+                "by": [
+                  "A2.finance"
+                ]
+              }
+            ],
+            "enforced_on": [
+              "aws-agentcore"
+            ],
+            "conditions": "0.0 < context.input.amount <= 10000.0"
+          }
+        ]
+      },
+      {
+        "principal": "User::\"hr_partner\"",
+        "grants": [
+          {
+            "resource": "Table::\"hr.org_chart\"",
+            "resource_type": "Table",
+            "actions": [
+              {
+                "action": "read",
+                "by": [
+                  "P2.table",
+                  "P1.table"
+                ]
+              },
+              {
+                "action": "describe",
+                "by": [
+                  "P2.table",
+                  "P1.table"
+                ]
+              }
+            ],
+            "enforced_on": [
+              "aws-lf"
+            ],
+            "columns": [
+              "emp_id",
+              "manager_id",
+              "department",
+              "title"
+            ]
+          },
+          {
+            "resource": "Table::\"hr.employees\"",
+            "resource_type": "Table",
+            "actions": [
+              {
+                "action": "read",
+                "by": [
+                  "P1.table"
+                ]
+              },
+              {
+                "action": "describe",
+                "by": [
+                  "P1.table"
+                ]
+              }
+            ],
+            "enforced_on": [
+              "aws-lf"
+            ],
+            "columns": [
+              "emp_id",
+              "full_name",
+              "national_id",
+              "department",
+              "salary"
+            ]
+          }
+        ]
+      },
+      {
+        "principal": "User::\"data_engineer\"",
+        "grants": [
+          {
+            "resource": "Table::\"sales.orders\"",
+            "resource_type": "Table",
+            "actions": [
+              {
+                "action": "read",
+                "by": [
+                  "P1.table"
+                ]
+              },
+              {
+                "action": "describe",
+                "by": [
+                  "P1.table"
+                ]
+              },
+              {
+                "action": "write",
+                "by": [
+                  "P5"
+                ]
+              }
+            ],
+            "enforced_on": [
+              "aws-lf"
+            ],
+            "columns": [
+              "order_id",
+              "customer_id",
+              "amount",
+              "region",
+              "order_date"
+            ]
+          },
+          {
+            "resource": "Table::\"finance.revenue_summary\"",
+            "resource_type": "Table",
+            "actions": [
+              {
+                "action": "read",
+                "by": [
+                  "P1.table"
+                ]
+              },
+              {
+                "action": "describe",
+                "by": [
+                  "P1.table"
+                ]
+              },
+              {
+                "action": "write",
+                "by": [
+                  "P5"
+                ]
+              }
+            ],
+            "enforced_on": [
+              "aws-lf"
+            ],
+            "columns": [
+              "period",
+              "region",
+              "revenue"
+            ]
+          },
+          {
+            "resource": "Table::\"hr.org_chart\"",
+            "resource_type": "Table",
+            "actions": [
+              {
+                "action": "read",
+                "by": [
+                  "P2.table",
+                  "P1.table"
+                ]
+              },
+              {
+                "action": "describe",
+                "by": [
+                  "P1.table",
+                  "P2.table"
+                ]
+              },
+              {
+                "action": "write",
+                "by": [
+                  "P5"
+                ]
+              }
+            ],
+            "enforced_on": [
+              "aws-lf"
+            ],
+            "columns": [
+              "emp_id",
+              "manager_id",
+              "department",
+              "title"
+            ]
+          }
+        ]
+      },
+      {
+        "principal": "User::\"employee_viewer\"",
+        "grants": [
+          {
+            "resource": "Table::\"hr.org_chart\"",
+            "resource_type": "Table",
+            "actions": [
+              {
+                "action": "read",
+                "by": [
+                  "P2.table"
+                ]
+              },
+              {
+                "action": "describe",
+                "by": [
+                  "P2.table"
+                ]
+              }
+            ],
+            "enforced_on": [
+              "aws-lf"
+            ],
+            "columns": [
+              "emp_id",
+              "manager_id",
+              "department",
+              "title"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "findings": [
+    {
+      "id": "F-redundant-P7",
+      "rule_id": "verify/redundant-rule",
+      "level": "note",
+      "message": "P7 is redundant: removing it does not change any decision. Kept as defence in depth.",
+      "location": {
+        "path": "spikes/policy-language/cedar/policy/policies.cedar",
+        "start_line": 91,
+        "end_line": 92
+      },
+      "property": "H1"
+    },
+    {
+      "id": "F-redundant-A3",
+      "rule_id": "verify/redundant-rule",
+      "level": "note",
+      "message": "A3 is redundant: removing it does not change any decision. Kept as defence in depth.",
+      "location": {
+        "path": "spikes/policy-language/cedar/policy/policies.cedar",
+        "start_line": 148,
+        "end_line": 149
+      },
+      "property": "H1"
+    },
+    {
+      "id": "F-redundant-P6.agent",
+      "rule_id": "verify/redundant-rule",
+      "level": "note",
+      "message": "P6.agent is redundant: removing it does not change any decision. Kept as defence in depth.",
+      "location": {
+        "path": "spikes/policy-language/cedar/policy/policies.cedar",
+        "start_line": 153,
+        "end_line": 155
+      },
+      "property": "H1"
+    },
+    {
+      "id": "F-untranslatable-A1",
+      "rule_id": "translate/untranslatable",
+      "level": "warning",
+      "message": "A1 is not enforced on gcp-agent-gateway: condition on end-user attributes (A0); option #8a: accept gap",
+      "location": {
+        "path": "spikes/policy-language/cedar/policy/policies.cedar",
+        "start_line": 104,
+        "end_line": 115
+      },
+      "target": "gcp-agent-gateway",
+      "hole_class": "8c.16"
+    },
+    {
+      "id": "F-untranslatable-A2.sales",
+      "rule_id": "translate/untranslatable",
+      "level": "warning",
+      "message": "A2.sales is not enforced on gcp-agent-gateway: condition on tool-argument values (and end user); UAP CEL has no argument attributes",
+      "location": {
+        "path": "spikes/policy-language/cedar/policy/policies.cedar",
+        "start_line": 118,
+        "end_line": 130
+      },
+      "target": "gcp-agent-gateway",
+      "hole_class": "8c.16"
+    },
+    {
+      "id": "F-untranslatable-A2.finance",
+      "rule_id": "translate/untranslatable",
+      "level": "warning",
+      "message": "A2.finance is not enforced on gcp-agent-gateway: condition on tool-argument values (and end user); UAP CEL has no argument attributes",
+      "location": {
+        "path": "spikes/policy-language/cedar/policy/policies.cedar",
+        "start_line": 133,
+        "end_line": 145
+      },
+      "target": "gcp-agent-gateway",
+      "hole_class": "8c.16"
+    },
+    {
+      "id": "F-untranslatable-P6.agent",
+      "rule_id": "translate/untranslatable",
+      "level": "warning",
+      "message": "P6.agent is not enforced on gcp-agent-gateway: condition on end user; Google egress sees only the agent identity",
+      "location": {
+        "path": "spikes/policy-language/cedar/policy/policies.cedar",
+        "start_line": 153,
+        "end_line": 155
+      },
+      "target": "gcp-agent-gateway",
+      "hole_class": "8c.16"
+    },
+    {
+      "id": "F-assurance-I6.gcp-agent-gateway",
+      "rule_id": "verify/insufficient-assurance",
+      "level": "error",
+      "message": "I6.gcp-agent-gateway reached exhaustive assurance; proof is required.",
+      "target": "gcp-agent-gateway",
+      "property": "I6.gcp-agent-gateway"
+    }
+  ],
+  "proof_artifacts": [
+    {
+      "id": "pa-lf-model",
+      "kind": "derived-policy",
+      "path": "spikes/policy-language/cedar/results/generated/lf_model.cedar",
+      "sha256": "7cd387199b3d398e6b730a5cd02bc321f7593c8b47cfbf45184b3d5a47cc3f2a",
+      "property": "I6.aws-lf"
+    },
+    {
+      "id": "pa-lf-bindings",
+      "kind": "derived-policy",
+      "path": "spikes/policy-language/cedar/results/generated/lf_bindings.cedar",
+      "sha256": "fa1f85e97b17cdb6c1bad5a5dcb36e197843df2594375758d88fc47a9199ea29",
+      "property": "I6.aws-lf"
+    },
+    {
+      "id": "pa-ac-assumptions",
+      "kind": "derived-policy",
+      "path": "spikes/policy-language/cedar/results/generated/agentcore_plus_assumptions.cedar",
+      "sha256": "f77745dbc0d52a411bfff4ad8924d8227d15ec9b11375ff78bcaeec04aa8a909",
+      "property": "I6.aws-agentcore"
+    },
+    {
+      "id": "pa-ac-bridge",
+      "kind": "derived-policy",
+      "path": "spikes/policy-language/cedar/results/generated/agentcore_bridge.cedarschema",
+      "sha256": "d3a702feac5db9ca6fe33ef25a8b21f484bdf8624be59908bcb0f5e4dccf28fc",
+      "property": "I6.aws-agentcore"
+    },
+    {
+      "id": "pa-ac-source",
+      "kind": "derived-policy",
+      "path": "spikes/policy-language/cedar/results/generated/source_agent_in_bridge.cedar",
+      "sha256": "729e0e124e21837477485c9c38233501e5d30f32ed5dbdb1d7923c6c140663ca",
+      "property": "I6.aws-agentcore"
+    },
+    {
+      "id": "pa-i3-residual",
+      "kind": "derived-policy",
+      "path": "spikes/policy-language/cedar/results/generated/I3_residual.cedar",
+      "sha256": "ca3e512aff903cc196390be1bf77e1283959a78e292fbf773087d7f77d053441",
+      "property": "I3"
+    }
+  ],
+  "waivers": []
+}
