@@ -1,0 +1,6 @@
+# project-local tool installs and downloads
+.tools/
+# generated outputs (re-create with ./run_all.sh)
+out/
+__pycache__/
+*.pyc

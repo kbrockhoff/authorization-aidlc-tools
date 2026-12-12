@@ -1,0 +1,409 @@
+resources:
+  sales.orders:
+    kind: table
+    id: sales.orders
+    attr:
+      domain: sales
+      classification: internal
+      row_filtered: true
+  sales.orders.order_id:
+    kind: column
+    id: sales.orders.order_id
+    attr:
+      domain: sales
+      classification: internal
+      pii: false
+  sales.orders.customer_id:
+    kind: column
+    id: sales.orders.customer_id
+    attr:
+      domain: sales
+      classification: internal
+      pii: false
+  sales.orders.amount:
+    kind: column
+    id: sales.orders.amount
+    attr:
+      domain: sales
+      classification: internal
+      pii: false
+  sales.orders.region:
+    kind: column
+    id: sales.orders.region
+    attr:
+      domain: sales
+      classification: internal
+      pii: false
+  sales.orders.order_date:
+    kind: column
+    id: sales.orders.order_date
+    attr:
+      domain: sales
+      classification: internal
+      pii: false
+  sales.orders#US:
+    kind: row
+    id: sales.orders#US
+    attr:
+      domain: sales
+      classification: internal
+      row_filtered: true
+      region: US
+  sales.orders#EU:
+    kind: row
+    id: sales.orders#EU
+    attr:
+      domain: sales
+      classification: internal
+      row_filtered: true
+      region: EU
+  sales.orders#APAC:
+    kind: row
+    id: sales.orders#APAC
+    attr:
+      domain: sales
+      classification: internal
+      row_filtered: true
+      region: APAC
+  sales.customers:
+    kind: table
+    id: sales.customers
+    attr:
+      domain: sales
+      classification: confidential
+      row_filtered: true
+  sales.customers.customer_id:
+    kind: column
+    id: sales.customers.customer_id
+    attr:
+      domain: sales
+      classification: confidential
+      pii: false
+  sales.customers.full_name:
+    kind: column
+    id: sales.customers.full_name
+    attr:
+      domain: sales
+      classification: confidential
+      pii: true
+  sales.customers.email:
+    kind: column
+    id: sales.customers.email
+    attr:
+      domain: sales
+      classification: confidential
+      pii: true
+  sales.customers.region:
+    kind: column
+    id: sales.customers.region
+    attr:
+      domain: sales
+      classification: confidential
+      pii: false
+  sales.customers.segment:
+    kind: column
+    id: sales.customers.segment
+    attr:
+      domain: sales
+      classification: confidential
+      pii: false
+  sales.customers#US:
+    kind: row
+    id: sales.customers#US
+    attr:
+      domain: sales
+      classification: confidential
+      row_filtered: true
+      region: US
+  sales.customers#EU:
+    kind: row
+    id: sales.customers#EU
+    attr:
+      domain: sales
+      classification: confidential
+      row_filtered: true
+      region: EU
+  sales.customers#APAC:
+    kind: row
+    id: sales.customers#APAC
+    attr:
+      domain: sales
+      classification: confidential
+      row_filtered: true
+      region: APAC
+  finance.revenue_summary:
+    kind: table
+    id: finance.revenue_summary
+    attr:
+      domain: finance
+      classification: internal
+      row_filtered: false
+  finance.ledger:
+    kind: table
+    id: finance.ledger
+    attr:
+      domain: finance
+      classification: confidential
+      row_filtered: false
+  finance.ledger.entry_id:
+    kind: column
+    id: finance.ledger.entry_id
+    attr:
+      domain: finance
+      classification: confidential
+      pii: false
+  finance.ledger.account:
+    kind: column
+    id: finance.ledger.account
+    attr:
+      domain: finance
+      classification: confidential
+      pii: false
+  finance.ledger.amount:
+    kind: column
+    id: finance.ledger.amount
+    attr:
+      domain: finance
+      classification: confidential
+      pii: false
+  finance.ledger.memo:
+    kind: column
+    id: finance.ledger.memo
+    attr:
+      domain: finance
+      classification: confidential
+      pii: false
+  hr.employees:
+    kind: table
+    id: hr.employees
+    attr:
+      domain: hr
+      classification: confidential
+      row_filtered: false
+  hr.employees.emp_id:
+    kind: column
+    id: hr.employees.emp_id
+    attr:
+      domain: hr
+      classification: confidential
+      pii: false
+  hr.employees.full_name:
+    kind: column
+    id: hr.employees.full_name
+    attr:
+      domain: hr
+      classification: confidential
+      pii: true
+  hr.employees.national_id:
+    kind: column
+    id: hr.employees.national_id
+    attr:
+      domain: hr
+      classification: confidential
+      pii: true
+  hr.employees.department:
+    kind: column
+    id: hr.employees.department
+    attr:
+      domain: hr
+      classification: confidential
+      pii: false
+  hr.employees.salary:
+    kind: column
+    id: hr.employees.salary
+    attr:
+      domain: hr
+      classification: confidential
+      pii: true
+  hr.org_chart:
+    kind: table
+    id: hr.org_chart
+    attr:
+      domain: hr
+      classification: public
+      row_filtered: false
+  hr.org_chart.emp_id:
+    kind: column
+    id: hr.org_chart.emp_id
+    attr:
+      domain: hr
+      classification: public
+      pii: false
+  hr.org_chart.manager_id:
+    kind: column
+    id: hr.org_chart.manager_id
+    attr:
+      domain: hr
+      classification: public
+      pii: false
+  hr.org_chart.department:
+    kind: column
+    id: hr.org_chart.department
+    attr:
+      domain: hr
+      classification: public
+      pii: false
+  hr.org_chart.title:
+    kind: column
+    id: hr.org_chart.title
+    attr:
+      domain: hr
+      classification: public
+      pii: false
+  finance.revenue_summary.period:
+    kind: column
+    id: finance.revenue_summary.period
+    attr:
+      domain: finance
+      classification: internal
+      pii: false
+  finance.revenue_summary.region:
+    kind: column
+    id: finance.revenue_summary.region
+    attr:
+      domain: finance
+      classification: internal
+      pii: false
+  finance.revenue_summary.revenue:
+    kind: column
+    id: finance.revenue_summary.revenue
+    attr:
+      domain: finance
+      classification: internal
+      pii: false
+  T-001:crm.lookup_customer:
+    kind: mcp_tool
+    id: crm.lookup_customer
+    attr:
+      server: crm
+      agent: sales_assistant
+      annotations:
+        read_only_hint: true
+        destructive_hint: false
+      input:
+        customer_id: C-100
+  T-002:crm.lookup_customer:
+    kind: mcp_tool
+    id: crm.lookup_customer
+    attr:
+      server: crm
+      agent: sales_assistant
+      annotations:
+        read_only_hint: true
+        destructive_hint: false
+      input:
+        customer_id: C-100
+  T-003:crm.lookup_customer:
+    kind: mcp_tool
+    id: crm.lookup_customer
+    attr:
+      server: crm
+      agent: sales_assistant
+      annotations:
+        read_only_hint: true
+        destructive_hint: false
+      input:
+        customer_id: C-100
+  T-010:crm.issue_refund:
+    kind: mcp_tool
+    id: crm.issue_refund
+    attr:
+      server: crm
+      agent: sales_assistant
+      annotations:
+        read_only_hint: false
+        destructive_hint: false
+      input:
+        order_id: O-1
+        amount: 500
+  T-011:crm.issue_refund:
+    kind: mcp_tool
+    id: crm.issue_refund
+    attr:
+      server: crm
+      agent: sales_assistant
+      annotations:
+        read_only_hint: false
+        destructive_hint: false
+      input:
+        order_id: O-1
+        amount: 500.01
+  T-012:crm.issue_refund:
+    kind: mcp_tool
+    id: crm.issue_refund
+    attr:
+      server: crm
+      agent: sales_assistant
+      annotations:
+        read_only_hint: false
+        destructive_hint: false
+      input:
+        order_id: O-1
+        amount: 9999
+  T-013:crm.issue_refund:
+    kind: mcp_tool
+    id: crm.issue_refund
+    attr:
+      server: crm
+      agent: sales_assistant
+      annotations:
+        read_only_hint: false
+        destructive_hint: false
+      input:
+        order_id: O-1
+        amount: 10001
+  T-014:crm.issue_refund:
+    kind: mcp_tool
+    id: crm.issue_refund
+    attr:
+      server: crm
+      agent: sales_assistant
+      annotations:
+        read_only_hint: false
+        destructive_hint: false
+      input:
+        order_id: O-1
+        amount: 10
+  T-015:crm.issue_refund:
+    kind: mcp_tool
+    id: crm.issue_refund
+    attr:
+      server: crm
+      agent: sales_assistant
+      annotations:
+        read_only_hint: false
+        destructive_hint: false
+      input:
+        order_id: O-1
+  T-020:crm.delete_customer:
+    kind: mcp_tool
+    id: crm.delete_customer
+    attr:
+      server: crm
+      agent: sales_assistant
+      annotations:
+        read_only_hint: false
+        destructive_hint: true
+      input:
+        customer_id: C-100
+  T-021:crm.delete_customer:
+    kind: mcp_tool
+    id: crm.delete_customer
+    attr:
+      server: crm
+      agent: sales_assistant
+      annotations:
+        read_only_hint: false
+        destructive_hint: true
+      input:
+        customer_id: C-100
+  T-030:crm.export_all_customers:
+    kind: mcp_tool
+    id: crm.export_all_customers
+    attr:
+      server: crm
+      agent: sales_assistant
+      annotations:
+        read_only_hint: true
+        destructive_hint: false
+      input: {}

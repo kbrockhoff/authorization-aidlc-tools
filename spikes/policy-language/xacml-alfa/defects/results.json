@@ -1,0 +1,1649 @@
+{
+  "X1a": {
+    "description": "Remove the contractor exception P6",
+    "invariants_refuted": [
+      {
+        "id": "I2-direct",
+        "counterexample": {
+          "request": {
+            "actionId": [
+              "describe"
+            ],
+            "classRank": [
+              2
+            ],
+            "clearanceRank": [
+              2
+            ],
+            "domain": [
+              ""
+            ],
+            "domains": [
+              "ALL",
+              "EU",
+              "US",
+              "alter",
+              "column",
+              "contractor",
+              "crm.issue_refund",
+              "crm.lookup_customer",
+              "describe",
+              "drop",
+              "finance",
+              "finance_analyst",
+              "grant",
+              "hr",
+              "invoke",
+              "manage_tags",
+              "read",
+              "sales",
+              "sales_analyst_eu",
+              "sales_analyst_us",
+              "sales_assistant",
+              "table",
+              "tool",
+              "write"
+            ],
+            "employment": [
+              "contractor"
+            ],
+            "regions": [],
+            "resourceType": [
+              "table"
+            ],
+            "rowRegion": [
+              ""
+            ]
+          }
+        },
+        "snapshot_counterexample": {
+          "request": {
+            "actionId": [
+              "read"
+            ],
+            "canWrite": [
+              false
+            ],
+            "classRank": [
+              2
+            ],
+            "clearanceRank": [
+              2
+            ],
+            "domain": [
+              "sales"
+            ],
+            "domains": [
+              "sales"
+            ],
+            "employment": [
+              "contractor"
+            ],
+            "pii": [
+              false
+            ],
+            "piiAccess": [
+              false
+            ],
+            "regions": [
+              "US"
+            ],
+            "resourceId": [
+              "sales.customers.segment"
+            ],
+            "resourceType": [
+              "column"
+            ],
+            "role": [
+              "sales_contractor"
+            ]
+          }
+        }
+      }
+    ],
+    "invariants_unknown": [],
+    "expected_cases_failing": [
+      "D-011: decision allow != deny",
+      "D-012: decision allow != deny"
+    ],
+    "access_diff": {
+      "gains": {
+        "exists": true,
+        "seconds": 0.005,
+        "counterexample": {
+          "actionId": [
+            "describe"
+          ],
+          "canWrite": [
+            true
+          ],
+          "classRank": [
+            2
+          ],
+          "clearanceRank": [
+            2
+          ],
+          "domain": [
+            "ALL"
+          ],
+          "domains": [
+            "ALL",
+            "EU",
+            "US",
+            "alter",
+            "column",
+            "contractor",
+            "crm.issue_refund",
+            "crm.lookup_customer",
+            "describe",
+            "drop",
+            "finance",
+            "finance_analyst",
+            "grant",
+            "hr",
+            "invoke",
+            "manage_tags",
+            "read",
+            "sales",
+            "sales_analyst_eu",
+            "sales_analyst_us",
+            "sales_assistant",
+            "table",
+            "tool",
+            "write"
+          ],
+          "regions": [],
+          "resourceType": [
+            "column"
+          ],
+          "rowRegion": [
+            "ALL"
+          ]
+        },
+        "snapshot_counterexample": {
+          "actionId": [
+            "describe"
+          ],
+          "canWrite": [
+            false
+          ],
+          "classRank": [
+            2
+          ],
+          "clearanceRank": [
+            2
+          ],
+          "domain": [
+            "sales"
+          ],
+          "domains": [
+            "sales"
+          ],
+          "employment": [
+            "contractor"
+          ],
+          "piiAccess": [
+            false
+          ],
+          "regions": [
+            "US"
+          ],
+          "resourceId": [
+            "sales.customers"
+          ],
+          "resourceType": [
+            "table"
+          ],
+          "role": [
+            "sales_contractor"
+          ],
+          "rowRegion": [
+            "hr"
+          ]
+        }
+      },
+      "losses": {
+        "exists": false,
+        "seconds": 0.003
+      }
+    },
+    "detected": true,
+    "seconds": 0.68
+  },
+  "X1b": {
+    "description": "Apply P6 only to read (not describe)",
+    "invariants_refuted": [
+      {
+        "id": "I2-direct",
+        "counterexample": {
+          "request": {
+            "actionId": [
+              "describe"
+            ],
+            "classRank": [
+              2
+            ],
+            "clearanceRank": [
+              2
+            ],
+            "domain": [
+              ""
+            ],
+            "domains": [
+              "ALL",
+              "EU",
+              "US",
+              "alter",
+              "column",
+              "contractor",
+              "crm.issue_refund",
+              "crm.lookup_customer",
+              "describe",
+              "drop",
+              "finance",
+              "finance_analyst",
+              "grant",
+              "hr",
+              "invoke",
+              "manage_tags",
+              "read",
+              "sales",
+              "sales_analyst_eu",
+              "sales_analyst_us",
+              "sales_assistant",
+              "table",
+              "tool",
+              "write"
+            ],
+            "employment": [
+              "contractor"
+            ],
+            "regions": [],
+            "resourceType": [
+              "column"
+            ],
+            "rowRegion": [
+              "ALL"
+            ]
+          }
+        },
+        "snapshot_counterexample": {
+          "request": {
+            "actionId": [
+              "describe"
+            ],
+            "canWrite": [
+              false
+            ],
+            "classRank": [
+              2
+            ],
+            "clearanceRank": [
+              2
+            ],
+            "domain": [
+              "sales"
+            ],
+            "domains": [
+              "sales"
+            ],
+            "employment": [
+              "contractor"
+            ],
+            "pii": [
+              false
+            ],
+            "piiAccess": [
+              false
+            ],
+            "regions": [
+              "US"
+            ],
+            "resourceId": [
+              "sales.customers.customer_id"
+            ],
+            "resourceType": [
+              "column"
+            ],
+            "role": [
+              "sales_contractor"
+            ]
+          }
+        }
+      }
+    ],
+    "invariants_unknown": [],
+    "expected_cases_failing": [
+      "D-012: decision allow != deny"
+    ],
+    "access_diff": {
+      "gains": {
+        "exists": true,
+        "seconds": 0.005,
+        "counterexample": {
+          "actionId": [
+            "describe"
+          ],
+          "canWrite": [
+            true
+          ],
+          "classRank": [
+            2
+          ],
+          "clearanceRank": [
+            2
+          ],
+          "domain": [
+            "ALL"
+          ],
+          "domains": [
+            "ALL",
+            "EU",
+            "US",
+            "alter",
+            "column",
+            "contractor",
+            "crm.issue_refund",
+            "crm.lookup_customer",
+            "describe",
+            "drop",
+            "finance",
+            "finance_analyst",
+            "grant",
+            "hr",
+            "invoke",
+            "manage_tags",
+            "read",
+            "sales",
+            "sales_analyst_eu",
+            "sales_analyst_us",
+            "sales_assistant",
+            "table",
+            "tool",
+            "write"
+          ],
+          "regions": [],
+          "resourceType": [
+            "column"
+          ],
+          "rowRegion": [
+            "ALL"
+          ]
+        },
+        "snapshot_counterexample": {
+          "actionId": [
+            "describe"
+          ],
+          "canWrite": [
+            false
+          ],
+          "classRank": [
+            2
+          ],
+          "clearanceRank": [
+            2
+          ],
+          "domain": [
+            "sales"
+          ],
+          "domains": [
+            "sales"
+          ],
+          "employment": [
+            "contractor"
+          ],
+          "piiAccess": [
+            false
+          ],
+          "regions": [
+            "US"
+          ],
+          "resourceId": [
+            "sales.customers"
+          ],
+          "resourceType": [
+            "table"
+          ],
+          "role": [
+            "sales_contractor"
+          ],
+          "rowRegion": [
+            "EU"
+          ]
+        }
+      },
+      "losses": {
+        "exists": false,
+        "seconds": 0.004
+      }
+    },
+    "detected": true,
+    "seconds": 0.69
+  },
+  "X2": {
+    "description": "P1 clearance comparison dropped (any clearance)",
+    "invariants_refuted": [],
+    "invariants_unknown": [],
+    "expected_cases_failing": [
+      "D-052: decision allow != deny"
+    ],
+    "access_diff": {
+      "gains": {
+        "exists": true,
+        "seconds": 0.005,
+        "counterexample": {
+          "actionId": [
+            "read"
+          ],
+          "canWrite": [
+            true
+          ],
+          "domain": [
+            "ALL"
+          ],
+          "domains": [
+            "ALL",
+            "EU",
+            "US",
+            "alter",
+            "column",
+            "contractor",
+            "crm.issue_refund",
+            "crm.lookup_customer",
+            "describe",
+            "drop",
+            "finance",
+            "finance_analyst",
+            "grant",
+            "hr",
+            "invoke",
+            "manage_tags",
+            "read",
+            "sales_analyst_eu",
+            "sales_analyst_us",
+            "sales_assistant",
+            "table",
+            "tool",
+            "write"
+          ],
+          "regions": [
+            "ALL",
+            "EU",
+            "US",
+            "alter",
+            "column",
+            "contractor",
+            "crm.issue_refund",
+            "crm.lookup_customer",
+            "describe",
+            "drop",
+            "finance",
+            "finance_analyst",
+            "grant",
+            "hr",
+            "invoke",
+            "manage_tags",
+            "read",
+            "sales",
+            "sales_analyst_eu",
+            "sales_analyst_us",
+            "sales_assistant",
+            "table",
+            "tool",
+            "write"
+          ],
+          "resourceType": [
+            "table"
+          ],
+          "rowRegion": [
+            "sales"
+          ]
+        },
+        "snapshot_counterexample": {
+          "actionId": [
+            "read"
+          ],
+          "canWrite": [
+            true
+          ],
+          "classRank": [
+            2
+          ],
+          "clearanceRank": [
+            1
+          ],
+          "domain": [
+            "finance"
+          ],
+          "domains": [
+            "finance",
+            "hr",
+            "sales"
+          ],
+          "employment": [
+            "employee"
+          ],
+          "piiAccess": [
+            false
+          ],
+          "regions": [
+            "ALL"
+          ],
+          "resourceId": [
+            "finance.ledger"
+          ],
+          "resourceType": [
+            "table"
+          ],
+          "role": [
+            "data_engineer"
+          ]
+        }
+      },
+      "losses": {
+        "exists": false,
+        "seconds": 0.003
+      }
+    },
+    "detected": true,
+    "seconds": 0.66
+  },
+  "X3": {
+    "description": "Add permit: agents may invoke any crm.* tool for sales roles",
+    "invariants_refuted": [
+      {
+        "id": "I2-agent",
+        "counterexample": {
+          "request": {
+            "actionId": [
+              "invoke"
+            ],
+            "agentId": [
+              "sales_assistant"
+            ],
+            "domains": [
+              "ALL",
+              "EU",
+              "US",
+              "alter",
+              "column",
+              "contractor",
+              "crm.",
+              "crm.issue_refund",
+              "crm.lookup_customer",
+              "describe",
+              "drop",
+              "finance",
+              "finance_analyst",
+              "grant",
+              "hr",
+              "invoke",
+              "manage_tags",
+              "read",
+              "sales",
+              "sales_analyst_eu",
+              "sales_analyst_us",
+              "sales_assistant",
+              "table",
+              "tool",
+              "write"
+            ],
+            "employment": [
+              "contractor"
+            ],
+            "regions": [],
+            "resourceType": [
+              "tool"
+            ],
+            "toolName": [
+              "crm.lookup_customer"
+            ]
+          }
+        },
+        "snapshot_counterexample": {
+          "request": {
+            "actionId": [
+              "invoke"
+            ],
+            "agentId": [
+              "sales_assistant"
+            ],
+            "canWrite": [
+              false
+            ],
+            "clearanceRank": [
+              2
+            ],
+            "destructiveHint": [
+              false
+            ],
+            "domains": [
+              "sales"
+            ],
+            "employment": [
+              "contractor"
+            ],
+            "piiAccess": [
+              false
+            ],
+            "regions": [
+              "US"
+            ],
+            "resourceId": [
+              "crm.lookup_customer"
+            ],
+            "resourceType": [
+              "tool"
+            ],
+            "role": [
+              "sales_contractor"
+            ],
+            "toolName": [
+              "crm.lookup_customer"
+            ]
+          }
+        }
+      },
+      {
+        "id": "I3-lookup",
+        "counterexample": {
+          "agent_request": {
+            "actionId": [
+              "invoke"
+            ],
+            "agentId": [
+              "sales_assistant"
+            ],
+            "domains": [
+              "ALL",
+              "EU",
+              "US",
+              "alter",
+              "column",
+              "contractor",
+              "crm.",
+              "crm.issue_refund",
+              "crm.lookup_customer",
+              "describe",
+              "drop",
+              "finance",
+              "finance_analyst",
+              "grant",
+              "hr",
+              "invoke",
+              "manage_tags",
+              "read",
+              "sales",
+              "sales_analyst_eu",
+              "sales_analyst_us",
+              "sales_assistant",
+              "table",
+              "tool",
+              "write"
+            ],
+            "regions": [],
+            "resourceType": [
+              "tool"
+            ],
+            "toolName": [
+              "crm.lookup_customer"
+            ]
+          },
+          "direct_request": {
+            "actionId": [
+              "read"
+            ],
+            "classRank": [
+              2
+            ],
+            "domain": [
+              "sales"
+            ],
+            "resourceId": [
+              "sales.customers"
+            ],
+            "resourceType": [
+              "table"
+            ]
+          }
+        },
+        "snapshot_counterexample": {
+          "agent_request": {
+            "actionId": [
+              "invoke"
+            ],
+            "agentId": [
+              "sales_assistant"
+            ],
+            "canWrite": [
+              false
+            ],
+            "clearanceRank": [
+              2
+            ],
+            "destructiveHint": [
+              false
+            ],
+            "domains": [
+              "sales"
+            ],
+            "employment": [
+              "contractor"
+            ],
+            "piiAccess": [
+              false
+            ],
+            "regions": [
+              "US"
+            ],
+            "resourceId": [
+              "crm.lookup_customer"
+            ],
+            "resourceType": [
+              "tool"
+            ],
+            "role": [
+              "sales_contractor"
+            ],
+            "toolName": [
+              "crm.lookup_customer"
+            ]
+          },
+          "direct_request": {
+            "actionId": [
+              "read"
+            ],
+            "classRank": [
+              2
+            ],
+            "domain": [
+              "sales"
+            ],
+            "resourceId": [
+              "sales.customers"
+            ],
+            "resourceType": [
+              "table"
+            ]
+          }
+        }
+      },
+      {
+        "id": "I3-refund",
+        "counterexample": {
+          "request": {
+            "actionId": [
+              "invoke"
+            ],
+            "agentId": [
+              "sales_assistant"
+            ],
+            "domains": [
+              "ALL",
+              "EU",
+              "US",
+              "alter",
+              "column",
+              "contractor",
+              "crm.",
+              "crm.issue_refund",
+              "crm.lookup_customer",
+              "describe",
+              "drop",
+              "finance",
+              "finance_analyst",
+              "grant",
+              "hr",
+              "invoke",
+              "manage_tags",
+              "read",
+              "sales",
+              "sales_analyst_eu",
+              "sales_analyst_us",
+              "sales_assistant",
+              "table",
+              "tool",
+              "write"
+            ],
+            "regions": [],
+            "resourceType": [
+              "tool"
+            ],
+            "toolName": [
+              "crm.issue_refund"
+            ]
+          }
+        },
+        "snapshot_counterexample": {
+          "request": {
+            "actionId": [
+              "invoke"
+            ],
+            "agentId": [
+              "sales_assistant"
+            ],
+            "canWrite": [
+              false
+            ],
+            "clearanceRank": [
+              2
+            ],
+            "destructiveHint": [
+              false
+            ],
+            "domains": [
+              "sales"
+            ],
+            "employment": [
+              "contractor"
+            ],
+            "piiAccess": [
+              false
+            ],
+            "regions": [
+              "US"
+            ],
+            "resourceId": [
+              "crm.issue_refund"
+            ],
+            "resourceType": [
+              "tool"
+            ],
+            "role": [
+              "sales_contractor"
+            ],
+            "toolName": [
+              "crm.issue_refund"
+            ]
+          }
+        }
+      },
+      {
+        "id": "I3-closed",
+        "counterexample": {
+          "request": {
+            "actionId": [
+              "invoke"
+            ],
+            "agentId": [
+              "sales_assistant"
+            ],
+            "domains": [
+              "ALL",
+              "EU",
+              "US",
+              "alter",
+              "column",
+              "contractor",
+              "crm.",
+              "crm.issue_refund",
+              "crm.lookup_customer",
+              "describe",
+              "drop",
+              "finance",
+              "finance_analyst",
+              "grant",
+              "hr",
+              "invoke",
+              "manage_tags",
+              "read",
+              "sales",
+              "sales_analyst_eu",
+              "sales_analyst_us",
+              "sales_assistant",
+              "table",
+              "tool",
+              "write"
+            ],
+            "regions": [],
+            "resourceType": [
+              "tool"
+            ],
+            "toolName": [
+              "Concat(\"crm.\\u{2ffff}\", str.power(\"a\", 12))"
+            ]
+          }
+        },
+        "snapshot_counterexample": {
+          "request": {
+            "actionId": [
+              "invoke"
+            ],
+            "agentId": [
+              "sales_assistant"
+            ],
+            "canWrite": [
+              false
+            ],
+            "clearanceRank": [
+              2
+            ],
+            "domains": [
+              "sales"
+            ],
+            "employment": [
+              "contractor"
+            ],
+            "piiAccess": [
+              false
+            ],
+            "regions": [
+              "US"
+            ],
+            "resourceId": [
+              "crm.export_all_customers"
+            ],
+            "resourceType": [
+              "tool"
+            ],
+            "role": [
+              "sales_contractor"
+            ],
+            "toolName": [
+              "crm.export_all_customers"
+            ]
+          }
+        }
+      },
+      {
+        "id": "I4-open",
+        "counterexample": {
+          "request": {
+            "actionId": [
+              "invoke"
+            ],
+            "agentId": [
+              "sales_assistant"
+            ],
+            "domains": [
+              "ALL",
+              "EU",
+              "US",
+              "alter",
+              "column",
+              "contractor",
+              "crm.",
+              "crm.issue_refund",
+              "crm.lookup_customer",
+              "describe",
+              "drop",
+              "finance",
+              "finance_analyst",
+              "grant",
+              "hr",
+              "invoke",
+              "manage_tags",
+              "read",
+              "sales",
+              "sales_analyst_eu",
+              "sales_analyst_us",
+              "sales_assistant",
+              "table",
+              "tool",
+              "write"
+            ],
+            "regions": [],
+            "resourceType": [
+              "tool"
+            ],
+            "toolName": [
+              "crm."
+            ]
+          }
+        },
+        "snapshot_counterexample": {
+          "request": {
+            "actionId": [
+              "invoke"
+            ],
+            "agentId": [
+              "sales_assistant"
+            ],
+            "canWrite": [
+              true
+            ],
+            "clearanceRank": [
+              1
+            ],
+            "domains": [
+              "finance",
+              "hr",
+              "sales"
+            ],
+            "employment": [
+              "employee"
+            ],
+            "piiAccess": [
+              false
+            ],
+            "regions": [
+              "ALL"
+            ],
+            "resourceType": [
+              "tool"
+            ],
+            "role": [
+              "data_engineer"
+            ],
+            "toolName": [
+              "crm.export_all_customers"
+            ]
+          }
+        }
+      }
+    ],
+    "invariants_unknown": [],
+    "expected_cases_failing": [
+      "T-002: decision allow != deny",
+      "T-011: decision allow != deny",
+      "T-014: decision allow != deny",
+      "T-015: decision allow != deny",
+      "T-030: decision allow != deny"
+    ],
+    "access_diff": {
+      "gains": {
+        "exists": true,
+        "seconds": 0.003,
+        "counterexample": {
+          "actionId": [
+            "invoke"
+          ],
+          "agentId": [
+            "sales_assistant"
+          ],
+          "domains": [
+            "ALL",
+            "EU",
+            "US",
+            "alter",
+            "column",
+            "contractor",
+            "crm.",
+            "crm.issue_refund",
+            "crm.lookup_customer",
+            "describe",
+            "drop",
+            "finance",
+            "finance_analyst",
+            "grant",
+            "hr",
+            "invoke",
+            "manage_tags",
+            "read",
+            "sales",
+            "sales_analyst_eu",
+            "sales_analyst_us",
+            "sales_assistant",
+            "table",
+            "tool",
+            "write"
+          ],
+          "regions": [],
+          "resourceType": [
+            "tool"
+          ],
+          "toolName": [
+            "Concat(\"crm.\\u{2ffff}\", str.power(\"a\", 15))"
+          ]
+        },
+        "snapshot_counterexample": {
+          "actionId": [
+            "invoke"
+          ],
+          "agentId": [
+            "sales_assistant"
+          ],
+          "canWrite": [
+            false
+          ],
+          "clearanceRank": [
+            2
+          ],
+          "domains": [
+            "sales"
+          ],
+          "employment": [
+            "contractor"
+          ],
+          "piiAccess": [
+            false
+          ],
+          "regions": [
+            "US"
+          ],
+          "resourceId": [
+            "crm.export_all_customers"
+          ],
+          "resourceType": [
+            "tool"
+          ],
+          "role": [
+            "sales_contractor"
+          ],
+          "toolName": [
+            "crm.export_all_customers"
+          ]
+        }
+      },
+      "losses": {
+        "exists": false,
+        "seconds": 0.001
+      }
+    },
+    "detected": true,
+    "seconds": 0.75
+  },
+  "X4": {
+    "description": "Drop the amount bound from A2 for sales roles",
+    "invariants_refuted": [
+      {
+        "id": "I3-refund",
+        "counterexample": {
+          "request": {
+            "actionId": [
+              "invoke"
+            ],
+            "agentId": [
+              "sales_assistant"
+            ],
+            "domains": [],
+            "regions": [],
+            "resourceType": [
+              "tool"
+            ],
+            "role": [
+              "sales_analyst_us"
+            ],
+            "toolName": [
+              "crm.issue_refund"
+            ]
+          }
+        },
+        "snapshot_counterexample": {
+          "request": {
+            "actionId": [
+              "invoke"
+            ],
+            "agentId": [
+              "sales_assistant"
+            ],
+            "canWrite": [
+              false
+            ],
+            "clearanceRank": [
+              2
+            ],
+            "destructiveHint": [
+              false
+            ],
+            "domains": [
+              "sales"
+            ],
+            "employment": [
+              "employee"
+            ],
+            "piiAccess": [
+              false
+            ],
+            "regions": [
+              "EU"
+            ],
+            "resourceId": [
+              "crm.issue_refund"
+            ],
+            "resourceType": [
+              "tool"
+            ],
+            "role": [
+              "sales_analyst_eu"
+            ],
+            "toolName": [
+              "crm.issue_refund"
+            ]
+          }
+        }
+      }
+    ],
+    "invariants_unknown": [],
+    "expected_cases_failing": [
+      "T-011: decision allow != deny",
+      "T-015: decision allow != deny"
+    ],
+    "access_diff": {
+      "gains": {
+        "exists": true,
+        "seconds": 0.003,
+        "counterexample": {
+          "actionId": [
+            "invoke"
+          ],
+          "agentId": [
+            "sales_assistant"
+          ],
+          "domains": [
+            "ALL",
+            "EU",
+            "US",
+            "alter",
+            "column",
+            "contractor",
+            "crm.issue_refund",
+            "crm.lookup_customer",
+            "describe",
+            "drop",
+            "finance",
+            "finance_analyst",
+            "grant",
+            "hr",
+            "invoke",
+            "manage_tags",
+            "read",
+            "sales",
+            "sales_analyst_eu",
+            "sales_analyst_us",
+            "sales_assistant",
+            "table",
+            "tool",
+            "write"
+          ],
+          "employment": [
+            "contractor"
+          ],
+          "regions": [],
+          "resourceType": [
+            "tool"
+          ],
+          "role": [
+            "sales_analyst_eu"
+          ],
+          "toolName": [
+            "crm.issue_refund"
+          ]
+        },
+        "snapshot_counterexample": {
+          "actionId": [
+            "invoke"
+          ],
+          "agentId": [
+            "sales_assistant"
+          ],
+          "canWrite": [
+            false
+          ],
+          "clearanceRank": [
+            2
+          ],
+          "destructiveHint": [
+            false
+          ],
+          "domains": [
+            "sales"
+          ],
+          "employment": [
+            "employee"
+          ],
+          "piiAccess": [
+            false
+          ],
+          "regions": [
+            "US"
+          ],
+          "resourceId": [
+            "crm.issue_refund"
+          ],
+          "resourceType": [
+            "tool"
+          ],
+          "role": [
+            "sales_analyst_us"
+          ],
+          "toolName": [
+            "crm.issue_refund"
+          ]
+        }
+      },
+      "losses": {
+        "exists": false,
+        "seconds": 0.002
+      }
+    },
+    "detected": true,
+    "seconds": 0.67
+  },
+  "X6": {
+    "description": "lookup_customer permitted for any principal with sales in domains (ignores P6)",
+    "invariants_refuted": [
+      {
+        "id": "I2-agent",
+        "counterexample": {
+          "request": {
+            "actionId": [
+              "invoke"
+            ],
+            "agentId": [
+              "sales_assistant"
+            ],
+            "domains": [
+              "ALL",
+              "EU",
+              "US",
+              "alter",
+              "column",
+              "contractor",
+              "crm.issue_refund",
+              "crm.lookup_customer",
+              "describe",
+              "drop",
+              "finance",
+              "finance_analyst",
+              "grant",
+              "hr",
+              "invoke",
+              "manage_tags",
+              "read",
+              "sales",
+              "sales_analyst_eu",
+              "sales_analyst_us",
+              "sales_assistant",
+              "table",
+              "tool",
+              "write"
+            ],
+            "employment": [
+              "contractor"
+            ],
+            "regions": [],
+            "resourceType": [
+              "tool"
+            ],
+            "toolName": [
+              "crm.lookup_customer"
+            ]
+          }
+        },
+        "snapshot_counterexample": {
+          "request": {
+            "actionId": [
+              "invoke"
+            ],
+            "agentId": [
+              "sales_assistant"
+            ],
+            "canWrite": [
+              false
+            ],
+            "clearanceRank": [
+              2
+            ],
+            "destructiveHint": [
+              false
+            ],
+            "domains": [
+              "sales"
+            ],
+            "employment": [
+              "contractor"
+            ],
+            "piiAccess": [
+              false
+            ],
+            "regions": [
+              "US"
+            ],
+            "resourceId": [
+              "crm.lookup_customer"
+            ],
+            "resourceType": [
+              "tool"
+            ],
+            "role": [
+              "sales_contractor"
+            ],
+            "toolName": [
+              "crm.lookup_customer"
+            ]
+          }
+        }
+      },
+      {
+        "id": "I3-lookup",
+        "counterexample": {
+          "agent_request": {
+            "actionId": [
+              "invoke"
+            ],
+            "agentId": [
+              "sales_assistant"
+            ],
+            "domains": [
+              "ALL",
+              "EU",
+              "US",
+              "alter",
+              "column",
+              "contractor",
+              "crm.issue_refund",
+              "crm.lookup_customer",
+              "describe",
+              "drop",
+              "finance",
+              "finance_analyst",
+              "grant",
+              "hr",
+              "invoke",
+              "manage_tags",
+              "read",
+              "sales",
+              "sales_analyst_eu",
+              "sales_analyst_us",
+              "sales_assistant",
+              "table",
+              "tool",
+              "write"
+            ],
+            "regions": [],
+            "resourceType": [
+              "tool"
+            ],
+            "toolName": [
+              "crm.lookup_customer"
+            ]
+          },
+          "direct_request": {
+            "actionId": [
+              "read"
+            ],
+            "classRank": [
+              2
+            ],
+            "domain": [
+              "sales"
+            ],
+            "resourceId": [
+              "sales.customers"
+            ],
+            "resourceType": [
+              "table"
+            ]
+          }
+        },
+        "snapshot_counterexample": {
+          "agent_request": {
+            "actionId": [
+              "invoke"
+            ],
+            "agentId": [
+              "sales_assistant"
+            ],
+            "canWrite": [
+              false
+            ],
+            "clearanceRank": [
+              2
+            ],
+            "destructiveHint": [
+              false
+            ],
+            "domains": [
+              "sales"
+            ],
+            "employment": [
+              "contractor"
+            ],
+            "piiAccess": [
+              false
+            ],
+            "regions": [
+              "US"
+            ],
+            "resourceId": [
+              "crm.lookup_customer"
+            ],
+            "resourceType": [
+              "tool"
+            ],
+            "role": [
+              "sales_contractor"
+            ],
+            "toolName": [
+              "crm.lookup_customer"
+            ]
+          },
+          "direct_request": {
+            "actionId": [
+              "read"
+            ],
+            "classRank": [
+              2
+            ],
+            "domain": [
+              "sales"
+            ],
+            "resourceId": [
+              "sales.customers"
+            ],
+            "resourceType": [
+              "table"
+            ]
+          }
+        }
+      }
+    ],
+    "invariants_unknown": [],
+    "expected_cases_failing": [
+      "T-002: decision allow != deny"
+    ],
+    "access_diff": {
+      "gains": {
+        "exists": true,
+        "seconds": 0.003,
+        "counterexample": {
+          "actionId": [
+            "invoke"
+          ],
+          "agentId": [
+            "sales_assistant"
+          ],
+          "clearanceRank": [
+            1
+          ],
+          "domains": [
+            "ALL",
+            "EU",
+            "US",
+            "alter",
+            "column",
+            "contractor",
+            "crm.issue_refund",
+            "crm.lookup_customer",
+            "describe",
+            "drop",
+            "finance",
+            "finance_analyst",
+            "grant",
+            "hr",
+            "invoke",
+            "manage_tags",
+            "read",
+            "sales",
+            "sales_analyst_eu",
+            "sales_analyst_us",
+            "sales_assistant",
+            "table",
+            "tool",
+            "write"
+          ],
+          "regions": [],
+          "resourceType": [
+            "tool"
+          ],
+          "toolName": [
+            "crm.lookup_customer"
+          ]
+        },
+        "snapshot_counterexample": {
+          "actionId": [
+            "invoke"
+          ],
+          "agentId": [
+            "sales_assistant"
+          ],
+          "canWrite": [
+            true
+          ],
+          "clearanceRank": [
+            1
+          ],
+          "destructiveHint": [
+            false
+          ],
+          "domains": [
+            "finance",
+            "hr",
+            "sales"
+          ],
+          "employment": [
+            "employee"
+          ],
+          "piiAccess": [
+            false
+          ],
+          "regions": [
+            "ALL"
+          ],
+          "resourceId": [
+            "crm.lookup_customer"
+          ],
+          "resourceType": [
+            "tool"
+          ],
+          "role": [
+            "data_engineer"
+          ],
+          "toolName": [
+            "crm.lookup_customer"
+          ]
+        }
+      },
+      "losses": {
+        "exists": false,
+        "seconds": 0.001
+      }
+    },
+    "detected": true,
+    "seconds": 0.69
+  },
+  "X5": {
+    "lint": [
+      "hr.compensation_bands: missing required tag 'classRank'"
+    ],
+    "source_policy": "no principal can access it (fail-closed: one-and-only(classRank) is Indeterminate -> Deny)",
+    "source_proof": "proof (unsat over all principals/actions)",
+    "authzforce_permits": [],
+    "target_defaults": {
+      "lake_formation": "No LF-Tag expression grant matches an untagged table (expressions need classification), so via LF-Tags nobody reaches it; BUT if the database/table keeps the IAMAllowedPrincipals 'Use only IAM access control' default (hole 8a.1/8a.5), every IAM principal with glue:GetTable + S3 access reads all columns incl. salary_min/salary_max. Catalog-level DESCRIBE grants on database hr also expose its metadata."
+    },
+    "detected": true,
+    "how": "catalog coverage lint (exhaustive over catalog) + SMT proof that the source policy is fail-closed for it"
+  }
+}

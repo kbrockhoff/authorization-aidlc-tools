@@ -1,0 +1,241 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xacml3:Policy xmlns:xacml3="urn:oasis:names:tc:xacml:3.0:core:schema:wd-17" PolicyId="urn:example:scn:policy:data-plane" RuleCombiningAlgId="urn:oasis:names:tc:xacml:3.0:rule-combining-algorithm:deny-overrides" Version="1.0">
+  <xacml3:Description>------------------------------------------------------------------ data plane</xacml3:Description>
+  <xacml3:Target>
+    <xacml3:AnyOf>
+      <xacml3:AllOf>
+        <xacml3:Match MatchId="urn:oasis:names:tc:xacml:1.0:function:string-equal">
+          <xacml3:AttributeValue DataType="http://www.w3.org/2001/XMLSchema#string">table</xacml3:AttributeValue>
+          <xacml3:AttributeDesignator AttributeId="urn:example:scn:resource:type" Category="urn:oasis:names:tc:xacml:3.0:attribute-category:resource" DataType="http://www.w3.org/2001/XMLSchema#string" MustBePresent="false" />
+        </xacml3:Match>
+      </xacml3:AllOf>
+      <xacml3:AllOf>
+        <xacml3:Match MatchId="urn:oasis:names:tc:xacml:1.0:function:string-equal">
+          <xacml3:AttributeValue DataType="http://www.w3.org/2001/XMLSchema#string">column</xacml3:AttributeValue>
+          <xacml3:AttributeDesignator AttributeId="urn:example:scn:resource:type" Category="urn:oasis:names:tc:xacml:3.0:attribute-category:resource" DataType="http://www.w3.org/2001/XMLSchema#string" MustBePresent="false" />
+        </xacml3:Match>
+      </xacml3:AllOf>
+    </xacml3:AnyOf>
+  </xacml3:Target>
+  <xacml3:Rule Effect="Deny" RuleId="https://sr.ht/~gheartsfield/a2x/alfa/ident/scn/dataPlane/P6">
+    <xacml3:Description>confidential resource yields Indeterminate{D} -&gt; Deny (fail closed).</xacml3:Description>
+    <xacml3:Target>
+      <xacml3:AnyOf>
+        <xacml3:AllOf>
+          <xacml3:Match MatchId="urn:oasis:names:tc:xacml:1.0:function:integer-equal">
+            <xacml3:AttributeValue DataType="http://www.w3.org/2001/XMLSchema#integer">2</xacml3:AttributeValue>
+            <xacml3:AttributeDesignator AttributeId="urn:example:scn:resource:classification-rank" Category="urn:oasis:names:tc:xacml:3.0:attribute-category:resource" DataType="http://www.w3.org/2001/XMLSchema#integer" MustBePresent="false" />
+          </xacml3:Match>
+          <xacml3:Match MatchId="urn:oasis:names:tc:xacml:1.0:function:string-equal">
+            <xacml3:AttributeValue DataType="http://www.w3.org/2001/XMLSchema#string">read</xacml3:AttributeValue>
+            <xacml3:AttributeDesignator AttributeId="urn:oasis:names:tc:xacml:1.0:action:action-id" Category="urn:oasis:names:tc:xacml:3.0:attribute-category:action" DataType="http://www.w3.org/2001/XMLSchema#string" MustBePresent="false" />
+          </xacml3:Match>
+        </xacml3:AllOf>
+      </xacml3:AnyOf>
+    </xacml3:Target>
+    <xacml3:Condition>
+      <xacml3:Apply FunctionId="urn:oasis:names:tc:xacml:1.0:function:string-is-in">
+        <xacml3:AttributeValue DataType="http://www.w3.org/2001/XMLSchema#string">contractor</xacml3:AttributeValue>
+        <xacml3:AttributeDesignator AttributeId="urn:example:scn:subject:employment" Category="urn:oasis:names:tc:xacml:1.0:subject-category:access-subject" DataType="http://www.w3.org/2001/XMLSchema#string" MustBePresent="true" />
+      </xacml3:Apply>
+    </xacml3:Condition>
+  </xacml3:Rule>
+  <xacml3:Rule Effect="Deny" RuleId="https://sr.ht/~gheartsfield/a2x/alfa/ident/scn/dataPlane/P7">
+    <xacml3:Description>P7 - administration is closed for every data principal.</xacml3:Description>
+    <xacml3:Target>
+      <xacml3:AnyOf>
+        <xacml3:AllOf>
+          <xacml3:Match MatchId="urn:oasis:names:tc:xacml:1.0:function:string-equal">
+            <xacml3:AttributeValue DataType="http://www.w3.org/2001/XMLSchema#string">alter</xacml3:AttributeValue>
+            <xacml3:AttributeDesignator AttributeId="urn:oasis:names:tc:xacml:1.0:action:action-id" Category="urn:oasis:names:tc:xacml:3.0:attribute-category:action" DataType="http://www.w3.org/2001/XMLSchema#string" MustBePresent="false" />
+          </xacml3:Match>
+        </xacml3:AllOf>
+        <xacml3:AllOf>
+          <xacml3:Match MatchId="urn:oasis:names:tc:xacml:1.0:function:string-equal">
+            <xacml3:AttributeValue DataType="http://www.w3.org/2001/XMLSchema#string">drop</xacml3:AttributeValue>
+            <xacml3:AttributeDesignator AttributeId="urn:oasis:names:tc:xacml:1.0:action:action-id" Category="urn:oasis:names:tc:xacml:3.0:attribute-category:action" DataType="http://www.w3.org/2001/XMLSchema#string" MustBePresent="false" />
+          </xacml3:Match>
+        </xacml3:AllOf>
+        <xacml3:AllOf>
+          <xacml3:Match MatchId="urn:oasis:names:tc:xacml:1.0:function:string-equal">
+            <xacml3:AttributeValue DataType="http://www.w3.org/2001/XMLSchema#string">manage_tags</xacml3:AttributeValue>
+            <xacml3:AttributeDesignator AttributeId="urn:oasis:names:tc:xacml:1.0:action:action-id" Category="urn:oasis:names:tc:xacml:3.0:attribute-category:action" DataType="http://www.w3.org/2001/XMLSchema#string" MustBePresent="false" />
+          </xacml3:Match>
+        </xacml3:AllOf>
+        <xacml3:AllOf>
+          <xacml3:Match MatchId="urn:oasis:names:tc:xacml:1.0:function:string-equal">
+            <xacml3:AttributeValue DataType="http://www.w3.org/2001/XMLSchema#string">grant</xacml3:AttributeValue>
+            <xacml3:AttributeDesignator AttributeId="urn:oasis:names:tc:xacml:1.0:action:action-id" Category="urn:oasis:names:tc:xacml:3.0:attribute-category:action" DataType="http://www.w3.org/2001/XMLSchema#string" MustBePresent="false" />
+          </xacml3:Match>
+        </xacml3:AllOf>
+      </xacml3:AnyOf>
+    </xacml3:Target>
+  </xacml3:Rule>
+  <xacml3:Rule Effect="Deny" RuleId="https://sr.ht/~gheartsfield/a2x/alfa/ident/scn/dataPlane/P3">
+    <xacml3:Description>P3 - PII column needs pii_access (missing pii =&gt; false; missing piiAccess =&gt; false).</xacml3:Description>
+    <xacml3:Target>
+      <xacml3:AnyOf>
+        <xacml3:AllOf>
+          <xacml3:Match MatchId="urn:oasis:names:tc:xacml:1.0:function:string-equal">
+            <xacml3:AttributeValue DataType="http://www.w3.org/2001/XMLSchema#string">read</xacml3:AttributeValue>
+            <xacml3:AttributeDesignator AttributeId="urn:oasis:names:tc:xacml:1.0:action:action-id" Category="urn:oasis:names:tc:xacml:3.0:attribute-category:action" DataType="http://www.w3.org/2001/XMLSchema#string" MustBePresent="false" />
+          </xacml3:Match>
+          <xacml3:Match MatchId="urn:oasis:names:tc:xacml:1.0:function:string-equal">
+            <xacml3:AttributeValue DataType="http://www.w3.org/2001/XMLSchema#string">column</xacml3:AttributeValue>
+            <xacml3:AttributeDesignator AttributeId="urn:example:scn:resource:type" Category="urn:oasis:names:tc:xacml:3.0:attribute-category:resource" DataType="http://www.w3.org/2001/XMLSchema#string" MustBePresent="false" />
+          </xacml3:Match>
+        </xacml3:AllOf>
+      </xacml3:AnyOf>
+    </xacml3:Target>
+    <xacml3:Condition>
+      <xacml3:Apply FunctionId="urn:oasis:names:tc:xacml:1.0:function:and">
+        <xacml3:Apply FunctionId="urn:oasis:names:tc:xacml:1.0:function:boolean-is-in">
+          <xacml3:AttributeValue DataType="http://www.w3.org/2001/XMLSchema#boolean">true</xacml3:AttributeValue>
+          <xacml3:AttributeDesignator AttributeId="urn:example:scn:resource:pii" Category="urn:oasis:names:tc:xacml:3.0:attribute-category:resource" DataType="http://www.w3.org/2001/XMLSchema#boolean" MustBePresent="false" />
+        </xacml3:Apply>
+        <xacml3:Apply FunctionId="urn:oasis:names:tc:xacml:1.0:function:not">
+          <xacml3:Apply FunctionId="urn:oasis:names:tc:xacml:1.0:function:boolean-is-in">
+            <xacml3:AttributeValue DataType="http://www.w3.org/2001/XMLSchema#boolean">true</xacml3:AttributeValue>
+            <xacml3:AttributeDesignator AttributeId="urn:example:scn:subject:pii-access" Category="urn:oasis:names:tc:xacml:1.0:subject-category:access-subject" DataType="http://www.w3.org/2001/XMLSchema#boolean" MustBePresent="false" />
+          </xacml3:Apply>
+        </xacml3:Apply>
+      </xacml3:Apply>
+    </xacml3:Condition>
+  </xacml3:Rule>
+  <xacml3:Rule Effect="Deny" RuleId="https://sr.ht/~gheartsfield/a2x/alfa/ident/scn/dataPlane/P4">
+    <xacml3:Description>P4 - regional rows: a per-row request carries rowRegion.</xacml3:Description>
+    <xacml3:Target>
+      <xacml3:AnyOf>
+        <xacml3:AllOf>
+          <xacml3:Match MatchId="urn:oasis:names:tc:xacml:1.0:function:string-equal">
+            <xacml3:AttributeValue DataType="http://www.w3.org/2001/XMLSchema#string">read</xacml3:AttributeValue>
+            <xacml3:AttributeDesignator AttributeId="urn:oasis:names:tc:xacml:1.0:action:action-id" Category="urn:oasis:names:tc:xacml:3.0:attribute-category:action" DataType="http://www.w3.org/2001/XMLSchema#string" MustBePresent="false" />
+          </xacml3:Match>
+        </xacml3:AllOf>
+      </xacml3:AnyOf>
+    </xacml3:Target>
+    <xacml3:Condition>
+      <xacml3:Apply FunctionId="urn:oasis:names:tc:xacml:1.0:function:and">
+        <xacml3:Apply FunctionId="urn:oasis:names:tc:xacml:1.0:function:integer-greater-than">
+          <xacml3:Apply FunctionId="urn:oasis:names:tc:xacml:1.0:function:string-bag-size">
+            <xacml3:AttributeDesignator AttributeId="urn:example:scn:resource:row-region" Category="urn:oasis:names:tc:xacml:3.0:attribute-category:resource" DataType="http://www.w3.org/2001/XMLSchema#string" MustBePresent="false" />
+          </xacml3:Apply>
+          <xacml3:AttributeValue DataType="http://www.w3.org/2001/XMLSchema#integer">0</xacml3:AttributeValue>
+        </xacml3:Apply>
+        <xacml3:Apply FunctionId="urn:oasis:names:tc:xacml:1.0:function:and">
+          <xacml3:Apply FunctionId="urn:oasis:names:tc:xacml:1.0:function:not">
+            <xacml3:Apply FunctionId="urn:oasis:names:tc:xacml:1.0:function:string-at-least-one-member-of">
+              <xacml3:AttributeDesignator AttributeId="urn:example:scn:resource:row-region" Category="urn:oasis:names:tc:xacml:3.0:attribute-category:resource" DataType="http://www.w3.org/2001/XMLSchema#string" MustBePresent="false" />
+              <xacml3:AttributeDesignator AttributeId="urn:example:scn:subject:regions" Category="urn:oasis:names:tc:xacml:1.0:subject-category:access-subject" DataType="http://www.w3.org/2001/XMLSchema#string" MustBePresent="false" />
+            </xacml3:Apply>
+          </xacml3:Apply>
+          <xacml3:Apply FunctionId="urn:oasis:names:tc:xacml:1.0:function:not">
+            <xacml3:Apply FunctionId="urn:oasis:names:tc:xacml:1.0:function:string-is-in">
+              <xacml3:AttributeValue DataType="http://www.w3.org/2001/XMLSchema#string">ALL</xacml3:AttributeValue>
+              <xacml3:AttributeDesignator AttributeId="urn:example:scn:subject:regions" Category="urn:oasis:names:tc:xacml:1.0:subject-category:access-subject" DataType="http://www.w3.org/2001/XMLSchema#string" MustBePresent="false" />
+            </xacml3:Apply>
+          </xacml3:Apply>
+        </xacml3:Apply>
+      </xacml3:Apply>
+    </xacml3:Condition>
+  </xacml3:Rule>
+  <xacml3:Rule Effect="Permit" RuleId="https://sr.ht/~gheartsfield/a2x/alfa/ident/scn/dataPlane/P1">
+    <xacml3:Description>P1 - domain read.</xacml3:Description>
+    <xacml3:Target>
+      <xacml3:AnyOf>
+        <xacml3:AllOf>
+          <xacml3:Match MatchId="urn:oasis:names:tc:xacml:1.0:function:string-equal">
+            <xacml3:AttributeValue DataType="http://www.w3.org/2001/XMLSchema#string">read</xacml3:AttributeValue>
+            <xacml3:AttributeDesignator AttributeId="urn:oasis:names:tc:xacml:1.0:action:action-id" Category="urn:oasis:names:tc:xacml:3.0:attribute-category:action" DataType="http://www.w3.org/2001/XMLSchema#string" MustBePresent="false" />
+          </xacml3:Match>
+        </xacml3:AllOf>
+        <xacml3:AllOf>
+          <xacml3:Match MatchId="urn:oasis:names:tc:xacml:1.0:function:string-equal">
+            <xacml3:AttributeValue DataType="http://www.w3.org/2001/XMLSchema#string">describe</xacml3:AttributeValue>
+            <xacml3:AttributeDesignator AttributeId="urn:oasis:names:tc:xacml:1.0:action:action-id" Category="urn:oasis:names:tc:xacml:3.0:attribute-category:action" DataType="http://www.w3.org/2001/XMLSchema#string" MustBePresent="false" />
+          </xacml3:Match>
+        </xacml3:AllOf>
+      </xacml3:AnyOf>
+    </xacml3:Target>
+    <xacml3:Condition>
+      <xacml3:Apply FunctionId="urn:oasis:names:tc:xacml:1.0:function:and">
+        <xacml3:Apply FunctionId="urn:oasis:names:tc:xacml:1.0:function:string-is-in">
+          <xacml3:Apply FunctionId="urn:oasis:names:tc:xacml:1.0:function:string-one-and-only">
+            <xacml3:AttributeDesignator AttributeId="urn:example:scn:resource:domain" Category="urn:oasis:names:tc:xacml:3.0:attribute-category:resource" DataType="http://www.w3.org/2001/XMLSchema#string" MustBePresent="false" />
+          </xacml3:Apply>
+          <xacml3:AttributeDesignator AttributeId="urn:example:scn:subject:domains" Category="urn:oasis:names:tc:xacml:1.0:subject-category:access-subject" DataType="http://www.w3.org/2001/XMLSchema#string" MustBePresent="false" />
+        </xacml3:Apply>
+        <xacml3:Apply FunctionId="urn:oasis:names:tc:xacml:1.0:function:integer-less-than-or-equal">
+          <xacml3:Apply FunctionId="urn:oasis:names:tc:xacml:1.0:function:integer-one-and-only">
+            <xacml3:AttributeDesignator AttributeId="urn:example:scn:resource:classification-rank" Category="urn:oasis:names:tc:xacml:3.0:attribute-category:resource" DataType="http://www.w3.org/2001/XMLSchema#integer" MustBePresent="false" />
+          </xacml3:Apply>
+          <xacml3:Apply FunctionId="urn:oasis:names:tc:xacml:1.0:function:integer-one-and-only">
+            <xacml3:AttributeDesignator AttributeId="urn:example:scn:subject:clearance-rank" Category="urn:oasis:names:tc:xacml:1.0:subject-category:access-subject" DataType="http://www.w3.org/2001/XMLSchema#integer" MustBePresent="false" />
+          </xacml3:Apply>
+        </xacml3:Apply>
+      </xacml3:Apply>
+    </xacml3:Condition>
+  </xacml3:Rule>
+  <xacml3:Rule Effect="Permit" RuleId="https://sr.ht/~gheartsfield/a2x/alfa/ident/scn/dataPlane/P2">
+    <xacml3:Description>P2 - public read.</xacml3:Description>
+    <xacml3:Target>
+      <xacml3:AnyOf>
+        <xacml3:AllOf>
+          <xacml3:Match MatchId="urn:oasis:names:tc:xacml:1.0:function:string-equal">
+            <xacml3:AttributeValue DataType="http://www.w3.org/2001/XMLSchema#string">read</xacml3:AttributeValue>
+            <xacml3:AttributeDesignator AttributeId="urn:oasis:names:tc:xacml:1.0:action:action-id" Category="urn:oasis:names:tc:xacml:3.0:attribute-category:action" DataType="http://www.w3.org/2001/XMLSchema#string" MustBePresent="false" />
+          </xacml3:Match>
+        </xacml3:AllOf>
+        <xacml3:AllOf>
+          <xacml3:Match MatchId="urn:oasis:names:tc:xacml:1.0:function:string-equal">
+            <xacml3:AttributeValue DataType="http://www.w3.org/2001/XMLSchema#string">describe</xacml3:AttributeValue>
+            <xacml3:AttributeDesignator AttributeId="urn:oasis:names:tc:xacml:1.0:action:action-id" Category="urn:oasis:names:tc:xacml:3.0:attribute-category:action" DataType="http://www.w3.org/2001/XMLSchema#string" MustBePresent="false" />
+          </xacml3:Match>
+        </xacml3:AllOf>
+      </xacml3:AnyOf>
+    </xacml3:Target>
+    <xacml3:Condition>
+      <xacml3:Apply FunctionId="urn:oasis:names:tc:xacml:1.0:function:integer-equal">
+        <xacml3:Apply FunctionId="urn:oasis:names:tc:xacml:1.0:function:integer-one-and-only">
+          <xacml3:AttributeDesignator AttributeId="urn:example:scn:resource:classification-rank" Category="urn:oasis:names:tc:xacml:3.0:attribute-category:resource" DataType="http://www.w3.org/2001/XMLSchema#integer" MustBePresent="false" />
+        </xacml3:Apply>
+        <xacml3:AttributeValue DataType="http://www.w3.org/2001/XMLSchema#integer">0</xacml3:AttributeValue>
+      </xacml3:Apply>
+    </xacml3:Condition>
+  </xacml3:Rule>
+  <xacml3:Rule Effect="Permit" RuleId="https://sr.ht/~gheartsfield/a2x/alfa/ident/scn/dataPlane/P5">
+    <xacml3:Description>P5 - write (classification &lt;= internal; confidential never writable).</xacml3:Description>
+    <xacml3:Target>
+      <xacml3:AnyOf>
+        <xacml3:AllOf>
+          <xacml3:Match MatchId="urn:oasis:names:tc:xacml:1.0:function:string-equal">
+            <xacml3:AttributeValue DataType="http://www.w3.org/2001/XMLSchema#string">write</xacml3:AttributeValue>
+            <xacml3:AttributeDesignator AttributeId="urn:oasis:names:tc:xacml:1.0:action:action-id" Category="urn:oasis:names:tc:xacml:3.0:attribute-category:action" DataType="http://www.w3.org/2001/XMLSchema#string" MustBePresent="false" />
+          </xacml3:Match>
+        </xacml3:AllOf>
+      </xacml3:AnyOf>
+    </xacml3:Target>
+    <xacml3:Condition>
+      <xacml3:Apply FunctionId="urn:oasis:names:tc:xacml:1.0:function:and">
+        <xacml3:Apply FunctionId="urn:oasis:names:tc:xacml:1.0:function:boolean-is-in">
+          <xacml3:AttributeValue DataType="http://www.w3.org/2001/XMLSchema#boolean">true</xacml3:AttributeValue>
+          <xacml3:AttributeDesignator AttributeId="urn:example:scn:subject:can-write" Category="urn:oasis:names:tc:xacml:1.0:subject-category:access-subject" DataType="http://www.w3.org/2001/XMLSchema#boolean" MustBePresent="false" />
+        </xacml3:Apply>
+        <xacml3:Apply FunctionId="urn:oasis:names:tc:xacml:1.0:function:and">
+          <xacml3:Apply FunctionId="urn:oasis:names:tc:xacml:1.0:function:string-is-in">
+            <xacml3:Apply FunctionId="urn:oasis:names:tc:xacml:1.0:function:string-one-and-only">
+              <xacml3:AttributeDesignator AttributeId="urn:example:scn:resource:domain" Category="urn:oasis:names:tc:xacml:3.0:attribute-category:resource" DataType="http://www.w3.org/2001/XMLSchema#string" MustBePresent="false" />
+            </xacml3:Apply>
+            <xacml3:AttributeDesignator AttributeId="urn:example:scn:subject:domains" Category="urn:oasis:names:tc:xacml:1.0:subject-category:access-subject" DataType="http://www.w3.org/2001/XMLSchema#string" MustBePresent="false" />
+          </xacml3:Apply>
+          <xacml3:Apply FunctionId="urn:oasis:names:tc:xacml:1.0:function:integer-less-than-or-equal">
+            <xacml3:Apply FunctionId="urn:oasis:names:tc:xacml:1.0:function:integer-one-and-only">
+              <xacml3:AttributeDesignator AttributeId="urn:example:scn:resource:classification-rank" Category="urn:oasis:names:tc:xacml:3.0:attribute-category:resource" DataType="http://www.w3.org/2001/XMLSchema#integer" MustBePresent="false" />
+            </xacml3:Apply>
+            <xacml3:AttributeValue DataType="http://www.w3.org/2001/XMLSchema#integer">1</xacml3:AttributeValue>
+          </xacml3:Apply>
+        </xacml3:Apply>
+      </xacml3:Apply>
+    </xacml3:Condition>
+  </xacml3:Rule>
+</xacml3:Policy>

@@ -1,0 +1,6 @@
+# Project-local tool installs, downloads and build outputs (spike)
+.tools/
+celverifier/target/
+out/
+__pycache__/
+*.pyc

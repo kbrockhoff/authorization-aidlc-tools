@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Table attributes. domain is inherited from the database by the PEP/catalog adapter.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["domain", "classification", "row_filtered"],
+  "properties": {
+    "domain":         {"enum": ["sales", "finance", "hr"]},
+    "classification": {"enum": ["public", "internal", "confidential"]},
+    "row_filtered":   {"type": "boolean", "description": "true when the table has a row_region_column"}
+  }
+}

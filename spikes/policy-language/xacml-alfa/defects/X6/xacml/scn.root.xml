@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xacml3:PolicySet xmlns:xacml3="urn:oasis:names:tc:xacml:3.0:core:schema:wd-17" PolicySetId="urn:example:scn:policy:root" PolicyCombiningAlgId="urn:oasis:names:tc:xacml:3.0:policy-combining-algorithm:deny-unless-permit" Version="1.0">
+  <xacml3:Target />
+  <xacml3:PolicySetIdReference>urn:example:scn:policy:main</xacml3:PolicySetIdReference>
+</xacml3:PolicySet>

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Row attributes. region is only present on tables with a row_region_column; it is the attribute left unknown for PlanResources.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["domain", "classification", "row_filtered"],
+  "properties": {
+    "domain":         {"enum": ["sales", "finance", "hr"]},
+    "classification": {"enum": ["public", "internal", "confidential"]},
+    "row_filtered":   {"type": "boolean"},
+    "region":         {"type": "string"}
+  }
+}

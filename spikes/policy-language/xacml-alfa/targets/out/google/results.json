@@ -1,0 +1,103 @@
+{
+  "cases": [
+    {
+      "id": "T-001",
+      "expected": "allow",
+      "google": "deny",
+      "status": "reported-untranslatable"
+    },
+    {
+      "id": "T-002",
+      "expected": "deny",
+      "google": "deny",
+      "status": "match"
+    },
+    {
+      "id": "T-003",
+      "expected": "deny",
+      "google": "deny",
+      "status": "match"
+    },
+    {
+      "id": "T-010",
+      "expected": "allow",
+      "google": "deny",
+      "status": "reported-untranslatable"
+    },
+    {
+      "id": "T-011",
+      "expected": "deny",
+      "google": "deny",
+      "status": "match"
+    },
+    {
+      "id": "T-012",
+      "expected": "allow",
+      "google": "deny",
+      "status": "reported-untranslatable"
+    },
+    {
+      "id": "T-013",
+      "expected": "deny",
+      "google": "deny",
+      "status": "match"
+    },
+    {
+      "id": "T-014",
+      "expected": "deny",
+      "google": "deny",
+      "status": "match"
+    },
+    {
+      "id": "T-015",
+      "expected": "deny",
+      "google": "deny",
+      "status": "match"
+    },
+    {
+      "id": "T-020",
+      "expected": "deny",
+      "google": "deny",
+      "status": "match"
+    },
+    {
+      "id": "T-021",
+      "expected": "deny",
+      "google": "deny",
+      "status": "match"
+    },
+    {
+      "id": "T-030",
+      "expected": "deny",
+      "google": "deny",
+      "status": "match"
+    }
+  ],
+  "I6": {
+    "query": "exists end user (any attributes), tool (open), input: GoogleAllow and not XACMLPermit",
+    "result": "unsat",
+    "sound": true
+  },
+  "Y4_allow_crm_without_tool_name": {
+    "query": "exists end user (any attributes), tool (open), input: GoogleAllow and not XACMLPermit",
+    "result": "sat",
+    "sound": false,
+    "counterexample": {
+      "tool": "crm.",
+      "destructive_hint": "False",
+      "role": "ABSENT",
+      "employment": "ABSENT"
+    }
+  },
+  "Y5_dry_run": {
+    "query": "exists end user (any attributes), tool (open), input: GoogleAllow and not XACMLPermit",
+    "result": "sat",
+    "sound": false,
+    "counterexample": {
+      "tool": "crm.(str.++ \"\\u{2ffff}\" (str.power \"a\" 12))",
+      "destructive_hint": "False",
+      "role": "ABSENT",
+      "employment": "ABSENT"
+    }
+  }
+}

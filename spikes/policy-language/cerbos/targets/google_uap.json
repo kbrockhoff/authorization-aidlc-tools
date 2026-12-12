@@ -1,0 +1,38 @@
+{
+ "policy": {
+  "name": "projects/123456789/locations/global/accessPolicies/crm-agent-egress",
+  "displayName": "crm agent egress (generated)",
+  "details": {
+   "rules": [
+    {
+     "description": "A3_destructive_deny (source policies/mcp_tool.yaml)",
+     "effect": "DENY",
+     "principals": [
+      "principalSet://agents.global.org-1111.system.id.goog/attribute.container/projects/123456789"
+     ],
+     "operation": {
+      "permissions": [
+       "iap.googleapis.com/resources.egressViaIAP"
+      ]
+     },
+     "conditions": {
+      "iap.googleapis.com": {
+       "expression": "destination.agent_registry.mcp_server.tool.annotations.destructive_hint == true"
+      }
+     }
+    }
+   ]
+  }
+ },
+ "binding": {
+  "name": "projects/123456789/locations/global/policyBindings/crm-agent-egress",
+  "target": {
+   "resource": "//networkservices.googleapis.com/projects/123456789/locations/us-central1/agentGateways/sales_assistant-gw"
+  },
+  "policyKind": "ACCESS",
+  "policy": "projects/123456789/locations/global/accessPolicies/crm-agent-egress",
+  "annotations": {
+   "rollout": "ENFORCED (generator never emits iamEnforcementMode: DRY_RUN for a required rule)"
+  }
+ }
+}

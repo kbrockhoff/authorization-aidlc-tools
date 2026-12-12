@@ -1,0 +1,16 @@
+# Shared constants. `rank` encodes the ordered classification lattice
+# public < internal < confidential (scenario §1).
+# `datasets` gives the catalog attributes of data a tool reaches (A0/A1).
+apiVersion: api.cerbos.dev/v1
+description: Scenario constants
+exportConstants:
+  name: scenario_constants
+  definitions:
+    rank:
+      public: 0
+      internal: 1
+      confidential: 2
+    datasets:
+      sales_customers:
+        domain: sales
+        classification: confidential

@@ -1,0 +1,33 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "agent-plane-input",
+  "type": "object",
+  "required": ["agent", "user", "tool"],
+  "properties": {
+    "agent": {"type": "object", "required": ["id"], "properties": {"id": {"type": "string"}}},
+    "user": {
+      "type": "object",
+      "properties": {
+        "role": {"type": "string"},
+        "domains": {"type": "array", "items": {"type": "string"}},
+        "clearance": {"type": "string", "enum": ["public", "internal", "confidential"]},
+        "regions": {"type": "array", "items": {"type": "string"}},
+        "pii_access": {"type": "boolean"},
+        "employment": {"type": "string", "enum": ["employee", "contractor"]},
+        "can_write": {"type": "boolean"}
+      }
+    },
+    "tool": {
+      "type": "object",
+      "required": ["server", "name"],
+      "properties": {
+        "server": {"type": "string"},
+        "name": {"type": "string"},
+        "annotations": {"type": "object", "properties": {
+          "read_only_hint": {"type": "boolean"}, "destructive_hint": {"type": "boolean"},
+          "idempotent_hint": {"type": "boolean"}, "open_world_hint": {"type": "boolean"}}}
+      }
+    },
+    "args": {"type": "object", "properties": {"amount": {"type": "number"}, "order_id": {"type": "string"}, "customer_id": {"type": "string"}}}
+  }
+}

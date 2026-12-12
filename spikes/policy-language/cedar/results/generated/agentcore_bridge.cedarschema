@@ -1,0 +1,21 @@
+// BRIDGE schema (proof only): AgentCore shape + source attributes (shape per docs/research/agentcore-policy.md §5; UNVERIFIED)
+namespace AgentCore {
+  entity Domain enum ["sales", "finance", "hr"];
+  entity Region enum ["US", "EU", "ALL"];
+  entity Employment enum ["employee", "contractor"];
+  entity OAuthUser = { role: String, domains: Set<Domain>, clearance: Long, regions: Set<Region>,
+    pii_access: Bool, employment: Employment, can_write: Bool } tags String;
+  entity IamEntity = { id: String };
+  entity Gateway;
+  action CallTool;
+  action crm in [CallTool];
+  action Destructive;
+  action ReadOnly;
+  action TouchesConfidential;
+  action "crm___delete_customer" in [crm, Destructive, TouchesConfidential] appliesTo { principal: [OAuthUser], resource: [Gateway], context: { input: { customer_id: String } } };
+  action "crm___future_destructive_tool" in [crm, Destructive] appliesTo { principal: [OAuthUser], resource: [Gateway], context: { input: {  } } };
+  action "crm___future_readonly_tool" in [crm, ReadOnly] appliesTo { principal: [OAuthUser], resource: [Gateway], context: { input: {  } } };
+  action "crm___future_tool" in [crm] appliesTo { principal: [OAuthUser], resource: [Gateway], context: { input: {  } } };
+  action "crm___issue_refund" in [crm] appliesTo { principal: [OAuthUser], resource: [Gateway], context: { input: { amount?: decimal, order_id: String } } };
+  action "crm___lookup_customer" in [crm, ReadOnly, TouchesConfidential] appliesTo { principal: [OAuthUser], resource: [Gateway], context: { input: { customer_id: String } } };
+}

@@ -1,0 +1,105 @@
+principals:
+  sales_analyst_us:
+    id: sales_analyst_us
+    roles:
+    - sales_analyst_us
+    attr:
+      domains:
+      - sales
+      clearance: confidential
+      regions:
+      - US
+      pii_access: false
+      employment: employee
+      can_write: false
+  sales_analyst_eu:
+    id: sales_analyst_eu
+    roles:
+    - sales_analyst_eu
+    attr:
+      domains:
+      - sales
+      clearance: confidential
+      regions:
+      - EU
+      pii_access: false
+      employment: employee
+      can_write: false
+  sales_contractor:
+    id: sales_contractor
+    roles:
+    - sales_contractor
+    attr:
+      domains:
+      - sales
+      clearance: confidential
+      regions:
+      - US
+      pii_access: false
+      employment: contractor
+      can_write: false
+  finance_analyst:
+    id: finance_analyst
+    roles:
+    - finance_analyst
+    attr:
+      domains:
+      - finance
+      clearance: confidential
+      regions:
+      - ALL
+      pii_access: false
+      employment: employee
+      can_write: false
+  hr_partner:
+    id: hr_partner
+    roles:
+    - hr_partner
+    attr:
+      domains:
+      - hr
+      clearance: confidential
+      regions:
+      - ALL
+      pii_access: true
+      employment: employee
+      can_write: false
+  data_engineer:
+    id: data_engineer
+    roles:
+    - data_engineer
+    attr:
+      domains:
+      - sales
+      - finance
+      - hr
+      clearance: internal
+      regions:
+      - ALL
+      pii_access: false
+      employment: employee
+      can_write: true
+  employee_viewer:
+    id: employee_viewer
+    roles:
+    - employee_viewer
+    attr:
+      domains: []
+      clearance: public
+      regions:
+      - ALL
+      pii_access: false
+      employment: employee
+      can_write: false
+  policy_deployer:
+    id: policy_deployer
+    roles:
+    - policy_deployer
+    attr:
+      domains: []
+      clearance: public
+      regions:
+      - ALL
+      pii_access: false
+      employment: employee
+      can_write: false

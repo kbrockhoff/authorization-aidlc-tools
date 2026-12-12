@@ -1,0 +1,77 @@
+[
+ {
+  "mutation": "K1",
+  "defect": "drop forbid R7 (exclusion lost)",
+  "proof": "refuted",
+  "diff_soundness_violations": 3,
+  "diff_completeness_gaps": 7,
+  "diff_errors": 0,
+  "example_hole": {
+   "user": "carol",
+   "action": "edit",
+   "resource": "Document:notes",
+   "context": {},
+   "cedar": "deny",
+   "keto": "allow"
+  }
+ },
+ {
+  "mutation": "K2",
+  "defect": "attribute forbid R8 dropped (unsound polarity)",
+  "proof": "refuted",
+  "diff_soundness_violations": 3,
+  "diff_completeness_gaps": 7,
+  "diff_errors": 0,
+  "example_hole": {
+   "user": "erin",
+   "action": "edit",
+   "resource": "Document:budget",
+   "context": {},
+   "cedar": "deny",
+   "keto": "allow"
+  }
+ },
+ {
+  "mutation": "K3",
+  "defect": "context leaf of R5 replaced by true (unsound polarity)",
+  "proof": "refuted",
+  "diff_soundness_violations": 7,
+  "diff_completeness_gaps": 0,
+  "diff_errors": 0,
+  "example_hole": {
+   "user": "alice",
+   "action": "purge",
+   "resource": "Document:budget",
+   "context": {
+    "mfa": false
+   },
+   "cedar": "deny",
+   "keto": "allow"
+  }
+ },
+ {
+  "mutation": "K4",
+  "defect": "negated relations not flattened, Keto default max_read_depth 5",
+  "proof": "proved",
+  "diff_soundness_violations": 1,
+  "diff_completeness_gaps": 58,
+  "diff_errors": 0,
+  "example_hole": {
+   "user": "mallory",
+   "action": "view",
+   "resource": "Document:notes",
+   "context": {},
+   "cedar": "deny",
+   "keto": "allow"
+  }
+ },
+ {
+  "mutation": "K5",
+  "defect": "correct translation, Keto default max_read_depth 5",
+  "proof": "proved",
+  "diff_soundness_violations": 0,
+  "diff_completeness_gaps": 58,
+  "diff_errors": 0,
+  "example_hole": null
+ }
+]

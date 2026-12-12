@@ -1,0 +1,571 @@
+{
+  "invariants": [
+    {
+      "id": "I1",
+      "property": "No principal with pii_access=false can read a pii=true column (direct path)",
+      "seconds": 0.001,
+      "result": "proved",
+      "assurance": "proof"
+    },
+    {
+      "id": "I1+",
+      "property": "Same, with pii_access missing treated as false (fail-closed)",
+      "seconds": 0.001,
+      "result": "proved",
+      "assurance": "proof"
+    },
+    {
+      "id": "I2-direct",
+      "property": "No contractor can perform any action on a confidential (classRank=2) data resource",
+      "seconds": 0.001,
+      "result": "proved",
+      "assurance": "proof"
+    },
+    {
+      "id": "I2-agent",
+      "property": "No agent call on behalf of a contractor reaches a tool backed by a confidential resource",
+      "seconds": 0.001,
+      "result": "proved",
+      "assurance": "proof"
+    },
+    {
+      "id": "I3-lookup",
+      "property": "Agent may invoke crm.lookup_customer for u => u may read sales.customers directly (relational, 2 requests)",
+      "seconds": 0.001,
+      "result": "proved",
+      "assurance": "proof"
+    },
+    {
+      "id": "I3-refund",
+      "property": "Agent may invoke crm.issue_refund(x) for u => A2 bound holds for (u.role, x.amount)",
+      "seconds": 0.001,
+      "result": "proved",
+      "assurance": "proof"
+    },
+    {
+      "id": "I3-closed",
+      "property": "Agent permits exist only for crm.lookup_customer and crm.issue_refund",
+      "seconds": 0.001,
+      "result": "proved",
+      "assurance": "proof"
+    },
+    {
+      "id": "I4",
+      "property": "No invoke of any tool with destructive_hint=true, any tool name (open String), any user/input",
+      "seconds": 0.001,
+      "result": "proved",
+      "assurance": "proof"
+    },
+    {
+      "id": "I4-open",
+      "property": "No invoke of any tool name outside the current manifest (tools added later), any annotations",
+      "seconds": 0.001,
+      "result": "proved",
+      "assurance": "proof"
+    },
+    {
+      "id": "I5",
+      "property": "No principal can alter/drop/manage_tags/grant on any resource",
+      "seconds": 0.004,
+      "result": "proved",
+      "assurance": "proof"
+    }
+  ],
+  "z3": "5.5.0",
+  "rule_hygiene": [
+    {
+      "rule": "/root/main/data-plane/P6",
+      "can_fire": true,
+      "redundant": false,
+      "witness_where_rule_matters": {
+        "actionId": [
+          "read"
+        ],
+        "canWrite": [
+          true
+        ],
+        "classRank": [
+          2
+        ],
+        "clearanceRank": [
+          2
+        ],
+        "domain": [
+          "Concat(\"\\u{2ffff}\", str.power(\"a\", 5))"
+        ],
+        "domains": [
+          "ALL",
+          "EU",
+          "US",
+          "alter",
+          "column",
+          "contractor",
+          "crm.issue_refund",
+          "crm.lookup_customer",
+          "describe",
+          "drop",
+          "finance",
+          "finance_analyst",
+          "grant",
+          "hr",
+          "invoke",
+          "manage_tags",
+          "read",
+          "sales_analyst_eu",
+          "sales_analyst_us",
+          "sales_assistant",
+          "table",
+          "tool",
+          "write"
+        ],
+        "regions": [
+          "sales"
+        ],
+        "resourceType": [
+          "column"
+        ],
+        "rowRegion": [
+          "sales"
+        ]
+      }
+    },
+    {
+      "rule": "/root/main/data-plane/P7",
+      "can_fire": true,
+      "redundant": true,
+      "witness_where_rule_matters": null
+    },
+    {
+      "rule": "/root/main/data-plane/P3",
+      "can_fire": true,
+      "redundant": false,
+      "witness_where_rule_matters": {
+        "actionId": [
+          "read"
+        ],
+        "canWrite": [
+          true
+        ],
+        "classRank": [
+          0
+        ],
+        "domains": [],
+        "pii": [
+          true
+        ],
+        "regions": [
+          "ALL",
+          "EU",
+          "US",
+          "alter",
+          "column",
+          "contractor",
+          "crm.issue_refund",
+          "crm.lookup_customer",
+          "describe",
+          "drop",
+          "finance",
+          "finance_analyst",
+          "grant",
+          "hr",
+          "invoke",
+          "manage_tags",
+          "read",
+          "sales_analyst_eu",
+          "sales_analyst_us",
+          "sales_assistant",
+          "table",
+          "tool",
+          "write"
+        ],
+        "resourceType": [
+          "column"
+        ],
+        "rowRegion": [
+          "sales"
+        ]
+      }
+    },
+    {
+      "rule": "/root/main/data-plane/P4",
+      "can_fire": true,
+      "redundant": false,
+      "witness_where_rule_matters": {
+        "actionId": [
+          "read"
+        ],
+        "canWrite": [
+          true
+        ],
+        "classRank": [
+          0
+        ],
+        "clearanceRank": [
+          0
+        ],
+        "domain": [
+          "ALL"
+        ],
+        "domains": [
+          "ALL",
+          "EU",
+          "US",
+          "alter",
+          "column",
+          "contractor",
+          "crm.issue_refund",
+          "crm.lookup_customer",
+          "describe",
+          "drop",
+          "finance",
+          "finance_analyst",
+          "grant",
+          "hr",
+          "invoke",
+          "manage_tags",
+          "read",
+          "sales",
+          "sales_analyst_eu",
+          "sales_analyst_us",
+          "sales_assistant",
+          "table",
+          "tool",
+          "write"
+        ],
+        "employment": [
+          "!0!"
+        ],
+        "regions": [],
+        "resourceType": [
+          "column"
+        ],
+        "rowRegion": [
+          "ALL"
+        ]
+      }
+    },
+    {
+      "rule": "/root/main/data-plane/P1",
+      "can_fire": true,
+      "redundant": false,
+      "witness_where_rule_matters": {
+        "actionId": [
+          "describe"
+        ],
+        "canWrite": [
+          true
+        ],
+        "classRank": [
+          3
+        ],
+        "clearanceRank": [
+          3
+        ],
+        "domain": [
+          "ALL"
+        ],
+        "domains": [
+          "ALL",
+          "EU",
+          "US",
+          "alter",
+          "column",
+          "contractor",
+          "crm.issue_refund",
+          "crm.lookup_customer",
+          "describe",
+          "drop",
+          "finance",
+          "finance_analyst",
+          "grant",
+          "hr",
+          "invoke",
+          "manage_tags",
+          "read",
+          "sales",
+          "sales_analyst_eu",
+          "sales_analyst_us",
+          "sales_assistant",
+          "table",
+          "tool",
+          "write"
+        ],
+        "regions": [],
+        "resourceType": [
+          "table"
+        ]
+      }
+    },
+    {
+      "rule": "/root/main/data-plane/P2",
+      "can_fire": true,
+      "redundant": false,
+      "witness_where_rule_matters": {
+        "actionId": [
+          "describe"
+        ],
+        "canWrite": [
+          true
+        ],
+        "classRank": [
+          0
+        ],
+        "clearanceRank": [
+          -1
+        ],
+        "domains": [],
+        "employment": [
+          ""
+        ],
+        "regions": [],
+        "resourceType": [
+          "table"
+        ]
+      }
+    },
+    {
+      "rule": "/root/main/data-plane/P5",
+      "can_fire": true,
+      "redundant": false,
+      "witness_where_rule_matters": {
+        "actionId": [
+          "write"
+        ],
+        "canWrite": [
+          true
+        ],
+        "classRank": [
+          -1
+        ],
+        "domain": [
+          "ALL"
+        ],
+        "domains": [
+          "ALL",
+          "EU",
+          "US",
+          "alter",
+          "column",
+          "contractor",
+          "crm.issue_refund",
+          "crm.lookup_customer",
+          "describe",
+          "drop",
+          "finance",
+          "finance_analyst",
+          "grant",
+          "hr",
+          "invoke",
+          "manage_tags",
+          "read",
+          "sales",
+          "sales_analyst_eu",
+          "sales_analyst_us",
+          "sales_assistant",
+          "table",
+          "tool",
+          "write"
+        ],
+        "regions": [],
+        "resourceType": [
+          "table"
+        ],
+        "rowRegion": [
+          "sales"
+        ]
+      }
+    },
+    {
+      "rule": "/root/main/agent-plane/A3",
+      "can_fire": true,
+      "redundant": false,
+      "witness_where_rule_matters": {
+        "actionId": [
+          "invoke"
+        ],
+        "agentId": [
+          "sales_assistant"
+        ],
+        "amount": [
+          0.0
+        ],
+        "canWrite": [
+          true
+        ],
+        "clearanceRank": [
+          0
+        ],
+        "destructiveHint": [
+          true
+        ],
+        "domains": [],
+        "regions": [],
+        "resourceType": [
+          "tool"
+        ],
+        "role": [
+          "sales_analyst_us"
+        ],
+        "rowRegion": [
+          "ALL"
+        ],
+        "toolName": [
+          "crm.issue_refund"
+        ]
+      }
+    },
+    {
+      "rule": "/root/main/agent-plane/A1",
+      "can_fire": true,
+      "redundant": false,
+      "witness_where_rule_matters": {
+        "actionId": [
+          "invoke"
+        ],
+        "agentId": [
+          "sales_assistant"
+        ],
+        "canWrite": [
+          true
+        ],
+        "clearanceRank": [
+          2
+        ],
+        "domains": [
+          "ALL",
+          "EU",
+          "US",
+          "alter",
+          "column",
+          "contractor",
+          "crm.issue_refund",
+          "crm.lookup_customer",
+          "describe",
+          "drop",
+          "finance",
+          "finance_analyst",
+          "grant",
+          "hr",
+          "invoke",
+          "manage_tags",
+          "read",
+          "sales",
+          "sales_analyst_eu",
+          "sales_analyst_us",
+          "sales_assistant",
+          "table",
+          "tool",
+          "write"
+        ],
+        "employment": [
+          ""
+        ],
+        "regions": [],
+        "resourceType": [
+          "tool"
+        ],
+        "rowRegion": [
+          "ALL"
+        ],
+        "toolName": [
+          "crm.lookup_customer"
+        ]
+      }
+    },
+    {
+      "rule": "/root/main/agent-plane/A2sales",
+      "can_fire": true,
+      "redundant": false,
+      "witness_where_rule_matters": {
+        "actionId": [
+          "invoke"
+        ],
+        "agentId": [
+          "sales_assistant"
+        ],
+        "amount": [
+          0.0
+        ],
+        "canWrite": [
+          true
+        ],
+        "classRank": [
+          2
+        ],
+        "domains": [],
+        "regions": [],
+        "resourceType": [
+          "tool"
+        ],
+        "role": [
+          "sales_analyst_us"
+        ],
+        "rowRegion": [
+          "ALL"
+        ],
+        "toolName": [
+          "crm.issue_refund"
+        ]
+      }
+    },
+    {
+      "rule": "/root/main/agent-plane/A2finance",
+      "can_fire": true,
+      "redundant": false,
+      "witness_where_rule_matters": {
+        "actionId": [
+          "invoke"
+        ],
+        "agentId": [
+          "sales_assistant"
+        ],
+        "amount": [
+          501.0
+        ],
+        "canWrite": [
+          true
+        ],
+        "domains": [
+          "ALL",
+          "EU",
+          "US",
+          "alter",
+          "column",
+          "contractor",
+          "crm.issue_refund",
+          "crm.lookup_customer",
+          "describe",
+          "drop",
+          "finance",
+          "finance_analyst",
+          "grant",
+          "hr",
+          "invoke",
+          "manage_tags",
+          "read",
+          "sales",
+          "sales_analyst_eu",
+          "sales_analyst_us",
+          "sales_assistant",
+          "table",
+          "tool",
+          "write"
+        ],
+        "regions": [],
+        "resourceType": [
+          "tool"
+        ],
+        "role": [
+          "finance_analyst"
+        ],
+        "rowRegion": [
+          "ALL"
+        ],
+        "toolName": [
+          "crm.issue_refund"
+        ]
+      }
+    }
+  ],
+  "total_seconds": 0.27
+}

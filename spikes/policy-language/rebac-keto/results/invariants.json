@@ -1,0 +1,353 @@
+[
+ {
+  "id": "RB1",
+  "property": "banned users get nothing (exclusion)",
+  "status": "proved",
+  "assurance": "proof",
+  "seconds": 0.079,
+  "runs": [
+   {
+    "env": [
+     "User",
+     "Action::\"delete\"",
+     "Document"
+    ],
+    "query": "implies",
+    "status": "proved",
+    "seconds": 0.011,
+    "counterexample": null,
+    "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED"
+   },
+   {
+    "env": [
+     "User",
+     "Action::\"edit\"",
+     "Folder"
+    ],
+    "query": "implies",
+    "status": "proved",
+    "seconds": 0.011,
+    "counterexample": null,
+    "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED"
+   },
+   {
+    "env": [
+     "User",
+     "Action::\"edit\"",
+     "Document"
+    ],
+    "query": "implies",
+    "status": "proved",
+    "seconds": 0.011,
+    "counterexample": null,
+    "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED"
+   },
+   {
+    "env": [
+     "User",
+     "Action::\"purge\"",
+     "Document"
+    ],
+    "query": "implies",
+    "status": "proved",
+    "seconds": 0.01,
+    "counterexample": null,
+    "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED"
+   },
+   {
+    "env": [
+     "User",
+     "Action::\"share\"",
+     "Folder"
+    ],
+    "query": "implies",
+    "status": "proved",
+    "seconds": 0.009,
+    "counterexample": null,
+    "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED"
+   },
+   {
+    "env": [
+     "User",
+     "Action::\"share\"",
+     "Document"
+    ],
+    "query": "implies",
+    "status": "proved",
+    "seconds": 0.009,
+    "counterexample": null,
+    "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED"
+   },
+   {
+    "env": [
+     "User",
+     "Action::\"view\"",
+     "Folder"
+    ],
+    "query": "implies",
+    "status": "proved",
+    "seconds": 0.009,
+    "counterexample": null,
+    "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED"
+   },
+   {
+    "env": [
+     "User",
+     "Action::\"view\"",
+     "Document"
+    ],
+    "query": "implies",
+    "status": "proved",
+    "seconds": 0.009,
+    "counterexample": null,
+    "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED"
+   }
+  ]
+ },
+ {
+  "id": "RB2",
+  "property": "contractors never touch confidential (ABAC over ReBAC)",
+  "status": "proved",
+  "assurance": "proof",
+  "seconds": 0.072,
+  "runs": [
+   {
+    "env": [
+     "User",
+     "Action::\"delete\"",
+     "Document"
+    ],
+    "query": "implies",
+    "status": "proved",
+    "seconds": 0.009,
+    "counterexample": null,
+    "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED"
+   },
+   {
+    "env": [
+     "User",
+     "Action::\"edit\"",
+     "Folder"
+    ],
+    "query": "implies",
+    "status": "proved",
+    "seconds": 0.009,
+    "counterexample": null,
+    "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED"
+   },
+   {
+    "env": [
+     "User",
+     "Action::\"edit\"",
+     "Document"
+    ],
+    "query": "implies",
+    "status": "proved",
+    "seconds": 0.009,
+    "counterexample": null,
+    "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED"
+   },
+   {
+    "env": [
+     "User",
+     "Action::\"purge\"",
+     "Document"
+    ],
+    "query": "implies",
+    "status": "proved",
+    "seconds": 0.009,
+    "counterexample": null,
+    "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED"
+   },
+   {
+    "env": [
+     "User",
+     "Action::\"share\"",
+     "Folder"
+    ],
+    "query": "implies",
+    "status": "proved",
+    "seconds": 0.009,
+    "counterexample": null,
+    "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED"
+   },
+   {
+    "env": [
+     "User",
+     "Action::\"share\"",
+     "Document"
+    ],
+    "query": "implies",
+    "status": "proved",
+    "seconds": 0.009,
+    "counterexample": null,
+    "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED"
+   },
+   {
+    "env": [
+     "User",
+     "Action::\"view\"",
+     "Folder"
+    ],
+    "query": "implies",
+    "status": "proved",
+    "seconds": 0.009,
+    "counterexample": null,
+    "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED"
+   },
+   {
+    "env": [
+     "User",
+     "Action::\"view\"",
+     "Document"
+    ],
+    "query": "implies",
+    "status": "proved",
+    "seconds": 0.009,
+    "counterexample": null,
+    "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED"
+   }
+  ]
+ },
+ {
+  "id": "RB3",
+  "property": "delete = owner AND folder editor (intersection, TTU)",
+  "status": "proved",
+  "assurance": "proof",
+  "seconds": 0.009,
+  "runs": [
+   {
+    "env": [
+     "User",
+     "Action::\"delete\"",
+     "Document"
+    ],
+    "query": "implies",
+    "status": "proved",
+    "seconds": 0.009,
+    "counterexample": null,
+    "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED"
+   }
+  ]
+ },
+ {
+  "id": "RB4",
+  "property": "purge needs MFA (request context)",
+  "status": "proved",
+  "assurance": "proof",
+  "seconds": 0.009,
+  "runs": [
+   {
+    "env": [
+     "User",
+     "Action::\"purge\"",
+     "Document"
+    ],
+    "query": "implies",
+    "status": "proved",
+    "seconds": 0.009,
+    "counterexample": null,
+    "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED"
+   }
+  ]
+ },
+ {
+  "id": "RB5",
+  "property": "every editor can view (computed userset monotone)",
+  "status": "proved",
+  "assurance": "proof",
+  "seconds": 0.018,
+  "runs": [
+   {
+    "env": [
+     "User",
+     "Action::\"edit\"",
+     "Folder"
+    ],
+    "query": "implies",
+    "status": "proved",
+    "seconds": 0.009,
+    "counterexample": null,
+    "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED"
+   },
+   {
+    "env": [
+     "User",
+     "Action::\"edit\"",
+     "Document"
+    ],
+    "query": "implies",
+    "status": "proved",
+    "seconds": 0.009,
+    "counterexample": null,
+    "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED"
+   }
+  ]
+ },
+ {
+  "id": "RB6",
+  "property": "only owners share",
+  "status": "proved",
+  "assurance": "proof",
+  "seconds": 0.018,
+  "runs": [
+   {
+    "env": [
+     "User",
+     "Action::\"share\"",
+     "Folder"
+    ],
+    "query": "implies",
+    "status": "proved",
+    "seconds": 0.009,
+    "counterexample": null,
+    "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED"
+   },
+   {
+    "env": [
+     "User",
+     "Action::\"share\"",
+     "Document"
+    ],
+    "query": "implies",
+    "status": "proved",
+    "seconds": 0.009,
+    "counterexample": null,
+    "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED"
+   }
+  ]
+ },
+ {
+  "id": "RB7",
+  "property": "no view without a relationship or public",
+  "status": "proved",
+  "assurance": "proof",
+  "seconds": 0.018,
+  "runs": [
+   {
+    "env": [
+     "User",
+     "Action::\"view\"",
+     "Folder"
+    ],
+    "query": "implies",
+    "status": "proved",
+    "seconds": 0.009,
+    "counterexample": null,
+    "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED"
+   },
+   {
+    "env": [
+     "User",
+     "Action::\"view\"",
+     "Document"
+    ],
+    "query": "implies",
+    "status": "proved",
+    "seconds": 0.009,
+    "counterexample": null,
+    "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED"
+   }
+  ]
+ }
+]

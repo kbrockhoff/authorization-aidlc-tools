@@ -1,0 +1,9 @@
+# project-local toolchains and downloads (rebuild via README)
+.tools/
+.venv/
+downloads/
+# build outputs
+pdp/target/
+__pycache__/
+cases/requests/
+*.pyc

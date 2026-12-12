@@ -1,0 +1,524 @@
+[
+ {
+  "namespace": "Group",
+  "object": "eng-leads",
+  "relation": "members",
+  "subject_id": "alice"
+ },
+ {
+  "namespace": "Folder",
+  "object": "root",
+  "relation": "owner",
+  "subject_id": "alice"
+ },
+ {
+  "namespace": "Document",
+  "object": "roadmap",
+  "relation": "owner",
+  "subject_id": "alice"
+ },
+ {
+  "namespace": "Group",
+  "object": "eng",
+  "relation": "members",
+  "subject_id": "bob"
+ },
+ {
+  "namespace": "Document",
+  "object": "spec",
+  "relation": "owner",
+  "subject_id": "bob"
+ },
+ {
+  "namespace": "Document",
+  "object": "notes",
+  "relation": "owner",
+  "subject_id": "bob"
+ },
+ {
+  "namespace": "Group",
+  "object": "eng",
+  "relation": "members",
+  "subject_id": "carol"
+ },
+ {
+  "namespace": "Group",
+  "object": "sales",
+  "relation": "members",
+  "subject_id": "dave"
+ },
+ {
+  "namespace": "Document",
+  "object": "budget",
+  "relation": "owner",
+  "subject_id": "dave"
+ },
+ {
+  "namespace": "Group",
+  "object": "sales",
+  "relation": "members",
+  "subject_id": "erin"
+ },
+ {
+  "namespace": "Folder",
+  "object": "eng",
+  "relation": "viewer",
+  "subject_id": "erin"
+ },
+ {
+  "namespace": "Group",
+  "object": "all-staff",
+  "relation": "members",
+  "subject_id": "frank"
+ },
+ {
+  "namespace": "Group",
+  "object": "all-staff",
+  "relation": "members",
+  "subject_id": "mallory"
+ },
+ {
+  "namespace": "Group",
+  "object": "q0",
+  "relation": "members",
+  "subject_id": "mallory"
+ },
+ {
+  "namespace": "Document",
+  "object": "notes",
+  "relation": "viewer",
+  "subject_id": "mallory"
+ },
+ {
+  "namespace": "Group",
+  "object": "all-staff",
+  "relation": "members",
+  "subject_set": {
+   "namespace": "Group",
+   "object": "eng",
+   "relation": "members"
+  }
+ },
+ {
+  "namespace": "Folder",
+  "object": "eng",
+  "relation": "editor",
+  "subject_set": {
+   "namespace": "Group",
+   "object": "eng",
+   "relation": "members"
+  }
+ },
+ {
+  "namespace": "Group",
+  "object": "eng",
+  "relation": "members",
+  "subject_set": {
+   "namespace": "Group",
+   "object": "eng-leads",
+   "relation": "members"
+  }
+ },
+ {
+  "namespace": "Group",
+  "object": "all-staff",
+  "relation": "members",
+  "subject_set": {
+   "namespace": "Group",
+   "object": "sales",
+   "relation": "members"
+  }
+ },
+ {
+  "namespace": "Document",
+  "object": "budget",
+  "relation": "editor",
+  "subject_set": {
+   "namespace": "Group",
+   "object": "sales",
+   "relation": "members"
+  }
+ },
+ {
+  "namespace": "Folder",
+  "object": "root",
+  "relation": "viewer",
+  "subject_set": {
+   "namespace": "Group",
+   "object": "all-staff",
+   "relation": "members"
+  }
+ },
+ {
+  "namespace": "Group",
+  "object": "q1",
+  "relation": "members",
+  "subject_set": {
+   "namespace": "Group",
+   "object": "q0",
+   "relation": "members"
+  }
+ },
+ {
+  "namespace": "Group",
+  "object": "q2",
+  "relation": "members",
+  "subject_set": {
+   "namespace": "Group",
+   "object": "q1",
+   "relation": "members"
+  }
+ },
+ {
+  "namespace": "Group",
+  "object": "q3",
+  "relation": "members",
+  "subject_set": {
+   "namespace": "Group",
+   "object": "q2",
+   "relation": "members"
+  }
+ },
+ {
+  "namespace": "Group",
+  "object": "q4",
+  "relation": "members",
+  "subject_set": {
+   "namespace": "Group",
+   "object": "q3",
+   "relation": "members"
+  }
+ },
+ {
+  "namespace": "Group",
+  "object": "q5",
+  "relation": "members",
+  "subject_set": {
+   "namespace": "Group",
+   "object": "q4",
+   "relation": "members"
+  }
+ },
+ {
+  "namespace": "Folder",
+  "object": "drafts",
+  "relation": "editor",
+  "subject_set": {
+   "namespace": "Folder",
+   "object": "design",
+   "relation": "editor"
+  }
+ },
+ {
+  "namespace": "Document",
+  "object": "spec",
+  "relation": "editor",
+  "subject_set": {
+   "namespace": "Folder",
+   "object": "design",
+   "relation": "editor"
+  }
+ },
+ {
+  "namespace": "Folder",
+  "object": "drafts",
+  "relation": "owner",
+  "subject_set": {
+   "namespace": "Folder",
+   "object": "design",
+   "relation": "owner"
+  }
+ },
+ {
+  "namespace": "Document",
+  "object": "spec",
+  "relation": "owner",
+  "subject_set": {
+   "namespace": "Folder",
+   "object": "design",
+   "relation": "owner"
+  }
+ },
+ {
+  "namespace": "Folder",
+  "object": "drafts",
+  "relation": "viewer",
+  "subject_set": {
+   "namespace": "Folder",
+   "object": "design",
+   "relation": "viewer"
+  }
+ },
+ {
+  "namespace": "Document",
+  "object": "spec",
+  "relation": "viewer",
+  "subject_set": {
+   "namespace": "Folder",
+   "object": "design",
+   "relation": "viewer"
+  }
+ },
+ {
+  "namespace": "Document",
+  "object": "notes",
+  "relation": "editor",
+  "subject_set": {
+   "namespace": "Folder",
+   "object": "drafts",
+   "relation": "editor"
+  }
+ },
+ {
+  "namespace": "Document",
+  "object": "notes",
+  "relation": "owner",
+  "subject_set": {
+   "namespace": "Folder",
+   "object": "drafts",
+   "relation": "owner"
+  }
+ },
+ {
+  "namespace": "Document",
+  "object": "notes",
+  "relation": "viewer",
+  "subject_set": {
+   "namespace": "Folder",
+   "object": "drafts",
+   "relation": "viewer"
+  }
+ },
+ {
+  "namespace": "Folder",
+  "object": "design",
+  "relation": "editor",
+  "subject_set": {
+   "namespace": "Folder",
+   "object": "eng",
+   "relation": "editor"
+  }
+ },
+ {
+  "namespace": "Folder",
+  "object": "design",
+  "relation": "owner",
+  "subject_set": {
+   "namespace": "Folder",
+   "object": "eng",
+   "relation": "owner"
+  }
+ },
+ {
+  "namespace": "Folder",
+  "object": "design",
+  "relation": "viewer",
+  "subject_set": {
+   "namespace": "Folder",
+   "object": "eng",
+   "relation": "viewer"
+  }
+ },
+ {
+  "namespace": "Folder",
+  "object": "eng",
+  "relation": "editor",
+  "subject_set": {
+   "namespace": "Folder",
+   "object": "root",
+   "relation": "editor"
+  }
+ },
+ {
+  "namespace": "Document",
+  "object": "roadmap",
+  "relation": "editor",
+  "subject_set": {
+   "namespace": "Folder",
+   "object": "root",
+   "relation": "editor"
+  }
+ },
+ {
+  "namespace": "Document",
+  "object": "budget",
+  "relation": "editor",
+  "subject_set": {
+   "namespace": "Folder",
+   "object": "root",
+   "relation": "editor"
+  }
+ },
+ {
+  "namespace": "Folder",
+  "object": "eng",
+  "relation": "owner",
+  "subject_set": {
+   "namespace": "Folder",
+   "object": "root",
+   "relation": "owner"
+  }
+ },
+ {
+  "namespace": "Document",
+  "object": "roadmap",
+  "relation": "owner",
+  "subject_set": {
+   "namespace": "Folder",
+   "object": "root",
+   "relation": "owner"
+  }
+ },
+ {
+  "namespace": "Document",
+  "object": "budget",
+  "relation": "owner",
+  "subject_set": {
+   "namespace": "Folder",
+   "object": "root",
+   "relation": "owner"
+  }
+ },
+ {
+  "namespace": "Folder",
+  "object": "eng",
+  "relation": "viewer",
+  "subject_set": {
+   "namespace": "Folder",
+   "object": "root",
+   "relation": "viewer"
+  }
+ },
+ {
+  "namespace": "Document",
+  "object": "roadmap",
+  "relation": "viewer",
+  "subject_set": {
+   "namespace": "Folder",
+   "object": "root",
+   "relation": "viewer"
+  }
+ },
+ {
+  "namespace": "Document",
+  "object": "budget",
+  "relation": "viewer",
+  "subject_set": {
+   "namespace": "Folder",
+   "object": "root",
+   "relation": "viewer"
+  }
+ },
+ {
+  "namespace": "Document",
+  "object": "roadmap",
+  "relation": "folder",
+  "subject_set": {
+   "namespace": "Folder",
+   "object": "root",
+   "relation": ""
+  }
+ },
+ {
+  "namespace": "Document",
+  "object": "spec",
+  "relation": "folder",
+  "subject_set": {
+   "namespace": "Folder",
+   "object": "design",
+   "relation": ""
+  }
+ },
+ {
+  "namespace": "Document",
+  "object": "notes",
+  "relation": "folder",
+  "subject_set": {
+   "namespace": "Folder",
+   "object": "drafts",
+   "relation": ""
+  }
+ },
+ {
+  "namespace": "Document",
+  "object": "budget",
+  "relation": "folder",
+  "subject_set": {
+   "namespace": "Folder",
+   "object": "root",
+   "relation": ""
+  }
+ },
+ {
+  "namespace": "Document",
+  "object": "notes",
+  "relation": "banned",
+  "subject_id": "carol"
+ },
+ {
+  "namespace": "Document",
+  "object": "notes",
+  "relation": "banned",
+  "subject_id": "mallory"
+ },
+ {
+  "namespace": "Document",
+  "object": "roadmap",
+  "relation": "m_r6_public_0",
+  "subject_id": "alice"
+ },
+ {
+  "namespace": "Document",
+  "object": "roadmap",
+  "relation": "m_r6_public_0",
+  "subject_id": "bob"
+ },
+ {
+  "namespace": "Document",
+  "object": "roadmap",
+  "relation": "m_r6_public_0",
+  "subject_id": "carol"
+ },
+ {
+  "namespace": "Document",
+  "object": "roadmap",
+  "relation": "m_r6_public_0",
+  "subject_id": "dave"
+ },
+ {
+  "namespace": "Document",
+  "object": "roadmap",
+  "relation": "m_r6_public_0",
+  "subject_id": "erin"
+ },
+ {
+  "namespace": "Document",
+  "object": "roadmap",
+  "relation": "m_r6_public_0",
+  "subject_id": "frank"
+ },
+ {
+  "namespace": "Document",
+  "object": "roadmap",
+  "relation": "m_r6_public_0",
+  "subject_id": "mallory"
+ },
+ {
+  "namespace": "Document",
+  "object": "roadmap",
+  "relation": "m_r6_public_0",
+  "subject_id": "zoe"
+ },
+ {
+  "namespace": "Document",
+  "object": "spec",
+  "relation": "m_r8_contractor_0",
+  "subject_id": "erin"
+ },
+ {
+  "namespace": "Document",
+  "object": "budget",
+  "relation": "m_r8_contractor_0",
+  "subject_id": "erin"
+ }
+]

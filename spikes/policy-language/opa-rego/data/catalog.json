@@ -1,0 +1,272 @@
+{
+ "catalog": {
+  "tables": {
+   "sales.orders": {
+    "kind": "table",
+    "database": "sales",
+    "domain": "sales",
+    "classification": "internal",
+    "row_region_column": "region",
+    "columns": [
+     {
+      "name": "order_id"
+     },
+     {
+      "name": "customer_id"
+     },
+     {
+      "name": "amount"
+     },
+     {
+      "name": "region"
+     },
+     {
+      "name": "order_date"
+     }
+    ]
+   },
+   "sales.customers": {
+    "kind": "table",
+    "database": "sales",
+    "domain": "sales",
+    "classification": "confidential",
+    "row_region_column": "region",
+    "columns": [
+     {
+      "name": "customer_id"
+     },
+     {
+      "name": "full_name",
+      "pii": true
+     },
+     {
+      "name": "email",
+      "pii": true
+     },
+     {
+      "name": "region"
+     },
+     {
+      "name": "segment"
+     }
+    ]
+   },
+   "finance.revenue_summary": {
+    "kind": "table",
+    "database": "finance",
+    "domain": "finance",
+    "classification": "internal",
+    "columns": [
+     {
+      "name": "period"
+     },
+     {
+      "name": "region"
+     },
+     {
+      "name": "revenue"
+     }
+    ]
+   },
+   "finance.ledger": {
+    "kind": "table",
+    "database": "finance",
+    "domain": "finance",
+    "classification": "confidential",
+    "columns": [
+     {
+      "name": "entry_id"
+     },
+     {
+      "name": "account"
+     },
+     {
+      "name": "amount"
+     },
+     {
+      "name": "memo"
+     }
+    ]
+   },
+   "hr.org_chart": {
+    "kind": "table",
+    "database": "hr",
+    "domain": "hr",
+    "classification": "public",
+    "columns": [
+     {
+      "name": "emp_id"
+     },
+     {
+      "name": "manager_id"
+     },
+     {
+      "name": "department"
+     },
+     {
+      "name": "title"
+     }
+    ]
+   },
+   "hr.employees": {
+    "kind": "table",
+    "database": "hr",
+    "domain": "hr",
+    "classification": "confidential",
+    "columns": [
+     {
+      "name": "emp_id"
+     },
+     {
+      "name": "full_name",
+      "pii": true
+     },
+     {
+      "name": "national_id",
+      "pii": true
+     },
+     {
+      "name": "department"
+     },
+     {
+      "name": "salary",
+      "pii": true
+     }
+    ]
+   }
+  }
+ },
+ "principals": {
+  "sales_analyst_us": {
+   "role": "sales_analyst_us",
+   "domains": [
+    "sales"
+   ],
+   "clearance": "confidential",
+   "regions": [
+    "US"
+   ],
+   "pii_access": false,
+   "employment": "employee",
+   "can_write": false
+  },
+  "sales_analyst_eu": {
+   "role": "sales_analyst_eu",
+   "domains": [
+    "sales"
+   ],
+   "clearance": "confidential",
+   "regions": [
+    "EU"
+   ],
+   "pii_access": false,
+   "employment": "employee",
+   "can_write": false
+  },
+  "sales_contractor": {
+   "role": "sales_contractor",
+   "domains": [
+    "sales"
+   ],
+   "clearance": "confidential",
+   "regions": [
+    "US"
+   ],
+   "pii_access": false,
+   "employment": "contractor",
+   "can_write": false
+  },
+  "finance_analyst": {
+   "role": "finance_analyst",
+   "domains": [
+    "finance"
+   ],
+   "clearance": "confidential",
+   "regions": [
+    "ALL"
+   ],
+   "pii_access": false,
+   "employment": "employee",
+   "can_write": false
+  },
+  "hr_partner": {
+   "role": "hr_partner",
+   "domains": [
+    "hr"
+   ],
+   "clearance": "confidential",
+   "regions": [
+    "ALL"
+   ],
+   "pii_access": true,
+   "employment": "employee",
+   "can_write": false
+  },
+  "data_engineer": {
+   "role": "data_engineer",
+   "domains": [
+    "sales",
+    "finance",
+    "hr"
+   ],
+   "clearance": "internal",
+   "regions": [
+    "ALL"
+   ],
+   "pii_access": false,
+   "employment": "employee",
+   "can_write": true
+  },
+  "employee_viewer": {
+   "role": "employee_viewer",
+   "domains": [],
+   "clearance": "public",
+   "regions": [
+    "ALL"
+   ],
+   "pii_access": false,
+   "employment": "employee",
+   "can_write": false
+  }
+ },
+ "tools": {
+  "crm.lookup_customer": {
+   "server": "crm",
+   "name": "crm.lookup_customer",
+   "annotations": {
+    "read_only_hint": true
+   },
+   "data": {
+    "reads": [
+     "sales.customers"
+    ]
+   }
+  },
+  "crm.issue_refund": {
+   "server": "crm",
+   "name": "crm.issue_refund",
+   "annotations": {
+    "read_only_hint": false,
+    "destructive_hint": false
+   },
+   "data": {
+    "writes": [
+     "sales.orders"
+    ]
+   }
+  },
+  "crm.delete_customer": {
+   "server": "crm",
+   "name": "crm.delete_customer",
+   "annotations": {
+    "destructive_hint": true
+   },
+   "data": {
+    "writes": [
+     "sales.customers"
+    ]
+   }
+  }
+ },
+ "_comment": "tools.*.data is the tool data-dependency manifest (assumption, not used by the policy); used by I1/I2/I3 agent-path statements."
+}

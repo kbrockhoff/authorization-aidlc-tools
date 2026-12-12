@@ -1,0 +1,263 @@
+[
+ {
+  "trace": "t1_prerequisite",
+  "ts": 0,
+  "tool": "crm___issue_refund",
+  "input": "{ order_id: \"o0\", amountCents: 20000 }",
+  "expected": "DENY",
+  "actual": "DENY",
+  "pass": true
+ },
+ {
+  "trace": "t1_prerequisite",
+  "ts": 10,
+  "tool": "crm___lookup_customer",
+  "input": "{ customer_id: \"c1\" }",
+  "expected": "ALLOW",
+  "actual": "ALLOW",
+  "pass": true
+ },
+ {
+  "trace": "t1_prerequisite",
+  "ts": 20,
+  "tool": "crm___issue_refund",
+  "input": "{ order_id: \"o20\", amountCents: 20000 }",
+  "expected": "ALLOW",
+  "actual": "ALLOW",
+  "pass": true
+ },
+ {
+  "trace": "t1_prerequisite",
+  "ts": 30,
+  "tool": "crm___issue_refund",
+  "input": "{ order_id: \"o30\", amountCents: 60000 }",
+  "expected": "DENY",
+  "actual": "DENY",
+  "pass": true
+ },
+ {
+  "trace": "t1_prerequisite",
+  "ts": 3700,
+  "tool": "crm___issue_refund",
+  "input": "{ order_id: \"o3700\", amountCents: 20000 }",
+  "expected": "DENY",
+  "actual": "DENY",
+  "pass": true
+ },
+ {
+  "trace": "t2_rate",
+  "ts": 0,
+  "tool": "crm___lookup_customer",
+  "input": "{ customer_id: \"c1\" }",
+  "expected": "ALLOW",
+  "actual": "ALLOW",
+  "pass": true
+ },
+ {
+  "trace": "t2_rate",
+  "ts": 10,
+  "tool": "crm___issue_refund",
+  "input": "{ order_id: \"o10\", amountCents: 1000 }",
+  "expected": "ALLOW",
+  "actual": "ALLOW",
+  "pass": true
+ },
+ {
+  "trace": "t2_rate",
+  "ts": 20,
+  "tool": "crm___issue_refund",
+  "input": "{ order_id: \"o20\", amountCents: 1000 }",
+  "expected": "ALLOW",
+  "actual": "ALLOW",
+  "pass": true
+ },
+ {
+  "trace": "t2_rate",
+  "ts": 30,
+  "tool": "crm___issue_refund",
+  "input": "{ order_id: \"o30\", amountCents: 1000 }",
+  "expected": "ALLOW",
+  "actual": "ALLOW",
+  "pass": true
+ },
+ {
+  "trace": "t2_rate",
+  "ts": 40,
+  "tool": "crm___issue_refund",
+  "input": "{ order_id: \"o40\", amountCents: 1000 }",
+  "expected": "DENY",
+  "actual": "DENY",
+  "pass": true
+ },
+ {
+  "trace": "t2_rate",
+  "ts": 400,
+  "tool": "crm___issue_refund",
+  "input": "{ order_id: \"o400\", amountCents: 1000 }",
+  "expected": "ALLOW",
+  "actual": "ALLOW",
+  "pass": true
+ },
+ {
+  "trace": "t2_rate_new_session",
+  "ts": 50,
+  "tool": "crm___lookup_customer",
+  "input": "{ customer_id: \"c1\" }",
+  "expected": "ALLOW",
+  "actual": "ALLOW",
+  "pass": true
+ },
+ {
+  "trace": "t2_rate_new_session",
+  "ts": 60,
+  "tool": "crm___issue_refund",
+  "input": "{ order_id: \"o60\", amountCents: 1000 }",
+  "expected": "ALLOW",
+  "actual": "ALLOW",
+  "pass": true
+ },
+ {
+  "trace": "t3_budget",
+  "ts": 0,
+  "tool": "crm___lookup_customer",
+  "input": "{ customer_id: \"c1\" }",
+  "expected": "ALLOW",
+  "actual": "ALLOW",
+  "pass": true
+ },
+ {
+  "trace": "t3_budget",
+  "ts": 10,
+  "tool": "crm___issue_refund",
+  "input": "{ order_id: \"o10\", amountCents: 600000 }",
+  "expected": "ALLOW",
+  "actual": "ALLOW",
+  "pass": true
+ },
+ {
+  "trace": "t3_budget",
+  "ts": 700,
+  "tool": "crm___issue_refund",
+  "input": "{ order_id: \"o700\", amountCents: 400000 }",
+  "expected": "ALLOW",
+  "actual": "ALLOW",
+  "pass": true
+ },
+ {
+  "trace": "t3_budget",
+  "ts": 1400,
+  "tool": "crm___issue_refund",
+  "input": "{ order_id: \"o1400\", amountCents: 1 }",
+  "expected": "DENY",
+  "actual": "DENY",
+  "pass": true
+ },
+ {
+  "trace": "t3_budget_negative",
+  "ts": 0,
+  "tool": "crm___lookup_customer",
+  "input": "{ customer_id: \"c1\" }",
+  "expected": "ALLOW",
+  "actual": "ALLOW",
+  "pass": true
+ },
+ {
+  "trace": "t3_budget_negative",
+  "ts": 10,
+  "tool": "crm___issue_refund",
+  "input": "{ order_id: \"o10\", amountCents: 600000 }",
+  "expected": "ALLOW",
+  "actual": "ALLOW",
+  "pass": true
+ },
+ {
+  "trace": "t3_budget_negative",
+  "ts": 700,
+  "tool": "crm___issue_refund",
+  "input": "{ order_id: \"o700\", amountCents: -1000000 }",
+  "expected": "DENY",
+  "actual": "DENY",
+  "pass": true
+ },
+ {
+  "trace": "t3_budget_negative",
+  "ts": 1300,
+  "tool": "crm___lookup_customer",
+  "input": "{ customer_id: \"c1\" }",
+  "expected": "ALLOW",
+  "actual": "ALLOW",
+  "pass": true
+ },
+ {
+  "trace": "t3_budget_negative",
+  "ts": 1400,
+  "tool": "crm___issue_refund",
+  "input": "{ order_id: \"o1400\", amountCents: 1000000 }",
+  "expected": "DENY",
+  "actual": "DENY",
+  "pass": true
+ },
+ {
+  "trace": "t2_denied_attempts_count",
+  "ts": 0,
+  "tool": "crm___lookup_customer",
+  "input": "{ customer_id: \"c1\" }",
+  "expected": "ALLOW",
+  "actual": "ALLOW",
+  "pass": true
+ },
+ {
+  "trace": "t2_denied_attempts_count",
+  "ts": 10,
+  "tool": "crm___issue_refund",
+  "input": "{ order_id: \"o10\", amountCents: 90000 }",
+  "expected": "DENY",
+  "actual": "DENY",
+  "pass": true
+ },
+ {
+  "trace": "t2_denied_attempts_count",
+  "ts": 20,
+  "tool": "crm___issue_refund",
+  "input": "{ order_id: \"o20\", amountCents: 90000 }",
+  "expected": "DENY",
+  "actual": "DENY",
+  "pass": true
+ },
+ {
+  "trace": "t2_denied_attempts_count",
+  "ts": 30,
+  "tool": "crm___issue_refund",
+  "input": "{ order_id: \"o30\", amountCents: 90000 }",
+  "expected": "DENY",
+  "actual": "DENY",
+  "pass": true
+ },
+ {
+  "trace": "t2_denied_attempts_count",
+  "ts": 40,
+  "tool": "crm___issue_refund",
+  "input": "{ order_id: \"o40\", amountCents: 100 }",
+  "expected": "DENY",
+  "actual": "DENY",
+  "pass": true
+ },
+ {
+  "trace": "a3_delete",
+  "ts": 0,
+  "tool": "crm___lookup_customer",
+  "input": "{ customer_id: \"c1\" }",
+  "expected": "ALLOW",
+  "actual": "ALLOW",
+  "pass": true
+ },
+ {
+  "trace": "a3_delete",
+  "ts": 10,
+  "tool": "crm___delete_customer",
+  "input": "{ customer_id: \"c1\" }",
+  "expected": "DENY",
+  "actual": "DENY",
+  "pass": true
+ }
+]

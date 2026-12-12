@@ -1,0 +1,35 @@
+# Row-level rules (P4). Kind "row". PlanResources with R.attr.region left
+# unknown yields the residual row filter.
+apiVersion: api.cerbos.dev/v1
+resourcePolicy:
+  resource: row
+  version: default
+  constants:
+    import: [scenario_constants]
+  variables:
+    import: [scenario_vars]
+  schemas:
+    principalSchema: {ref: cerbos:///principal.json}
+    resourceSchema: {ref: cerbos:///row.json}
+  rules:
+    - name: P1_P4_domain_read_rows
+      actions: [read]
+      effect: EFFECT_ALLOW
+      roles: ["*"]
+      condition:
+        match:
+          expr: V.domain_ok && V.clearance_ok && V.region_ok
+    - name: P2_P4_public_read_rows
+      actions: [read]
+      effect: EFFECT_ALLOW
+      roles: ["*"]
+      condition:
+        match:
+          expr: V.is_public && V.region_ok
+    - name: P6_contractor_deny
+      actions: ["*"]
+      effect: EFFECT_DENY
+      roles: ["*"]
+      condition:
+        match:
+          expr: V.contractor_on_confidential

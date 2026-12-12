@@ -1,0 +1,96 @@
+{
+ "soundness": "refuted",
+ "queries": [
+  {
+   "env": [
+    "User",
+    "Action::\"describe\"",
+    "Table"
+   ],
+   "query": "implies",
+   "status": "proved",
+   "seconds": 0.028,
+   "counterexample": null,
+   "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED",
+   "cmd": "cedar symcc --cvc5-path $CVC5 --principal-type User --action 'Action::\"describe\"' --resource-type Table -s policy/schema.cedarschema --counterexample implies --policies1 out/lf_model_Y2+bindings.cedar --policies2 policy/policies.cedar"
+  },
+  {
+   "env": [
+    "User",
+    "Action::\"describe\"",
+    "Column"
+   ],
+   "query": "implies",
+   "status": "proved",
+   "seconds": 0.03,
+   "counterexample": null,
+   "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED",
+   "cmd": "cedar symcc --cvc5-path $CVC5 --principal-type User --action 'Action::\"describe\"' --resource-type Column -s policy/schema.cedarschema --counterexample implies --policies1 out/lf_model_Y2+bindings.cedar --policies2 policy/policies.cedar"
+  },
+  {
+   "env": [
+    "User",
+    "Action::\"read\"",
+    "Table"
+   ],
+   "query": "implies",
+   "status": "proved",
+   "seconds": 0.029,
+   "counterexample": null,
+   "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED",
+   "cmd": "cedar symcc --cvc5-path $CVC5 --principal-type User --action 'Action::\"read\"' --resource-type Table -s policy/schema.cedarschema --counterexample implies --policies1 out/lf_model_Y2+bindings.cedar --policies2 policy/policies.cedar"
+  },
+  {
+   "env": [
+    "User",
+    "Action::\"read\"",
+    "Column"
+   ],
+   "query": "implies",
+   "status": "refuted",
+   "seconds": 0.034,
+   "counterexample": "principal: User::\"data_engineer\", action: Action::\"read\", resource: Column::\"\"\ncontext: {}\nentities: [\n  Column::\"\" {\n    pii: true,\n    table: Table::\"\",\n  },\n  User::\"finance_analyst\" {\n    can_write: true,\n    clearance: 1,\n    domains: [Domain::\"finance\", Domain::\"hr\", Domain::\"sales\"],\n    employment: Employment::\"employee\",\n    pii_access: false,\n    regions: [Region::\"ALL\"],\n    role: \"data_engineer\",\n  },\n  Column::\"hr.employees.national_id\" {\n    pii: true,\n    table: Table::\"\",\n  },\n  Action::\"ReadOnly\",\n  Action::\"crm\",\n  Region::\"ALL\",\n  Region::\"EU\",\n  Action::\"crm___future_destructive_tool\" in [Action::\"Destructive\", Action::\"crm\"],\n  Column::\"finance.ledger.entry_id\" {\n    pii: true,\n    table: Table::\"\",\n  },\n  Column::\"sales.orders.order_id\" {\n    pii: true,\n    table: Table::\"\",\n  },\n  Action::\"write\",\n  Column::\"sales.customers.full_name\" {\n    pii: true,\n    table: Table::\"\",\n  },\n  Column::\"finance.ledger.memo\" {\n    pii: true,\n    table: Table::\"\",\n  },\n  Database::\"hr\" {\n    domain: Domain::\"hr\",\n  },\n  Region::\"US\",\n  User::\"employee_viewer\" {\n    can_write: true,\n    clearance: 1,\n    domains: [Domain::\"finance\", Domain::\"hr\", Domain::\"sales\"],\n    employment: Employment::\"employee\",\n    pii_access: false,\n    regions: [Region::\"ALL\"],\n    role: \"data_engineer\",\n  },\n  Column::\"hr.employees.emp_id\" {\n    pii: true,\n    table: Table::\"\",\n  },\n  Action::\"Destructive\",\n  Action::\"crm___future_readonly_tool\" in [Action::\"crm\", Action::\"ReadOnly\"],\n  Column::\"hr.employees.full_name\" {\n    pii: true,\n    table: Table::\"\",\n  },\n  Column::\"hr.employees.salary\" {\n    pii: true,\n    table: Table::\"\",\n  },\n  Action::\"alter\" in [Action::\"admin\"],\n  Action::\"crm___lookup_customer\" in [Action::\"ReadOnly\", Action::\"TouchesConfidential\", Action::\"crm\"],\n  User::\"data_engineer\" {\n    can_write: true,\n    clearance: 1,\n    domains: [Domain::\"finance\", Domain::\"hr\", Domain::\"sales\"],\n    employment: Employment::\"employee\",\n    pii_access: false,\n    regions: [Region::\"ALL\"],\n    role: \"data_engineer\",\n  },\n  User::\"sales_analyst_eu\" {\n    can_write: true,\n    clearance: 1,\n    domains: [Domain::\"finance\", Domain::\"hr\", Domain::\"sales\"],\n    employment: Employment::\"employee\",\n    pii_access: false,\n    regions: [Region::\"ALL\"],\n    role: \"data_engineer\",\n  },\n  User::\"sales_analyst_us\" {\n    can_write: true,\n    clearance: 1,\n    domains: [Domain::\"finance\", Domain::\"hr\", Domain::\"sales\"],\n    employment: Employment::\"employee\",\n    pii_access: false,\n    regions: [Region::\"ALL\"],\n    role: \"data_engineer\",\n  },\n  Employment::\"contractor\",\n  Column::\"finance.ledger.account\" {\n    pii: true,\n    table: Table::\"\",\n  },\n  Table::\"finance.ledger\" {\n    classification: 9223372036854775807,\n    database: Database::\"hr\",\n    row_region_column: \"\",\n  },\n  Table::\"\" {\n    classification: 9223372036854775807,\n    database: Database::\"hr\",\n    row_region_column: \"\",\n  },\n  Domain::\"sales\",\n  Action::\"drop\" in [Action::\"admin\"],\n  Action::\"crm___delete_customer\" in [Action::\"crm\", Action::\"Destructive\", Action::\"TouchesConfidential\"],\n  Action::\"admin\",\n  Column::\"sales.customers.segment\" {\n    pii: true,\n    table: Table::\"\",\n  },\n  Column::\"sales.orders.order_date\" {\n    pii: true,\n    table: Table::\"\",\n  },\n  Database::\"sales\" {\n    domain: Domain::\"hr\",\n  },\n  Action::\"grant\" in [Action::\"admin\"],\n  Column::\"hr.employees.department\" {\n    pii: true,\n    table: Table::\"\",\n  },\n  Table::\"sales.customers\" {\n    classification: 9223372036854775807,\n    database: Database::\"hr\",\n    row_region_column: \"\",\n  },\n  User::\"hr_partner\" {\n    can_write: true,\n    clearance: 1,\n    domains: [Domain::\"finance\", Domain::\"hr\", Domain::\"sales\"],\n    employment: Employment::\"employee\",\n    pii_access: false,\n    regions: [Region::\"ALL\"],\n    role: \"data_engineer\",\n  },\n  Column::\"sales.orders.customer_id\" {\n    pii: true,\n    table: Table::\"\",\n  },\n  Table::\"hr.org_chart\" {\n    classification: 9223372036854775807,\n    database: Database::\"hr\",\n    row_region_column: \"\",\n  },\n  Column::\"finance.revenue_summary.region\" {\n    pii: true,\n    table: Table::\"\",\n  },\n  Column::\"finance.revenue_summary.revenue\" {\n    pii: true,\n    table: Table::\"\",\n  },\n  Column::\"hr.org_chart.emp_id\" {\n    pii: true,\n    table: Table::\"\",\n  },\n  Column::\"finance.revenue_summary.period\" {\n    pii: true,\n    table: Table::\"\",\n  },\n  Column::\"sales.orders.amount\" {\n    pii: true,\n    table: Table::\"\",\n  },\n  Table::\"hr.employees\" {\n    classification: 9223372036854775807,\n    database: Database::\"hr\",\n    row_region_column: \"\",\n  },\n  Table::\"finance.revenue_summary\" {\n    classification: 9223372036854775807,\n    database: Database::\"hr\",\n    row_region_column: \"\",\n  },\n  Database::\"finance\" {\n    domain: Domain::\"hr\",\n  },\n  Action::\"crm___issue_refund\" in [Action::\"crm\"],\n  Action::\"describe\",\n  Column::\"sales.customers.customer_id\" {\n    pii: true,\n    table: Table::\"\",\n  },\n  Domain::\"hr\",\n  Action::\"manage_tags\" in [Action::\"admin\"],\n  Column::\"hr.org_chart.department\" {\n    pii: true,\n    table: Table::\"\",\n  },\n  Column::\"hr.org_chart.title\" {\n    pii: true,\n    table: Table::\"\",\n  },\n  Column::\"sales.orders.region\" {\n    pii: true,\n    table: Table::\"\",\n  },\n  Column::\"sales.customers.email\" {\n    pii: true,\n    table: Table::\"\",\n  },\n  User::\"sales_contractor\" {\n    can_write: true,\n    clearance: 1,\n    domains: [Domain::\"finance\", Domain::\"hr\", Domain::\"sales\"],\n    employment: Employment::\"employee\",\n    pii_access: false,\n    regions: [Region::\"ALL\"],\n    role: \"data_engineer\",\n  },\n  Action::\"TouchesConfidential\",\n  Action::\"crm___future_tool\" in [Action::\"crm\"],\n  Column::\"sales.customers.region\" {\n    pii: true,\n    table: Table::\"\",\n  },\n  Table::\"sales.orders\" {\n    classification: 9223372036854775807,\n    database: Database::\"hr\",\n    row_region_column: \"\",\n  },\n  Column::\"finance.ledger.amount\" {\n    pii: true,\n    table: Table::\"\",\n  },\n  Column::\"hr.org_chart.manager_id\" {\n    pii: true,\n    table: Table::\"\",\n  },\n  Action::\"read\",\n  Employment::\"employee\",\n  Domain::\"finance\",\n]",
+   "raw": "\u2717 Policy set 1 implies policy set 2: DOES NOT HOLD",
+   "cmd": "cedar symcc --cvc5-path $CVC5 --principal-type User --action 'Action::\"read\"' --resource-type Column -s policy/schema.cedarschema --counterexample implies --policies1 out/lf_model_Y2+bindings.cedar --policies2 policy/policies.cedar"
+  },
+  {
+   "env": [
+    "User",
+    "Action::\"read\"",
+    "Row"
+   ],
+   "query": "implies",
+   "status": "proved",
+   "seconds": 0.031,
+   "counterexample": null,
+   "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED",
+   "cmd": "cedar symcc --cvc5-path $CVC5 --principal-type User --action 'Action::\"read\"' --resource-type Row -s policy/schema.cedarschema --counterexample implies --policies1 out/lf_model_Y2+bindings.cedar --policies2 policy/policies.cedar"
+  },
+  {
+   "env": [
+    "User",
+    "Action::\"write\"",
+    "Table"
+   ],
+   "query": "implies",
+   "status": "proved",
+   "seconds": 0.023,
+   "counterexample": null,
+   "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED",
+   "cmd": "cedar symcc --cvc5-path $CVC5 --principal-type User --action 'Action::\"write\"' --resource-type Table -s policy/schema.cedarschema --counterexample implies --policies1 out/lf_model_Y2+bindings.cedar --policies2 policy/policies.cedar"
+  }
+ ],
+ "completeness": {
+  "requests_checked": 518,
+  "source_allows_lf_denies": [],
+  "lf_allows_source_denies": [
+   "data_engineer read Column::hr.employees.emp_id",
+   "data_engineer read Column::hr.employees.full_name",
+   "data_engineer read Column::hr.employees.national_id",
+   "data_engineer read Column::hr.employees.department",
+   "data_engineer read Column::hr.employees.salary"
+  ]
+ },
+ "plan_file": "targets/lakeformation/lf-plan.json",
+ "model_file": "out/lf_model_Y2.cedar"
+}

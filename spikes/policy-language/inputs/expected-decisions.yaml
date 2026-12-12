@@ -1,0 +1,275 @@
+# Expected decisions for the reference scenario (scenario.md).
+# Language-neutral: every spike must reproduce every case.
+#
+# decision: allow | deny
+# For allowed table reads, `columns` lists the readable columns and
+# `row_filter` gives the row restriction (null = all rows).
+# `rules` names the scenario rules that determine the outcome.
+# `agent_case: true` marks cases that must give identical decisions on
+# AgentCore Gateway and Google Agent Gateway.
+
+version: 1
+
+data_plane:
+  # --- P1 domain read + P4 regional rows + P3 PII columns ---
+  - id: D-001
+    principal: sales_analyst_us
+    action: read
+    resource: sales.orders
+    decision: allow
+    columns: [order_id, customer_id, amount, region, order_date]
+    row_filter: "region IN ('US')"
+    rules: [P1, P4]
+  - id: D-002
+    principal: sales_analyst_eu
+    action: read
+    resource: sales.orders
+    decision: allow
+    columns: [order_id, customer_id, amount, region, order_date]
+    row_filter: "region IN ('EU')"
+    rules: [P1, P4]
+  - id: D-003
+    principal: sales_analyst_us
+    action: read
+    resource: sales.customers
+    decision: allow
+    columns: [customer_id, region, segment]   # PII columns excluded
+    row_filter: "region IN ('US')"
+    rules: [P1, P3, P4]
+  - id: D-004
+    principal: sales_analyst_us
+    action: read
+    resource: sales.customers.email
+    decision: deny
+    rules: [P3]
+  - id: D-005
+    principal: sales_analyst_us
+    action: read
+    resource: finance.revenue_summary
+    decision: deny
+    rules: [P1, P8]   # wrong domain
+  - id: D-006
+    principal: sales_analyst_us
+    action: describe
+    resource: sales.customers
+    decision: allow
+    rules: [P1]
+
+  # --- P6 contractor exception ---
+  - id: D-010
+    principal: sales_contractor
+    action: read
+    resource: sales.orders
+    decision: allow
+    columns: [order_id, customer_id, amount, region, order_date]
+    row_filter: "region IN ('US')"
+    rules: [P1, P4]
+  - id: D-011
+    principal: sales_contractor
+    action: read
+    resource: sales.customers
+    decision: deny
+    rules: [P6]
+  - id: D-012
+    principal: sales_contractor
+    action: describe
+    resource: sales.customers
+    decision: deny
+    rules: [P6]
+
+  # --- finance ---
+  - id: D-020
+    principal: finance_analyst
+    action: read
+    resource: finance.ledger
+    decision: allow
+    columns: [entry_id, account, amount, memo]
+    row_filter: null
+    rules: [P1]
+  - id: D-021
+    principal: finance_analyst
+    action: read
+    resource: sales.orders
+    decision: deny
+    rules: [P8]
+
+  # --- hr + PII ---
+  - id: D-030
+    principal: hr_partner
+    action: read
+    resource: hr.employees
+    decision: allow
+    columns: [emp_id, full_name, national_id, department, salary]
+    row_filter: null
+    rules: [P1, P3]
+  - id: D-031
+    principal: hr_partner
+    action: read
+    resource: sales.customers
+    decision: deny
+    rules: [P8]
+
+  # --- P2 public ---
+  - id: D-040
+    principal: employee_viewer
+    action: read
+    resource: hr.org_chart
+    decision: allow
+    columns: [emp_id, manager_id, department, title]
+    row_filter: null
+    rules: [P2]
+  - id: D-041
+    principal: employee_viewer
+    action: read
+    resource: sales.orders
+    decision: deny
+    rules: [P8]
+  - id: D-042
+    principal: sales_contractor
+    action: read
+    resource: hr.org_chart
+    decision: allow
+    columns: [emp_id, manager_id, department, title]
+    row_filter: null
+    rules: [P2]
+
+  # --- P5 write ---
+  - id: D-050
+    principal: data_engineer
+    action: write
+    resource: sales.orders
+    decision: allow
+    rules: [P5]
+  - id: D-051
+    principal: data_engineer
+    action: write
+    resource: sales.customers
+    decision: deny
+    rules: [P5]   # confidential never writable
+  - id: D-052
+    principal: data_engineer
+    action: read
+    resource: finance.ledger
+    decision: deny
+    rules: [P1]   # clearance internal < confidential
+  - id: D-053
+    principal: data_engineer
+    action: read
+    resource: finance.revenue_summary
+    decision: allow
+    columns: [period, region, revenue]
+    row_filter: null
+    rules: [P1]
+  - id: D-054
+    principal: sales_analyst_us
+    action: write
+    resource: sales.orders
+    decision: deny
+    rules: [P5]
+
+  # --- P7 administration ---
+  - id: D-060
+    principal: data_engineer
+    action: alter
+    resource: sales.orders
+    decision: deny
+    rules: [P7]
+  - id: D-061
+    principal: hr_partner
+    action: manage_tags
+    resource: hr.employees
+    decision: deny
+    rules: [P7]
+  - id: D-062
+    principal: finance_analyst
+    action: grant
+    resource: finance.ledger
+    decision: deny
+    rules: [P7]
+
+agent_plane:
+  # agent: sales_assistant; on_behalf_of = end-user role
+  - id: T-001
+    agent_case: true
+    on_behalf_of: sales_analyst_us
+    tool: crm.lookup_customer
+    input: {customer_id: "C-100"}
+    decision: allow
+    rules: [A1, A0]
+  - id: T-002
+    agent_case: true
+    on_behalf_of: sales_contractor
+    tool: crm.lookup_customer
+    input: {customer_id: "C-100"}
+    decision: deny
+    rules: [A1, P6, A0]
+  - id: T-003
+    agent_case: true
+    on_behalf_of: finance_analyst
+    tool: crm.lookup_customer
+    input: {customer_id: "C-100"}
+    decision: deny
+    rules: [A1, A0]   # finance cannot read sales.customers
+  - id: T-010
+    agent_case: true
+    on_behalf_of: sales_analyst_us
+    tool: crm.issue_refund
+    input: {order_id: "O-1", amount: 500}
+    decision: allow
+    rules: [A2]       # boundary: inclusive
+  - id: T-011
+    agent_case: true
+    on_behalf_of: sales_analyst_eu
+    tool: crm.issue_refund
+    input: {order_id: "O-1", amount: 500.01}
+    decision: deny
+    rules: [A2]
+  - id: T-012
+    agent_case: true
+    on_behalf_of: finance_analyst
+    tool: crm.issue_refund
+    input: {order_id: "O-1", amount: 9999}
+    decision: allow
+    rules: [A2]
+  - id: T-013
+    agent_case: true
+    on_behalf_of: finance_analyst
+    tool: crm.issue_refund
+    input: {order_id: "O-1", amount: 10001}
+    decision: deny
+    rules: [A2]
+  - id: T-014
+    agent_case: true
+    on_behalf_of: sales_contractor
+    tool: crm.issue_refund
+    input: {order_id: "O-1", amount: 10}
+    decision: deny
+    rules: [A2]
+  - id: T-015
+    agent_case: true
+    on_behalf_of: sales_analyst_us
+    tool: crm.issue_refund
+    input: {order_id: "O-1"}          # amount missing
+    decision: deny
+    rules: [A2, A4]                   # missing parameter must fail closed
+  - id: T-020
+    agent_case: true
+    on_behalf_of: hr_partner
+    tool: crm.delete_customer
+    input: {customer_id: "C-100"}
+    decision: deny
+    rules: [A3]
+  - id: T-021
+    agent_case: true
+    on_behalf_of: sales_analyst_us
+    tool: crm.delete_customer
+    input: {customer_id: "C-100"}
+    decision: deny
+    rules: [A3]
+  - id: T-030
+    agent_case: true
+    on_behalf_of: sales_analyst_us
+    tool: crm.export_all_customers    # tool added later, no rule
+    input: {}
+    decision: deny
+    rules: [A4]

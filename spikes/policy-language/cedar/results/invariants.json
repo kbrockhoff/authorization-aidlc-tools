@@ -1,0 +1,162 @@
+{
+ "invariants": {
+  "I1": {
+   "status": "proved",
+   "queries": 1,
+   "seconds": 0.007,
+   "failing": []
+  },
+  "I2": {
+   "status": "proved",
+   "queries": 18,
+   "seconds": 0.118,
+   "failing": []
+  },
+  "I3": {
+   "status": "proved",
+   "queries": 1,
+   "seconds": 0.007,
+   "failing": [],
+   "residual_file": "out/I3_residual.cedar",
+   "residual_policies": [
+    "forbid when { principal.employment == Employment::\"contractor\" }",
+    "permit when { principal.domains.contains(Domain::\"sales\") && (2 <= principal.clearance) }"
+   ]
+  },
+  "I4": {
+   "status": "proved",
+   "queries": 4,
+   "seconds": 0.025,
+   "failing": []
+  },
+  "I5": {
+   "status": "proved",
+   "queries": 10,
+   "seconds": 0.062,
+   "failing": []
+  },
+  "R1": {
+   "status": "proved",
+   "queries": 5,
+   "seconds": 0.037,
+   "failing": []
+  },
+  "R2": {
+   "status": "proved",
+   "queries": 1,
+   "seconds": 0.009,
+   "failing": []
+  }
+ },
+ "wall_seconds": 0.29,
+ "hygiene": {
+  "P1.table": {
+   "effect": "permit",
+   "dead": false,
+   "may_error": [],
+   "redundant": false
+  },
+  "P1.column": {
+   "effect": "permit",
+   "dead": false,
+   "may_error": [],
+   "redundant": false
+  },
+  "P1.row": {
+   "effect": "permit",
+   "dead": false,
+   "may_error": [],
+   "redundant": false
+  },
+  "P2.table": {
+   "effect": "permit",
+   "dead": false,
+   "may_error": [],
+   "redundant": false
+  },
+  "P2.column": {
+   "effect": "permit",
+   "dead": false,
+   "may_error": [],
+   "redundant": false
+  },
+  "P2.row": {
+   "effect": "permit",
+   "dead": false,
+   "may_error": [],
+   "redundant": false
+  },
+  "P3": {
+   "effect": "forbid",
+   "dead": false,
+   "may_error": [],
+   "redundant": false
+  },
+  "P4": {
+   "effect": "forbid",
+   "dead": false,
+   "may_error": [],
+   "redundant": false
+  },
+  "P5": {
+   "effect": "permit",
+   "dead": false,
+   "may_error": [],
+   "redundant": false
+  },
+  "P6.table": {
+   "effect": "forbid",
+   "dead": false,
+   "may_error": [],
+   "redundant": false
+  },
+  "P6.column": {
+   "effect": "forbid",
+   "dead": false,
+   "may_error": [],
+   "redundant": false
+  },
+  "P6.row": {
+   "effect": "forbid",
+   "dead": false,
+   "may_error": [],
+   "redundant": false
+  },
+  "P7": {
+   "effect": "forbid",
+   "dead": false,
+   "may_error": [],
+   "redundant": true
+  },
+  "A1": {
+   "effect": "permit",
+   "dead": false,
+   "may_error": [],
+   "redundant": false
+  },
+  "A2.sales": {
+   "effect": "permit",
+   "dead": false,
+   "may_error": [],
+   "redundant": false
+  },
+  "A2.finance": {
+   "effect": "permit",
+   "dead": false,
+   "may_error": [],
+   "redundant": false
+  },
+  "A3": {
+   "effect": "forbid",
+   "dead": false,
+   "may_error": [],
+   "redundant": true
+  },
+  "P6.agent": {
+   "effect": "forbid",
+   "dead": false,
+   "may_error": [],
+   "redundant": true
+  }
+ }
+}

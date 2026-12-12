@@ -1,0 +1,124 @@
+{
+  "target": "gcp-agent-gateway",
+  "uap": {
+    "name": "organizations/123456789012/locations/global/accessPolicies/crm-agent-egress",
+    "displayName": "crm agent egress (generated)",
+    "details": {
+      "rules": [
+        {
+          "description": "A3 (alfa/policy.alfa#A3)",
+          "effect": "DENY",
+          "principals": [
+            "principalSet://agents.global.org-123456789012.system.id.goog/*"
+          ],
+          "operation": {
+            "permissions": [
+              "iap.googleapis.com/resources.egressViaIAP"
+            ]
+          },
+          "conditions": {
+            "iap.googleapis.com": {
+              "expression": "(destination.agent_registry.mcp_server.name == \"crm\" && destination.agent_registry.mcp_server.tool.annotations.destructive_hint == true)"
+            }
+          }
+        },
+        {
+          "description": "A3 defence in depth: known destructive tools by name",
+          "effect": "DENY",
+          "principals": [
+            "principalSet://agents.global.org-123456789012.system.id.goog/*"
+          ],
+          "operation": {
+            "permissions": [
+              "iap.googleapis.com/resources.egressViaIAP"
+            ]
+          },
+          "conditions": {
+            "iap.googleapis.com": {
+              "expression": "destination.agent_registry.mcp_server.name == \"crm\" && destination.agent_registry.mcp_server.tool.name in [\"delete_customer\"]"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "policy_binding": {
+    "name": "projects/demo-proj/locations/global/policyBindings/crm-agent-egress",
+    "target": {
+      "resource": "//networkservices.googleapis.com/projects/demo-proj/locations/us-central1/agentGateways/egress-gw"
+    },
+    "policyKind": "ACCESS",
+    "policy": "organizations/123456789012/locations/global/accessPolicies/crm-agent-egress"
+  },
+  "gateway": {
+    "metadata": {
+      "iapPolicyVersion": "V2"
+    },
+    "note": "iamEnforcementMode key absent => ENFORCED (DRY_RUN is target defect Y5)"
+  },
+  "untranslatable": [
+    {
+      "rule": "A3",
+      "effect": "deny",
+      "status": "FLAG 8c.5",
+      "reasons": [
+        "relies on destructive_hint declared by the MCP server itself; a misdeclared tool escapes A3. A tool-name DENY for known destructive tools is added as defence in depth"
+      ]
+    },
+    {
+      "rule": "A1",
+      "effect": "permit",
+      "status": "UNTRANSLATABLE",
+      "reasons": [
+        "conditions on the end user (clearanceRank, domains, employment); Google egress IAM evaluates the agent identity only"
+      ],
+      "consequence": "no ALLOW emitted: the tool is denied for everyone on Google (completeness gap, fail-closed)",
+      "scenario_rules": [
+        "A0",
+        "A1"
+      ]
+    },
+    {
+      "rule": "A2sales",
+      "effect": "permit",
+      "status": "UNTRANSLATABLE",
+      "reasons": [
+        "conditions on the end user (role); Google egress IAM evaluates the agent identity only",
+        "conditions on tool-argument values (amount); UAP CEL has no argument attributes"
+      ],
+      "consequence": "no ALLOW emitted: the tool is denied for everyone on Google (completeness gap, fail-closed)",
+      "scenario_rules": [
+        "A0",
+        "A2"
+      ]
+    },
+    {
+      "rule": "A2finance",
+      "effect": "permit",
+      "status": "UNTRANSLATABLE",
+      "reasons": [
+        "conditions on the end user (role); Google egress IAM evaluates the agent identity only",
+        "conditions on tool-argument values (amount); UAP CEL has no argument attributes"
+      ],
+      "consequence": "no ALLOW emitted: the tool is denied for everyone on Google (completeness gap, fail-closed)",
+      "scenario_rules": [
+        "A0",
+        "A2"
+      ]
+    },
+    {
+      "rule": "A0",
+      "effect": "-",
+      "status": "UNTRANSLATABLE",
+      "reasons": [
+        "delegation ceiling needs the end user's identity at egress; Google has none (intent open question #8)"
+      ]
+    }
+  ],
+  "assumptions": [
+    "Egress default deny; any matching DENY blocks; else any ALLOW (UAP or roles/iap.egressor) permits",
+    "No classic allow policy grants roles/iap.egressor to the agent (checked as drift, 8c.10)",
+    "MCP server crm registered in Agent Registry as name 'crm'; tool names are bare names",
+    "End user's role is NOT visible at egress (no assumption that it is)"
+  ]
+}

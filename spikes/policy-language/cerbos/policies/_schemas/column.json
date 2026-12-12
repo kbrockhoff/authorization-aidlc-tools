@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Column attributes. domain and classification are inherited from the table (PEP responsibility).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["domain", "classification", "pii"],
+  "properties": {
+    "domain":         {"enum": ["sales", "finance", "hr"]},
+    "classification": {"enum": ["public", "internal", "confidential"]},
+    "pii":            {"type": "boolean"}
+  }
+}

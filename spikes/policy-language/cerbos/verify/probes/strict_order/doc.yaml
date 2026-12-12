@@ -1,0 +1,14 @@
+apiVersion: api.cerbos.dev/v1
+resourcePolicy:
+  resource: doc
+  version: default
+  rules:
+    - name: a_errors_on_string
+      actions: [view]
+      effect: EFFECT_ALLOW
+      roles: [a]
+      condition: {match: {expr: R.attr.x > 1}}
+    - name: b_clean_allow
+      actions: [view]
+      effect: EFFECT_ALLOW
+      roles: [b]

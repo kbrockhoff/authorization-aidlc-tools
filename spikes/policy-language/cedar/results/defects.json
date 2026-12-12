@@ -1,0 +1,206 @@
+{
+ "X1a": {
+  "mutation": "Remove P6 (contractor exception) entirely",
+  "file": "defects/X1a/policies.cedar",
+  "lint": [],
+  "cases_failed": [
+   "D-011",
+   "D-012"
+  ],
+  "invariants_refuted": {
+   "I2": "refuted"
+  },
+  "counterexamples": {
+   "I2": {
+    "env": [
+     "User",
+     "Action::\"describe\"",
+     "Table"
+    ],
+    "status": "refuted",
+    "counterexample": "principal: User::\"\", action: Action::\"describe\", resource: Table::\"\"\ncontext: {}\n  Table::\"\" {\n    classification: 2,\n    database: Database::\"\",\n  },\n  User::\"\" {\n    can_write: true,\n    clearance: 9223372036854775806,\n    domains: [Domain::\"finance\"],\n    employment: Employment::\"contractor\",\n    pii_access: true,\n    regions: [],\n    role: \"\",\n  },\n  Database::\"\" {\n    domain: Domain::\"finance\",\n  },"
+   }
+  }
+ },
+ "X1b": {
+  "mutation": "P6 applies only to read, not describe",
+  "file": "defects/X1b/policies.cedar",
+  "lint": [],
+  "cases_failed": [
+   "D-012"
+  ],
+  "invariants_refuted": {
+   "I2": "refuted"
+  },
+  "counterexamples": {
+   "I2": {
+    "env": [
+     "User",
+     "Action::\"describe\"",
+     "Table"
+    ],
+    "status": "refuted",
+    "counterexample": "principal: User::\"\", action: Action::\"describe\", resource: Table::\"\"\ncontext: {}\n  User::\"\" {\n    can_write: true,\n    clearance: 9223372036854775806,\n    domains: [Domain::\"finance\"],\n    employment: Employment::\"contractor\",\n    pii_access: true,\n    regions: [],\n    role: \"\",\n  },\n  Table::\"\" {\n    classification: 2,\n    database: Database::\"\",\n  },\n  Database::\"\" {\n    domain: Domain::\"finance\",\n  },"
+   }
+  }
+ },
+ "X2": {
+  "mutation": "P1 clearance comparison replaced by 'any clearance'",
+  "file": "defects/X2/policies.cedar",
+  "lint": [],
+  "cases_failed": [
+   "D-052"
+  ],
+  "invariants_refuted": {
+   "R1": "refuted"
+  },
+  "counterexamples": {
+   "R1": {
+    "env": [
+     "User",
+     "Action::\"describe\"",
+     "Table"
+    ],
+    "status": "refuted",
+    "counterexample": "principal: User::\"\", action: Action::\"describe\", resource: Table::\"\"\ncontext: {}\n  User::\"\" {\n    can_write: true,\n    clearance: -1,\n    domains: [Domain::\"finance\"],\n    employment: Employment::\"employee\",\n    pii_access: true,\n    regions: [],\n    role: \"\",\n  },\n  Database::\"\" {\n    domain: Domain::\"finance\",\n  },\n  Table::\"\" {\n    classification: 9223372036854775807,\n    database: Database::\"\",\n  },"
+   }
+  }
+ },
+ "X3": {
+  "mutation": "Permit any crm tool for sales roles",
+  "file": "defects/X3/policies.cedar",
+  "lint": [
+   [
+    "L3",
+    "X3",
+    "permit scoped to action group crm (covers tools added later)"
+   ]
+  ],
+  "cases_failed": [
+   "T-011",
+   "T-014",
+   "T-015"
+  ],
+  "invariants_refuted": {
+   "I3": "refuted",
+   "I4": "refuted",
+   "R2": "refuted"
+  },
+  "counterexamples": {
+   "I3": {
+    "env": [
+     "User",
+     "Action::\"crm___lookup_customer\"",
+     "Gateway"
+    ],
+    "status": "refuted",
+    "counterexample": "principal: User::\"\", action: Action::\"crm___lookup_customer\", resource: Gateway::\"\"\ncontext: {input: {customer_id: \"\"}}\n  Database::\"\" {\n    domain: Domain::\"finance\",\n  },\n  Table::\"\" {\n    classification: 0,\n    database: Database::\"\",\n  },\n  User::\"\" {\n    can_write: true,\n    clearance: 0,\n    domains: [Domain::\"sales\"],\n    employment: Employment::\"employee\",\n    pii_access: true,\n    regions: [],\n    role: \"\",\n  },"
+   },
+   "I4": {
+    "env": [
+     "User",
+     "Action::\"crm___future_readonly_tool\"",
+     "Gateway"
+    ],
+    "status": "refuted",
+    "counterexample": "principal: User::\"\", action: Action::\"crm___future_readonly_tool\", resource: Gateway::\"\"\ncontext: {input: {}}\n  User::\"\" {\n    can_write: true,\n    clearance: 0,\n    domains: [Domain::\"sales\"],\n    employment: Employment::\"contractor\",\n    pii_access: true,\n    regions: [],\n    role: \"\",\n  },\n  Database::\"\" {\n    domain: Domain::\"finance\",\n  },\n  Table::\"\" {\n    classification: 0,\n    database: Database::\"\",\n  },"
+   },
+   "R2": {
+    "env": [
+     "User",
+     "Action::\"crm___issue_refund\"",
+     "Gateway"
+    ],
+    "status": "refuted",
+    "counterexample": "principal: User::\"\", action: Action::\"crm___issue_refund\", resource: Gateway::\"\"\ncontext: {input: {order_id: \"A\"}}\n  Database::\"\" {\n    domain: Domain::\"finance\",\n  },\n  User::\"\" {\n    can_write: true,\n    clearance: -1,\n    domains: [Domain::\"sales\"],\n    employment: Employment::\"contractor\",\n    pii_access: true,\n    regions: [],\n    role: \"\",\n  },\n  Table::\"\" {\n    classification: 0,\n    database: Database::\"\",\n  },"
+   }
+  }
+ },
+ "X4": {
+  "mutation": "Drop amount bound from A2 for sales roles",
+  "file": "defects/X4/policies.cedar",
+  "lint": [],
+  "cases_failed": [
+   "T-011"
+  ],
+  "invariants_refuted": {
+   "R2": "refuted"
+  },
+  "counterexamples": {
+   "R2": {
+    "env": [
+     "User",
+     "Action::\"crm___issue_refund\"",
+     "Gateway"
+    ],
+    "status": "refuted",
+    "counterexample": "principal: User::\"\", action: Action::\"crm___issue_refund\", resource: Gateway::\"\"\ncontext: {input: {amount: decimal(\"10000.0000\"), order_id: \"A\"}}\n  Table::\"\" {\n    classification: 0,\n    database: Database::\"\",\n  },\n  User::\"\" {\n    can_write: true,\n    clearance: -1,\n    domains: [],\n    employment: Employment::\"contractor\",\n    pii_access: true,\n    regions: [],\n    role: \"sales_analyst_us\",\n  },\n  Database::\"\" {\n    domain: Domain::\"finance\",\n  },"
+   }
+  }
+ },
+ "X6a": {
+  "mutation": "A1 = 'sales in domains' (agent P6 forbid still present)",
+  "file": "defects/X6a/policies.cedar",
+  "lint": [],
+  "cases_failed": [],
+  "invariants_refuted": {
+   "I3": "refuted"
+  },
+  "counterexamples": {
+   "I3": {
+    "env": [
+     "User",
+     "Action::\"crm___lookup_customer\"",
+     "Gateway"
+    ],
+    "status": "refuted",
+    "counterexample": "principal: User::\"\", action: Action::\"crm___lookup_customer\", resource: Gateway::\"\"\ncontext: {input: {customer_id: \"\"}}\n  User::\"\" {\n    can_write: true,\n    clearance: 0,\n    domains: [Domain::\"sales\"],\n    employment: Employment::\"employee\",\n    pii_access: true,\n    regions: [],\n    role: \"\",\n  },\n  Database::\"\" {\n    domain: Domain::\"finance\",\n  },\n  Table::\"\" {\n    classification: 0,\n    database: Database::\"\",\n  },"
+   }
+  }
+ },
+ "X6b": {
+  "mutation": "A1 = 'sales in domains', no agent-plane P6",
+  "file": "defects/X6b/policies.cedar",
+  "lint": [],
+  "cases_failed": [
+   "T-002"
+  ],
+  "invariants_refuted": {
+   "I2": "refuted",
+   "I3": "refuted"
+  },
+  "counterexamples": {
+   "I2": {
+    "env": [
+     "User",
+     "Action::\"crm___lookup_customer\"",
+     "Gateway"
+    ],
+    "status": "refuted",
+    "counterexample": "principal: User::\"\", action: Action::\"crm___lookup_customer\", resource: Gateway::\"\"\ncontext: {input: {customer_id: \"\"}}\n  Database::\"\" {\n    domain: Domain::\"finance\",\n  },\n  User::\"\" {\n    can_write: true,\n    clearance: 0,\n    domains: [Domain::\"sales\"],\n    employment: Employment::\"contractor\",\n    pii_access: true,\n    regions: [],\n    role: \"\",\n  },\n  Table::\"\" {\n    classification: 0,\n    database: Database::\"\",\n  },"
+   },
+   "I3": {
+    "env": [
+     "User",
+     "Action::\"crm___lookup_customer\"",
+     "Gateway"
+    ],
+    "status": "refuted",
+    "counterexample": "principal: User::\"\", action: Action::\"crm___lookup_customer\", resource: Gateway::\"\"\ncontext: {input: {customer_id: \"\"}}\n  User::\"\" {\n    can_write: true,\n    clearance: -1,\n    domains: [Domain::\"sales\"],\n    employment: Employment::\"contractor\",\n    pii_access: true,\n    regions: [],\n    role: \"\",\n  },\n  Database::\"\" {\n    domain: Domain::\"finance\",\n  },\n  Table::\"\" {\n    classification: 0,\n    database: Database::\"\",\n  },"
+   }
+  }
+ },
+ "X5": {
+  "mutation": "Add hr.compensation_bands with no classification",
+  "file": "defects/X5/entities.json",
+  "lint": [
+   [
+    "L4",
+    "Table::hr.compensation_bands",
+    "no valid classification (untagged resource / coverage gap)"
+   ]
+  ],
+  "schema_conformance": "failed to parse entities from file defects/X5/entities.json\n    Diagnostic severity: error\n    Caused by: entity does not conform to the schema\n    Caused by: expected entity `Table::\"hr.compensation_bands\"` to have attribute `classification`, but it does not",
+  "note": "Entity data is rejected by schema conformance before any decision; see also LF plan untagged report."
+ }
+}

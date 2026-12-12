@@ -1,0 +1,894 @@
+{
+  "target": "aws-lakeformation",
+  "source_policy": "xacml",
+  "lf_tags": {
+    "domain": [
+      "sales",
+      "finance",
+      "hr"
+    ],
+    "classification": [
+      "public",
+      "internal",
+      "confidential"
+    ],
+    "pii": [
+      "true",
+      "false"
+    ],
+    "row_scope": [
+      "none",
+      "region"
+    ]
+  },
+  "tag_assignments": [
+    {
+      "resource": {
+        "database": "sales"
+      },
+      "tags": {
+        "domain": [
+          "sales"
+        ]
+      }
+    },
+    {
+      "resource": {
+        "database": "finance"
+      },
+      "tags": {
+        "domain": [
+          "finance"
+        ]
+      }
+    },
+    {
+      "resource": {
+        "database": "hr"
+      },
+      "tags": {
+        "domain": [
+          "hr"
+        ]
+      }
+    },
+    {
+      "resource": {
+        "table": "sales.orders"
+      },
+      "tags": {
+        "classification": [
+          "internal"
+        ],
+        "pii": [
+          "false"
+        ],
+        "row_scope": [
+          "region"
+        ]
+      }
+    },
+    {
+      "resource": {
+        "table": "sales.customers"
+      },
+      "tags": {
+        "classification": [
+          "confidential"
+        ],
+        "pii": [
+          "false"
+        ],
+        "row_scope": [
+          "region"
+        ]
+      }
+    },
+    {
+      "resource": {
+        "column": "sales.customers.full_name"
+      },
+      "tags": {
+        "pii": [
+          "true"
+        ]
+      }
+    },
+    {
+      "resource": {
+        "column": "sales.customers.email"
+      },
+      "tags": {
+        "pii": [
+          "true"
+        ]
+      }
+    },
+    {
+      "resource": {
+        "table": "finance.revenue_summary"
+      },
+      "tags": {
+        "classification": [
+          "internal"
+        ],
+        "pii": [
+          "false"
+        ],
+        "row_scope": [
+          "none"
+        ]
+      }
+    },
+    {
+      "resource": {
+        "table": "finance.ledger"
+      },
+      "tags": {
+        "classification": [
+          "confidential"
+        ],
+        "pii": [
+          "false"
+        ],
+        "row_scope": [
+          "none"
+        ]
+      }
+    },
+    {
+      "resource": {
+        "table": "hr.org_chart"
+      },
+      "tags": {
+        "classification": [
+          "public"
+        ],
+        "pii": [
+          "false"
+        ],
+        "row_scope": [
+          "none"
+        ]
+      }
+    },
+    {
+      "resource": {
+        "table": "hr.employees"
+      },
+      "tags": {
+        "classification": [
+          "confidential"
+        ],
+        "pii": [
+          "false"
+        ],
+        "row_scope": [
+          "none"
+        ]
+      }
+    },
+    {
+      "resource": {
+        "column": "hr.employees.full_name"
+      },
+      "tags": {
+        "pii": [
+          "true"
+        ]
+      }
+    },
+    {
+      "resource": {
+        "column": "hr.employees.national_id"
+      },
+      "tags": {
+        "pii": [
+          "true"
+        ]
+      }
+    },
+    {
+      "resource": {
+        "column": "hr.employees.salary"
+      },
+      "tags": {
+        "pii": [
+          "true"
+        ]
+      }
+    }
+  ],
+  "grants": [
+    {
+      "principal": "arn:aws:iam::111122223333:role/sales_analyst_us",
+      "permissions": [
+        "SELECT"
+      ],
+      "grantable": false,
+      "lf_tag_expression": {
+        "classification": [
+          "confidential",
+          "internal",
+          "public"
+        ],
+        "pii": [
+          "false"
+        ],
+        "row_scope": [
+          "none"
+        ],
+        "domain": [
+          "sales"
+        ]
+      },
+      "source": "effective(P1,P2,P3,P4,P6,P8)"
+    },
+    {
+      "principal": "arn:aws:iam::111122223333:role/sales_analyst_us",
+      "permissions": [
+        "SELECT"
+      ],
+      "grantable": false,
+      "lf_tag_expression": {
+        "classification": [
+          "public"
+        ],
+        "pii": [
+          "false"
+        ],
+        "row_scope": [
+          "none"
+        ],
+        "domain": [
+          "finance",
+          "hr"
+        ]
+      },
+      "source": "effective(P1,P2,P3,P4,P6,P8)"
+    },
+    {
+      "principal": "arn:aws:iam::111122223333:role/sales_analyst_us",
+      "permissions": [
+        "DESCRIBE"
+      ],
+      "grantable": false,
+      "lf_tag_expression": {
+        "classification": [
+          "confidential",
+          "internal",
+          "public"
+        ],
+        "domain": [
+          "sales"
+        ]
+      },
+      "source": "effective(P1,P2,P6,P8)"
+    },
+    {
+      "principal": "arn:aws:iam::111122223333:role/sales_analyst_us",
+      "permissions": [
+        "DESCRIBE"
+      ],
+      "grantable": false,
+      "lf_tag_expression": {
+        "classification": [
+          "public"
+        ],
+        "domain": [
+          "finance",
+          "hr"
+        ]
+      },
+      "source": "effective(P1,P2,P6,P8)"
+    },
+    {
+      "principal": "arn:aws:iam::111122223333:role/sales_analyst_us",
+      "permissions": [
+        "SELECT"
+      ],
+      "grantable": false,
+      "data_cells_filter": {
+        "database": "sales",
+        "table": "orders",
+        "name": "sales_analyst_us__orders"
+      },
+      "source": "effective(P1,P3,P4,P6)"
+    },
+    {
+      "principal": "arn:aws:iam::111122223333:role/sales_analyst_us",
+      "permissions": [
+        "SELECT"
+      ],
+      "grantable": false,
+      "data_cells_filter": {
+        "database": "sales",
+        "table": "customers",
+        "name": "sales_analyst_us__customers"
+      },
+      "source": "effective(P1,P3,P4,P6)"
+    },
+    {
+      "principal": "arn:aws:iam::111122223333:role/sales_analyst_eu",
+      "permissions": [
+        "SELECT"
+      ],
+      "grantable": false,
+      "lf_tag_expression": {
+        "classification": [
+          "confidential",
+          "internal",
+          "public"
+        ],
+        "pii": [
+          "false"
+        ],
+        "row_scope": [
+          "none"
+        ],
+        "domain": [
+          "sales"
+        ]
+      },
+      "source": "effective(P1,P2,P3,P4,P6,P8)"
+    },
+    {
+      "principal": "arn:aws:iam::111122223333:role/sales_analyst_eu",
+      "permissions": [
+        "SELECT"
+      ],
+      "grantable": false,
+      "lf_tag_expression": {
+        "classification": [
+          "public"
+        ],
+        "pii": [
+          "false"
+        ],
+        "row_scope": [
+          "none"
+        ],
+        "domain": [
+          "finance",
+          "hr"
+        ]
+      },
+      "source": "effective(P1,P2,P3,P4,P6,P8)"
+    },
+    {
+      "principal": "arn:aws:iam::111122223333:role/sales_analyst_eu",
+      "permissions": [
+        "DESCRIBE"
+      ],
+      "grantable": false,
+      "lf_tag_expression": {
+        "classification": [
+          "confidential",
+          "internal",
+          "public"
+        ],
+        "domain": [
+          "sales"
+        ]
+      },
+      "source": "effective(P1,P2,P6,P8)"
+    },
+    {
+      "principal": "arn:aws:iam::111122223333:role/sales_analyst_eu",
+      "permissions": [
+        "DESCRIBE"
+      ],
+      "grantable": false,
+      "lf_tag_expression": {
+        "classification": [
+          "public"
+        ],
+        "domain": [
+          "finance",
+          "hr"
+        ]
+      },
+      "source": "effective(P1,P2,P6,P8)"
+    },
+    {
+      "principal": "arn:aws:iam::111122223333:role/sales_analyst_eu",
+      "permissions": [
+        "SELECT"
+      ],
+      "grantable": false,
+      "data_cells_filter": {
+        "database": "sales",
+        "table": "orders",
+        "name": "sales_analyst_eu__orders"
+      },
+      "source": "effective(P1,P3,P4,P6)"
+    },
+    {
+      "principal": "arn:aws:iam::111122223333:role/sales_analyst_eu",
+      "permissions": [
+        "SELECT"
+      ],
+      "grantable": false,
+      "data_cells_filter": {
+        "database": "sales",
+        "table": "customers",
+        "name": "sales_analyst_eu__customers"
+      },
+      "source": "effective(P1,P3,P4,P6)"
+    },
+    {
+      "principal": "arn:aws:iam::111122223333:role/sales_contractor",
+      "permissions": [
+        "SELECT"
+      ],
+      "grantable": false,
+      "lf_tag_expression": {
+        "classification": [
+          "internal",
+          "public"
+        ],
+        "pii": [
+          "false"
+        ],
+        "row_scope": [
+          "none"
+        ],
+        "domain": [
+          "sales"
+        ]
+      },
+      "source": "effective(P1,P2,P3,P4,P6,P8)"
+    },
+    {
+      "principal": "arn:aws:iam::111122223333:role/sales_contractor",
+      "permissions": [
+        "SELECT"
+      ],
+      "grantable": false,
+      "lf_tag_expression": {
+        "classification": [
+          "public"
+        ],
+        "pii": [
+          "false"
+        ],
+        "row_scope": [
+          "none"
+        ],
+        "domain": [
+          "finance",
+          "hr"
+        ]
+      },
+      "source": "effective(P1,P2,P3,P4,P6,P8)"
+    },
+    {
+      "principal": "arn:aws:iam::111122223333:role/sales_contractor",
+      "permissions": [
+        "DESCRIBE"
+      ],
+      "grantable": false,
+      "lf_tag_expression": {
+        "classification": [
+          "internal",
+          "public"
+        ],
+        "domain": [
+          "sales"
+        ]
+      },
+      "source": "effective(P1,P2,P6,P8)"
+    },
+    {
+      "principal": "arn:aws:iam::111122223333:role/sales_contractor",
+      "permissions": [
+        "DESCRIBE"
+      ],
+      "grantable": false,
+      "lf_tag_expression": {
+        "classification": [
+          "public"
+        ],
+        "domain": [
+          "finance",
+          "hr"
+        ]
+      },
+      "source": "effective(P1,P2,P6,P8)"
+    },
+    {
+      "principal": "arn:aws:iam::111122223333:role/sales_contractor",
+      "permissions": [
+        "SELECT"
+      ],
+      "grantable": false,
+      "data_cells_filter": {
+        "database": "sales",
+        "table": "orders",
+        "name": "sales_contractor__orders"
+      },
+      "source": "effective(P1,P3,P4,P6)"
+    },
+    {
+      "principal": "arn:aws:iam::111122223333:role/finance_analyst",
+      "permissions": [
+        "SELECT"
+      ],
+      "grantable": false,
+      "lf_tag_expression": {
+        "classification": [
+          "confidential",
+          "internal",
+          "public"
+        ],
+        "domain": [
+          "finance"
+        ],
+        "pii": [
+          "false"
+        ],
+        "row_scope": [
+          "none",
+          "region"
+        ]
+      },
+      "source": "effective(P1,P2,P3,P4,P6,P8)"
+    },
+    {
+      "principal": "arn:aws:iam::111122223333:role/finance_analyst",
+      "permissions": [
+        "SELECT"
+      ],
+      "grantable": false,
+      "lf_tag_expression": {
+        "classification": [
+          "public"
+        ],
+        "domain": [
+          "hr",
+          "sales"
+        ],
+        "pii": [
+          "false"
+        ],
+        "row_scope": [
+          "none",
+          "region"
+        ]
+      },
+      "source": "effective(P1,P2,P3,P4,P6,P8)"
+    },
+    {
+      "principal": "arn:aws:iam::111122223333:role/finance_analyst",
+      "permissions": [
+        "DESCRIBE"
+      ],
+      "grantable": false,
+      "lf_tag_expression": {
+        "classification": [
+          "confidential",
+          "internal",
+          "public"
+        ],
+        "domain": [
+          "finance"
+        ]
+      },
+      "source": "effective(P1,P2,P6,P8)"
+    },
+    {
+      "principal": "arn:aws:iam::111122223333:role/finance_analyst",
+      "permissions": [
+        "DESCRIBE"
+      ],
+      "grantable": false,
+      "lf_tag_expression": {
+        "classification": [
+          "public"
+        ],
+        "domain": [
+          "hr",
+          "sales"
+        ]
+      },
+      "source": "effective(P1,P2,P6,P8)"
+    },
+    {
+      "principal": "arn:aws:iam::111122223333:role/hr_partner",
+      "permissions": [
+        "SELECT"
+      ],
+      "grantable": false,
+      "lf_tag_expression": {
+        "classification": [
+          "confidential",
+          "internal",
+          "public"
+        ],
+        "domain": [
+          "hr"
+        ],
+        "pii": [
+          "false",
+          "true"
+        ],
+        "row_scope": [
+          "none",
+          "region"
+        ]
+      },
+      "source": "effective(P1,P2,P3,P4,P6,P8)"
+    },
+    {
+      "principal": "arn:aws:iam::111122223333:role/hr_partner",
+      "permissions": [
+        "SELECT"
+      ],
+      "grantable": false,
+      "lf_tag_expression": {
+        "classification": [
+          "public"
+        ],
+        "domain": [
+          "finance",
+          "sales"
+        ],
+        "pii": [
+          "false",
+          "true"
+        ],
+        "row_scope": [
+          "none",
+          "region"
+        ]
+      },
+      "source": "effective(P1,P2,P3,P4,P6,P8)"
+    },
+    {
+      "principal": "arn:aws:iam::111122223333:role/hr_partner",
+      "permissions": [
+        "DESCRIBE"
+      ],
+      "grantable": false,
+      "lf_tag_expression": {
+        "classification": [
+          "confidential",
+          "internal",
+          "public"
+        ],
+        "domain": [
+          "hr"
+        ]
+      },
+      "source": "effective(P1,P2,P6,P8)"
+    },
+    {
+      "principal": "arn:aws:iam::111122223333:role/hr_partner",
+      "permissions": [
+        "DESCRIBE"
+      ],
+      "grantable": false,
+      "lf_tag_expression": {
+        "classification": [
+          "public"
+        ],
+        "domain": [
+          "finance",
+          "sales"
+        ]
+      },
+      "source": "effective(P1,P2,P6,P8)"
+    },
+    {
+      "principal": "arn:aws:iam::111122223333:role/data_engineer",
+      "permissions": [
+        "SELECT"
+      ],
+      "grantable": false,
+      "lf_tag_expression": {
+        "classification": [
+          "internal",
+          "public"
+        ],
+        "domain": [
+          "finance",
+          "hr",
+          "sales"
+        ],
+        "pii": [
+          "false"
+        ],
+        "row_scope": [
+          "none",
+          "region"
+        ]
+      },
+      "source": "effective(P1,P2,P3,P4,P6,P8)"
+    },
+    {
+      "principal": "arn:aws:iam::111122223333:role/data_engineer",
+      "permissions": [
+        "DESCRIBE"
+      ],
+      "grantable": false,
+      "lf_tag_expression": {
+        "classification": [
+          "internal",
+          "public"
+        ],
+        "domain": [
+          "finance",
+          "hr",
+          "sales"
+        ]
+      },
+      "source": "effective(P1,P2,P6,P8)"
+    },
+    {
+      "principal": "arn:aws:iam::111122223333:role/data_engineer",
+      "permissions": [
+        "INSERT",
+        "DELETE"
+      ],
+      "grantable": false,
+      "lf_tag_expression": {
+        "classification": [
+          "internal",
+          "public"
+        ],
+        "domain": [
+          "finance",
+          "hr",
+          "sales"
+        ]
+      },
+      "source": "effective(P5,P6,P8)"
+    },
+    {
+      "principal": "arn:aws:iam::111122223333:role/employee_viewer",
+      "permissions": [
+        "SELECT"
+      ],
+      "grantable": false,
+      "lf_tag_expression": {
+        "classification": [
+          "public"
+        ],
+        "domain": [
+          "finance",
+          "hr",
+          "sales"
+        ],
+        "pii": [
+          "false"
+        ],
+        "row_scope": [
+          "none",
+          "region"
+        ]
+      },
+      "source": "effective(P1,P2,P3,P4,P6,P8)"
+    },
+    {
+      "principal": "arn:aws:iam::111122223333:role/employee_viewer",
+      "permissions": [
+        "DESCRIBE"
+      ],
+      "grantable": false,
+      "lf_tag_expression": {
+        "classification": [
+          "public"
+        ],
+        "domain": [
+          "finance",
+          "hr",
+          "sales"
+        ]
+      },
+      "source": "effective(P1,P2,P6,P8)"
+    }
+  ],
+  "data_cells_filters": [
+    {
+      "name": "sales_analyst_us__orders",
+      "database": "sales",
+      "table": "orders",
+      "column_names": [
+        "order_id",
+        "customer_id",
+        "amount",
+        "region",
+        "order_date"
+      ],
+      "row_filter": {
+        "filter_expression": "region IN ('US')"
+      }
+    },
+    {
+      "name": "sales_analyst_us__customers",
+      "database": "sales",
+      "table": "customers",
+      "column_names": [
+        "customer_id",
+        "region",
+        "segment"
+      ],
+      "row_filter": {
+        "filter_expression": "region IN ('US')"
+      }
+    },
+    {
+      "name": "sales_analyst_eu__orders",
+      "database": "sales",
+      "table": "orders",
+      "column_names": [
+        "order_id",
+        "customer_id",
+        "amount",
+        "region",
+        "order_date"
+      ],
+      "row_filter": {
+        "filter_expression": "region IN ('EU')"
+      }
+    },
+    {
+      "name": "sales_analyst_eu__customers",
+      "database": "sales",
+      "table": "customers",
+      "column_names": [
+        "customer_id",
+        "region",
+        "segment"
+      ],
+      "row_filter": {
+        "filter_expression": "region IN ('EU')"
+      }
+    },
+    {
+      "name": "sales_contractor__orders",
+      "database": "sales",
+      "table": "orders",
+      "column_names": [
+        "order_id",
+        "customer_id",
+        "amount",
+        "region",
+        "order_date"
+      ],
+      "row_filter": {
+        "filter_expression": "region IN ('US')"
+      }
+    }
+  ],
+  "untranslatable": [
+    {
+      "rule": "A3",
+      "reason": "agent-plane rule (tool resource); enforced by AgentCore/Google targets, not Lake Formation"
+    },
+    {
+      "rule": "A1",
+      "reason": "agent-plane rule (tool resource); enforced by AgentCore/Google targets, not Lake Formation"
+    },
+    {
+      "rule": "A2sales",
+      "reason": "agent-plane rule (tool resource); enforced by AgentCore/Google targets, not Lake Formation"
+    },
+    {
+      "rule": "A2finance",
+      "reason": "agent-plane rule (tool resource); enforced by AgentCore/Google targets, not Lake Formation"
+    },
+    {
+      "rule": "A0-A4",
+      "reason": "agent-plane rules are not Lake Formation concerns (AgentCore/Google targets)"
+    }
+  ],
+  "assumptions": [
+    "LF grants combine as a union; no deny (narrowing only)",
+    "Column LF-Tags inherit from table and database; a column-level assignment overrides the inherited value for that key",
+    "A tag-expression grant applies to a column iff every key in the expression matches the column's effective tags",
+    "Data cells filter: grantee sees only the listed columns and rows satisfying row_filter",
+    "Principal attributes are compiled per IAM role (finite role snapshot); new attribute combinations need recompilation",
+    "Each request evaluated per column / per row-region probe composes to cell-level access: cell readable iff column read Permit AND row read Permit"
+  ]
+}
