@@ -23,7 +23,7 @@
    ],
    "query": "implies",
    "status": "proved",
-   "seconds": 0.007,
+   "seconds": 0.006,
    "counterexample": null,
    "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED",
    "cmd": "cedar symcc --cvc5-path $CVC5 --principal-type AgentCore::OAuthUser --action 'AgentCore::Action::\"crm___future_destructive_tool\"' --resource-type AgentCore::Gateway -s out/agentcore_bridge.cedarschema --counterexample implies --policies1 out/agentcore_plus_assumptions_LIKE.cedar --policies2 out/source_agent_in_bridge.cedar"
@@ -62,7 +62,7 @@
    ],
    "query": "implies",
    "status": "proved",
-   "seconds": 0.019,
+   "seconds": 0.035,
    "counterexample": null,
    "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED",
    "cmd": "cedar symcc --cvc5-path $CVC5 --principal-type AgentCore::OAuthUser --action 'AgentCore::Action::\"crm___issue_refund\"' --resource-type AgentCore::Gateway -s out/agentcore_bridge.cedarschema --counterexample implies --policies1 out/agentcore_plus_assumptions_LIKE.cedar --policies2 out/source_agent_in_bridge.cedar"
@@ -75,8 +75,8 @@
    ],
    "query": "implies",
    "status": "refuted",
-   "seconds": 0.057,
-   "counterexample": "principal: AgentCore::OAuthUser::\"\", action: AgentCore::Action::\"crm___lookup_customer\", resource: AgentCore::Gateway::\"arn:aws:bedrock-agentcore:us-east-1:111122223333:gateway/crm-gw\"\ncontext: {input: {customer_id: \"\"}}\nentities: [\n  AgentCore::Region::\"US\",\n  AgentCore::Action::\"crm\" in [AgentCore::Action::\"CallTool\"],\n  AgentCore::OAuthUser::\"\" {\n    can_write: true,\n    clearance: 2,\n    domains: [AgentCore::Domain::\"finance\", AgentCore::Domain::\"hr\"],\n    employment: AgentCore::Employment::\"employee\",\n    pii_access: true,\n    regions: [AgentCore::Region::\"ALL\", AgentCore::Region::\"EU\", AgentCore::Region::\"US\"],\n    role: \"\",\n  } tags {\n    can_write: \"true\",\n    clearance: \"2\",\n    domains: \"\\\"hr\\\"salesAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\\\"finance\\\"\",\n    employment: \"employee\",\n    pii_access: \"true\",\n    regions: \"\\\"EU\\\"ALL\\\"US\\\"\",\n    role: \"\",\n  },\n  AgentCore::Action::\"Destructive\",\n  AgentCore::Action::\"ReadOnly\",\n  AgentCore::Action::\"crm___delete_customer\" in [AgentCore::Action::\"TouchesConfidential\", AgentCore::Action::\"crm\", AgentCore::Action::\"CallTool\", AgentCore::Action::\"Destructive\"],\n  AgentCore::Action::\"crm___lookup_customer\" in [AgentCore::Action::\"TouchesConfidential\", AgentCore::Action::\"ReadOnly\", AgentCore::Action::\"CallTool\", AgentCore::Action::\"crm\"],\n  AgentCore::Domain::\"sales\",\n  AgentCore::Employment::\"employee\",\n  AgentCore::Action::\"TouchesConfidential\",\n  AgentCore::Employment::\"contractor\",\n  AgentCore::Action::\"crm___future_readonly_tool\" in [AgentCore::Action::\"ReadOnly\", AgentCore::Action::\"crm\", AgentCore::Action::\"CallTool\"],\n  AgentCore::Action::\"CallTool\",\n  AgentCore::Action::\"crm___future_tool\" in [AgentCore::Action::\"crm\", AgentCore::Action::\"CallTool\"],\n  AgentCore::Domain::\"finance\",\n  AgentCore::Domain::\"hr\",\n  AgentCore::Region::\"ALL\",\n  AgentCore::Action::\"crm___issue_refund\" in [AgentCore::Action::\"crm\", AgentCore::Action::\"CallTool\"],\n  AgentCore::Region::\"EU\",\n  AgentCore::Gateway::\"arn:aws:bedrock-agentcore:us-east-1:111122223333:gateway/crm-gw\",\n  AgentCore::Action::\"crm___future_destructive_tool\" in [AgentCore::Action::\"crm\", AgentCore::Action::\"CallTool\", AgentCore::Action::\"Destructive\"],\n]",
+   "seconds": 0.056,
+   "counterexample": "principal: AgentCore::OAuthUser::\"\", action: AgentCore::Action::\"crm___lookup_customer\", resource: AgentCore::Gateway::\"arn:aws:bedrock-agentcore:us-east-1:111122223333:gateway/crm-gw\"\ncontext: {input: {customer_id: \"\"}}\nentities: [\n  AgentCore::Action::\"ReadOnly\",\n  AgentCore::Action::\"TouchesConfidential\",\n  AgentCore::Employment::\"contractor\",\n  AgentCore::Action::\"crm___future_readonly_tool\" in [AgentCore::Action::\"crm\", AgentCore::Action::\"ReadOnly\", AgentCore::Action::\"CallTool\"],\n  AgentCore::Gateway::\"arn:aws:bedrock-agentcore:us-east-1:111122223333:gateway/crm-gw\",\n  AgentCore::Action::\"Destructive\",\n  AgentCore::Action::\"crm\" in [AgentCore::Action::\"CallTool\"],\n  AgentCore::Action::\"crm___delete_customer\" in [AgentCore::Action::\"CallTool\", AgentCore::Action::\"TouchesConfidential\", AgentCore::Action::\"crm\", AgentCore::Action::\"Destructive\"],\n  AgentCore::Action::\"crm___future_tool\" in [AgentCore::Action::\"crm\", AgentCore::Action::\"CallTool\"],\n  AgentCore::Region::\"EU\",\n  AgentCore::Domain::\"finance\",\n  AgentCore::Action::\"crm___future_destructive_tool\" in [AgentCore::Action::\"crm\", AgentCore::Action::\"CallTool\", AgentCore::Action::\"Destructive\"],\n  AgentCore::Region::\"ALL\",\n  AgentCore::OAuthUser::\"\" {\n    can_write: true,\n    clearance: 2,\n    domains: [AgentCore::Domain::\"finance\", AgentCore::Domain::\"hr\"],\n    employment: AgentCore::Employment::\"employee\",\n    pii_access: true,\n    regions: [AgentCore::Region::\"ALL\", AgentCore::Region::\"EU\", AgentCore::Region::\"US\"],\n    role: \"\",\n  } tags {\n    can_write: \"true\",\n    clearance: \"2\",\n    domains: \"\\\"hr\\\"salesAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\\\"finance\\\"\",\n    employment: \"employee\",\n    pii_access: \"true\",\n    regions: \"\\\"EU\\\"ALL\\\"US\\\"\",\n    role: \"\",\n  },\n  AgentCore::Action::\"crm___lookup_customer\" in [AgentCore::Action::\"CallTool\", AgentCore::Action::\"TouchesConfidential\", AgentCore::Action::\"crm\", AgentCore::Action::\"ReadOnly\"],\n  AgentCore::Region::\"US\",\n  AgentCore::Action::\"crm___issue_refund\" in [AgentCore::Action::\"CallTool\", AgentCore::Action::\"crm\"],\n  AgentCore::Domain::\"hr\",\n  AgentCore::Employment::\"employee\",\n  AgentCore::Domain::\"sales\",\n  AgentCore::Action::\"CallTool\",\n]",
    "raw": "\u2717 Policy set 1 implies policy set 2: DOES NOT HOLD",
    "cmd": "cedar symcc --cvc5-path $CVC5 --principal-type AgentCore::OAuthUser --action 'AgentCore::Action::\"crm___lookup_customer\"' --resource-type AgentCore::Gateway -s out/agentcore_bridge.cedarschema --counterexample implies --policies1 out/agentcore_plus_assumptions_LIKE.cedar --policies2 out/source_agent_in_bridge.cedar"
   }
@@ -90,7 +90,7 @@
    ],
    "query": "always-denies",
    "status": "proved",
-   "seconds": 0.007,
+   "seconds": 0.006,
    "counterexample": null,
    "raw": "\u2713 Policy set always denies: VERIFIED",
    "cmd": "cedar symcc --cvc5-path $CVC5 --principal-type AgentCore::OAuthUser --action 'AgentCore::Action::\"crm___delete_customer\"' --resource-type AgentCore::Gateway -s out/agentcore_with_sentinels.cedarschema --counterexample always-denies -p out/agentcore_all_LIKE.cedar"
@@ -156,6 +156,7 @@
     "crm___issue_refund"
    ],
    "tags": [
+    "employment",
     "role"
    ],
    "notes": []
@@ -167,6 +168,7 @@
     "crm___issue_refund"
    ],
    "tags": [
+    "employment",
     "role"
    ],
    "notes": []

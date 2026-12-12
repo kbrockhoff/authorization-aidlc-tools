@@ -95,14 +95,15 @@ def invariants(policies, schema=symcc.SCHEMA, entities=ROOT / "policy" / "entiti
         a = e[1].split('"')[1]
         if e[2] == "Gateway" and (a in destructive or a.startswith("crm___future")):
             q("I4", e, "always-denies", "-p", str(policies))
-    # R1/R2: declared properties beyond invariants.md (catch X2/X4 by proof).
+    # R1: declared property beyond invariants.md (catches X2 by proof).
+    # I7: refund authority (catches X4, X7, X8 by proof).
     for e in allenv:
         a = e[1].split('"')[1]
         if a in ("read", "describe"):
             probe = "R1_clearance_table.cedar" if e[2] == "Table" else "R1_clearance_child.cedar"
             q("R1", e, "implies", "--policies1", str(policies), "--policies2", str(V / probe))
         if a == "crm___issue_refund":
-            q("R2", e, "implies", "--policies1", str(policies), "--policies2", str(V / "R2_refund_bounds.cedar"))
+            q("I7", e, "implies", "--policies1", str(policies), "--policies2", str(V / "I7_refund.cedar"))
     summary = {}
     for k, rs in sorted(res.items()):
         st = "proved" if all(r["status"] == "proved" for r in rs) else (

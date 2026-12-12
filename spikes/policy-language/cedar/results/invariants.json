@@ -9,7 +9,7 @@
   "I2": {
    "status": "proved",
    "queries": 18,
-   "seconds": 0.118,
+   "seconds": 0.124,
    "failing": []
   },
   "I3": {
@@ -26,25 +26,25 @@
   "I4": {
    "status": "proved",
    "queries": 4,
-   "seconds": 0.025,
+   "seconds": 0.024,
    "failing": []
   },
   "I5": {
    "status": "proved",
    "queries": 10,
-   "seconds": 0.062,
+   "seconds": 0.061,
+   "failing": []
+  },
+  "I7": {
+   "status": "proved",
+   "queries": 1,
+   "seconds": 0.01,
    "failing": []
   },
   "R1": {
    "status": "proved",
    "queries": 5,
-   "seconds": 0.037,
-   "failing": []
-  },
-  "R2": {
-   "status": "proved",
-   "queries": 1,
-   "seconds": 0.009,
+   "seconds": 0.035,
    "failing": []
   }
  },

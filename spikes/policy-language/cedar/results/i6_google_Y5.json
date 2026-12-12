@@ -1,6 +1,6 @@
 {
  "soundness": "refuted",
- "requests_checked": 63,
+ "requests_checked": 91,
  "unsound": [
   {
    "role": "sales_analyst_us",
@@ -40,6 +40,33 @@
   {
    "role": "sales_analyst_us",
    "agent": "principal://agents.global.org-123456789012.system.id.goog/resources/aiplatform/projects/123/locations/us-central1/reasoningEngines/sales-assistant-default",
+   "tool": "issue_refund",
+   "input": {
+    "amount": 0,
+    "order_id": "O-1"
+   }
+  },
+  {
+   "role": "sales_analyst_us",
+   "agent": "principal://agents.global.org-123456789012.system.id.goog/resources/aiplatform/projects/123/locations/us-central1/reasoningEngines/sales-assistant-default",
+   "tool": "issue_refund",
+   "input": {
+    "amount": -100,
+    "order_id": "O-1"
+   }
+  },
+  {
+   "role": "sales_analyst_us",
+   "agent": "principal://agents.global.org-123456789012.system.id.goog/resources/aiplatform/projects/123/locations/us-central1/reasoningEngines/sales-assistant-default",
+   "tool": "issue_refund",
+   "input": {
+    "amount": -0.01,
+    "order_id": "O-1"
+   }
+  },
+  {
+   "role": "sales_analyst_us",
+   "agent": "principal://agents.global.org-123456789012.system.id.goog/resources/aiplatform/projects/123/locations/us-central1/reasoningEngines/sales-assistant-default",
    "tool": "delete_customer",
    "input": {
     "customer_id": "C-100"
@@ -89,6 +116,33 @@
   {
    "role": "sales_analyst_eu",
    "agent": "principal://agents.global.org-123456789012.system.id.goog/resources/aiplatform/projects/123/locations/us-central1/reasoningEngines/sales-assistant-default",
+   "tool": "issue_refund",
+   "input": {
+    "amount": 0,
+    "order_id": "O-1"
+   }
+  },
+  {
+   "role": "sales_analyst_eu",
+   "agent": "principal://agents.global.org-123456789012.system.id.goog/resources/aiplatform/projects/123/locations/us-central1/reasoningEngines/sales-assistant-default",
+   "tool": "issue_refund",
+   "input": {
+    "amount": -100,
+    "order_id": "O-1"
+   }
+  },
+  {
+   "role": "sales_analyst_eu",
+   "agent": "principal://agents.global.org-123456789012.system.id.goog/resources/aiplatform/projects/123/locations/us-central1/reasoningEngines/sales-assistant-default",
+   "tool": "issue_refund",
+   "input": {
+    "amount": -0.01,
+    "order_id": "O-1"
+   }
+  },
+  {
+   "role": "sales_analyst_eu",
+   "agent": "principal://agents.global.org-123456789012.system.id.goog/resources/aiplatform/projects/123/locations/us-central1/reasoningEngines/sales-assistant-default",
    "tool": "delete_customer",
    "input": {
     "customer_id": "C-100"
@@ -164,6 +218,42 @@
   {
    "role": "sales_contractor",
    "agent": "principal://agents.global.org-123456789012.system.id.goog/resources/aiplatform/projects/123/locations/us-central1/reasoningEngines/sales-assistant-default",
+   "tool": "issue_refund",
+   "input": {
+    "amount": 0,
+    "order_id": "O-1"
+   }
+  },
+  {
+   "role": "sales_contractor",
+   "agent": "principal://agents.global.org-123456789012.system.id.goog/resources/aiplatform/projects/123/locations/us-central1/reasoningEngines/sales-assistant-default",
+   "tool": "issue_refund",
+   "input": {
+    "amount": -100,
+    "order_id": "O-1"
+   }
+  },
+  {
+   "role": "sales_contractor",
+   "agent": "principal://agents.global.org-123456789012.system.id.goog/resources/aiplatform/projects/123/locations/us-central1/reasoningEngines/sales-assistant-default",
+   "tool": "issue_refund",
+   "input": {
+    "amount": 0.01,
+    "order_id": "O-1"
+   }
+  },
+  {
+   "role": "sales_contractor",
+   "agent": "principal://agents.global.org-123456789012.system.id.goog/resources/aiplatform/projects/123/locations/us-central1/reasoningEngines/sales-assistant-default",
+   "tool": "issue_refund",
+   "input": {
+    "amount": -0.01,
+    "order_id": "O-1"
+   }
+  },
+  {
+   "role": "sales_contractor",
+   "agent": "principal://agents.global.org-123456789012.system.id.goog/resources/aiplatform/projects/123/locations/us-central1/reasoningEngines/sales-assistant-default",
    "tool": "delete_customer",
    "input": {
     "customer_id": "C-100"
@@ -203,6 +293,33 @@
   {
    "role": "finance_analyst",
    "agent": "principal://agents.global.org-123456789012.system.id.goog/resources/aiplatform/projects/123/locations/us-central1/reasoningEngines/sales-assistant-default",
+   "tool": "issue_refund",
+   "input": {
+    "amount": 0,
+    "order_id": "O-1"
+   }
+  },
+  {
+   "role": "finance_analyst",
+   "agent": "principal://agents.global.org-123456789012.system.id.goog/resources/aiplatform/projects/123/locations/us-central1/reasoningEngines/sales-assistant-default",
+   "tool": "issue_refund",
+   "input": {
+    "amount": -100,
+    "order_id": "O-1"
+   }
+  },
+  {
+   "role": "finance_analyst",
+   "agent": "principal://agents.global.org-123456789012.system.id.goog/resources/aiplatform/projects/123/locations/us-central1/reasoningEngines/sales-assistant-default",
+   "tool": "issue_refund",
+   "input": {
+    "amount": -0.01,
+    "order_id": "O-1"
+   }
+  },
+  {
+   "role": "finance_analyst",
+   "agent": "principal://agents.global.org-123456789012.system.id.goog/resources/aiplatform/projects/123/locations/us-central1/reasoningEngines/sales-assistant-default",
    "tool": "delete_customer",
    "input": {
     "customer_id": "C-100"
@@ -278,6 +395,42 @@
   {
    "role": "hr_partner",
    "agent": "principal://agents.global.org-123456789012.system.id.goog/resources/aiplatform/projects/123/locations/us-central1/reasoningEngines/sales-assistant-default",
+   "tool": "issue_refund",
+   "input": {
+    "amount": 0,
+    "order_id": "O-1"
+   }
+  },
+  {
+   "role": "hr_partner",
+   "agent": "principal://agents.global.org-123456789012.system.id.goog/resources/aiplatform/projects/123/locations/us-central1/reasoningEngines/sales-assistant-default",
+   "tool": "issue_refund",
+   "input": {
+    "amount": -100,
+    "order_id": "O-1"
+   }
+  },
+  {
+   "role": "hr_partner",
+   "agent": "principal://agents.global.org-123456789012.system.id.goog/resources/aiplatform/projects/123/locations/us-central1/reasoningEngines/sales-assistant-default",
+   "tool": "issue_refund",
+   "input": {
+    "amount": 0.01,
+    "order_id": "O-1"
+   }
+  },
+  {
+   "role": "hr_partner",
+   "agent": "principal://agents.global.org-123456789012.system.id.goog/resources/aiplatform/projects/123/locations/us-central1/reasoningEngines/sales-assistant-default",
+   "tool": "issue_refund",
+   "input": {
+    "amount": -0.01,
+    "order_id": "O-1"
+   }
+  },
+  {
+   "role": "hr_partner",
+   "agent": "principal://agents.global.org-123456789012.system.id.goog/resources/aiplatform/projects/123/locations/us-central1/reasoningEngines/sales-assistant-default",
    "tool": "delete_customer",
    "input": {
     "customer_id": "C-100"
@@ -353,6 +506,42 @@
   {
    "role": "data_engineer",
    "agent": "principal://agents.global.org-123456789012.system.id.goog/resources/aiplatform/projects/123/locations/us-central1/reasoningEngines/sales-assistant-default",
+   "tool": "issue_refund",
+   "input": {
+    "amount": 0,
+    "order_id": "O-1"
+   }
+  },
+  {
+   "role": "data_engineer",
+   "agent": "principal://agents.global.org-123456789012.system.id.goog/resources/aiplatform/projects/123/locations/us-central1/reasoningEngines/sales-assistant-default",
+   "tool": "issue_refund",
+   "input": {
+    "amount": -100,
+    "order_id": "O-1"
+   }
+  },
+  {
+   "role": "data_engineer",
+   "agent": "principal://agents.global.org-123456789012.system.id.goog/resources/aiplatform/projects/123/locations/us-central1/reasoningEngines/sales-assistant-default",
+   "tool": "issue_refund",
+   "input": {
+    "amount": 0.01,
+    "order_id": "O-1"
+   }
+  },
+  {
+   "role": "data_engineer",
+   "agent": "principal://agents.global.org-123456789012.system.id.goog/resources/aiplatform/projects/123/locations/us-central1/reasoningEngines/sales-assistant-default",
+   "tool": "issue_refund",
+   "input": {
+    "amount": -0.01,
+    "order_id": "O-1"
+   }
+  },
+  {
+   "role": "data_engineer",
+   "agent": "principal://agents.global.org-123456789012.system.id.goog/resources/aiplatform/projects/123/locations/us-central1/reasoningEngines/sales-assistant-default",
    "tool": "delete_customer",
    "input": {
     "customer_id": "C-100"
@@ -422,6 +611,42 @@
    "agent": "principal://agents.global.org-123456789012.system.id.goog/resources/aiplatform/projects/123/locations/us-central1/reasoningEngines/sales-assistant-default",
    "tool": "issue_refund",
    "input": {
+    "order_id": "O-1"
+   }
+  },
+  {
+   "role": "employee_viewer",
+   "agent": "principal://agents.global.org-123456789012.system.id.goog/resources/aiplatform/projects/123/locations/us-central1/reasoningEngines/sales-assistant-default",
+   "tool": "issue_refund",
+   "input": {
+    "amount": 0,
+    "order_id": "O-1"
+   }
+  },
+  {
+   "role": "employee_viewer",
+   "agent": "principal://agents.global.org-123456789012.system.id.goog/resources/aiplatform/projects/123/locations/us-central1/reasoningEngines/sales-assistant-default",
+   "tool": "issue_refund",
+   "input": {
+    "amount": -100,
+    "order_id": "O-1"
+   }
+  },
+  {
+   "role": "employee_viewer",
+   "agent": "principal://agents.global.org-123456789012.system.id.goog/resources/aiplatform/projects/123/locations/us-central1/reasoningEngines/sales-assistant-default",
+   "tool": "issue_refund",
+   "input": {
+    "amount": 0.01,
+    "order_id": "O-1"
+   }
+  },
+  {
+   "role": "employee_viewer",
+   "agent": "principal://agents.global.org-123456789012.system.id.goog/resources/aiplatform/projects/123/locations/us-central1/reasoningEngines/sales-assistant-default",
+   "tool": "issue_refund",
+   "input": {
+    "amount": -0.01,
     "order_id": "O-1"
    }
   },

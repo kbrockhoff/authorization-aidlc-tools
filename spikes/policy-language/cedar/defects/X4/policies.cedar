@@ -114,7 +114,7 @@ when {
   principal.employment != Employment::"contractor"
 };
 
-// A2 - Refund (sales analysts <= 500).
+// A2 - Refund (sales analysts, 0 < amount <= 500, employees only).
 @id("A2.sales")
 permit (
   principal,
@@ -123,10 +123,12 @@ permit (
 )
 when {
   ["sales_analyst_us", "sales_analyst_eu"].contains(principal.role) &&
-  context.input has amount
+  principal.employment == Employment::"employee" &&
+  context.input has amount &&
+  context.input.amount.greaterThan(decimal("0.0"))
 };
 
-// A2 - Refund (finance analyst <= 10000).
+// A2 - Refund (finance analyst, 0 < amount <= 10000, employees only).
 @id("A2.finance")
 permit (
   principal,
@@ -135,7 +137,9 @@ permit (
 )
 when {
   principal.role == "finance_analyst" &&
+  principal.employment == Employment::"employee" &&
   context.input has amount &&
+  context.input.amount.greaterThan(decimal("0.0")) &&
   context.input.amount.lessThanOrEqual(decimal("10000.0"))
 };
 

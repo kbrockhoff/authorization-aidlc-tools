@@ -623,6 +623,60 @@
   "notes": []
  },
  {
+  "id": "T-016",
+  "pass": true,
+  "expected": {
+   "decision": "deny"
+  },
+  "got": {
+   "decision": "deny",
+   "determining_policies": [],
+   "schema_validated": true
+  },
+  "notes": []
+ },
+ {
+  "id": "T-017",
+  "pass": true,
+  "expected": {
+   "decision": "deny"
+  },
+  "got": {
+   "decision": "deny",
+   "determining_policies": [],
+   "schema_validated": true
+  },
+  "notes": []
+ },
+ {
+  "id": "T-018",
+  "pass": true,
+  "expected": {
+   "decision": "allow"
+  },
+  "got": {
+   "decision": "allow",
+   "determining_policies": [
+    "A2.finance"
+   ],
+   "schema_validated": true
+  },
+  "notes": []
+ },
+ {
+  "id": "T-019",
+  "pass": true,
+  "expected": {
+   "decision": "deny"
+  },
+  "got": {
+   "decision": "deny",
+   "determining_policies": [],
+   "schema_validated": true
+  },
+  "notes": []
+ },
+ {
   "id": "T-020",
   "pass": true,
   "expected": {

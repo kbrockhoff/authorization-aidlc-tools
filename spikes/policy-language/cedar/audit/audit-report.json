@@ -1,27 +1,27 @@
 {
  "report": "G3b sample audit report (Cedar spike)",
- "generated_at": "2026-12-11T23:12:04+00:00",
+ "generated_at": "2026-12-12T17:12:46+00:00",
  "what_was_verified": {
   "artifact_sha256": {
    "policy/schema.cedarschema": "2a87ddaaacff8d9b02b414bc91cb92a540f922c0ff673508068c9384d30ab7de",
-   "policy/policies.cedar": "eb7c1298d8969e2fcb2ecf750ac07d7063e2bd0ab01af708beb97f0060d08a4d",
+   "policy/policies.cedar": "66f4991a91ba521e96c3de90633897594df92fb799514fc494c119b8ee60e6c6",
    "policy/entities.json": "5dce5a06547d88f0ea43e4d9c794651b7777d0ee4300f9125819e8ae306448e2",
    "targets/lakeformation/lf-plan.json": "f3d1e55322de9e39106b20ec320830fa0096bf84f66cd137312a648c8396306c",
    "targets/agentcore/agentcore.cedarschema": "6f965944aa6e0ed2b8a281e079d8f72a9c3dd7ae5afd589f057e968c76dc38b3",
    "targets/google/uap-plan.json": "f16dc71024c683580604d364cd0b8124be0975c0a3fed8c6bc1231a5a4ec7920",
    "targets/google/uap-plan_role-class.json": "3a5fd4e6868c9d95483b66db804420d716d81977a0bfd8b53e8f3a5be15ce470",
    "targets/agentcore/policies/A1.cedar": "64c0d4d71186464d4b00bf2b6b71a980bce282d0fca3e1763d4985707c48cdfe",
-   "targets/agentcore/policies/A2.finance.cedar": "bf716ba84cdb4bcaccc08d7a7538ee5216551ee0fdd8175fcd18bff893db8f24",
-   "targets/agentcore/policies/A2.sales.cedar": "74ae1353d5bb461ab1bef537bee7c97b7840c10ce87ae944b40f9b69eba0021f",
+   "targets/agentcore/policies/A2.finance.cedar": "c20170399574561a2c5f4f595ff4a55c21de2ace6aef5e248952fc48dad20beb",
+   "targets/agentcore/policies/A2.sales.cedar": "a56dad8223d366a2f306824d0ddf6cb42f019238f6e14be9b14ad03312c92fc7",
    "targets/agentcore/policies/A3.cedar": "bae3f845a1e08f9930725b01b6b538d731a40548ba1cded5aba5e876d2bcbabc",
    "targets/agentcore/policies/P6.agent.cedar": "e9c36a5fc5c8b0eaca1323e307390652e36f6d7c656d46f16895a928f886592a",
    "results/generated/I3_residual.cedar": "ca3e512aff903cc196390be1bf77e1283959a78e292fbf773087d7f77d053441",
-   "results/generated/agentcore_all.cedar": "54eecf1fbd8d05ccc79af9347e17d90a0bc9958d753b663ca196d5dd9519baf9",
+   "results/generated/agentcore_all.cedar": "3067ccacf4a139f4a7afcf86334e1c322d3a649fe3c59fb3eabecf35a56a4676",
    "results/generated/agentcore_bridge.cedarschema": "d3a702feac5db9ca6fe33ef25a8b21f484bdf8624be59908bcb0f5e4dccf28fc",
-   "results/generated/agentcore_plus_assumptions.cedar": "25bc744f3303af5f1af35ec0801feaf61271639987cd39bb76d867b85401ecff",
+   "results/generated/agentcore_plus_assumptions.cedar": "f77745dbc0d52a411bfff4ad8924d8227d15ec9b11375ff78bcaeec04aa8a909",
    "results/generated/lf_bindings.cedar": "fa1f85e97b17cdb6c1bad5a5dcb36e197843df2594375758d88fc47a9199ea29",
    "results/generated/lf_model.cedar": "7cd387199b3d398e6b730a5cd02bc321f7593c8b47cfbf45184b3d5a47cc3f2a",
-   "results/generated/source_agent_in_bridge.cedar": "7940bf8d3cdf24a7e2810af98a01c1b25f3904b9c58c760c9ee4ec0489f1a77a"
+   "results/generated/source_agent_in_bridge.cedar": "729e0e124e21837477485c9c38233501e5d30f32ed5dbdb1d7923c6c140663ca"
   },
   "tool_versions": {
    "cedar_cli": "cedar-policy-cli 4.15.0",
@@ -46,7 +46,7 @@
    "result": "proved",
    "assurance": "proof",
    "queries": 18,
-   "solver_seconds": 0.118,
+   "solver_seconds": 0.124,
    "counterexample": null
   },
   {
@@ -64,7 +64,7 @@
    "result": "proved",
    "assurance": "proof",
    "queries": 4,
-   "solver_seconds": 0.025,
+   "solver_seconds": 0.024,
    "counterexample": null
   },
   {
@@ -73,7 +73,16 @@
    "result": "proved",
    "assurance": "proof",
    "queries": 10,
-   "solver_seconds": 0.062,
+   "solver_seconds": 0.061,
+   "counterexample": null
+  },
+  {
+   "id": "I7",
+   "property": "Refund authority: employees in refund roles, 0 < amount <= role limit",
+   "result": "proved",
+   "assurance": "proof",
+   "queries": 1,
+   "solver_seconds": 0.01,
    "counterexample": null
   },
   {
@@ -82,16 +91,7 @@
    "result": "proved",
    "assurance": "proof",
    "queries": 5,
-   "solver_seconds": 0.037,
-   "counterexample": null
-  },
-  {
-   "id": "R2",
-   "property": "Refund bounds per role (declared)",
-   "result": "proved",
-   "assurance": "proof",
-   "queries": 1,
-   "solver_seconds": 0.009,
+   "solver_seconds": 0.035,
    "counterexample": null
   },
   {
@@ -116,12 +116,12 @@
    "property": "UAP plan \u2286 source (finite roles x tools x case inputs)",
    "result": "exhaustive-pass",
    "assurance": "exhaustive",
-   "completeness_gaps": 10
+   "completeness_gaps": 13
   },
   {
    "id": "EXPECTED",
    "property": "expected-decisions.yaml",
-   "result": "36/36 pass",
+   "result": "40/40 pass",
    "assurance": "tested"
   }
  ],
@@ -171,6 +171,7 @@
       "crm___issue_refund"
      ],
      "tags": [
+      "employment",
       "role"
      ],
      "notes": []
@@ -182,6 +183,7 @@
       "crm___issue_refund"
      ],
      "tags": [
+      "employment",
       "role"
      ],
      "notes": []
@@ -651,8 +653,8 @@
        "P1.table"
       ],
       "describe": [
-       "P1.table",
-       "P2.table"
+       "P2.table",
+       "P1.table"
       ]
      },
      "columns": [
@@ -730,8 +732,8 @@
        "P1.table"
       ],
       "describe": [
-       "P2.table",
-       "P1.table"
+       "P1.table",
+       "P2.table"
       ],
       "write": [
        "P5"
@@ -806,12 +808,14 @@
    "cases_failed": [
     "T-011",
     "T-014",
-    "T-015"
+    "T-015",
+    "T-016",
+    "T-017"
    ],
    "invariants_refuted": {
     "I3": "refuted",
     "I4": "refuted",
-    "R2": "refuted"
+    "I7": "refuted"
    },
    "lint": [
     [
@@ -827,7 +831,7 @@
     "T-011"
    ],
    "invariants_refuted": {
-    "R2": "refuted"
+    "I7": "refuted"
    },
    "lint": []
   },
@@ -847,6 +851,26 @@
    "invariants_refuted": {
     "I2": "refuted",
     "I3": "refuted"
+   },
+   "lint": []
+  },
+  "X7": {
+   "mutation": "A2 accepts zero and negative refund amounts",
+   "cases_failed": [
+    "T-016",
+    "T-017",
+    "T-019"
+   ],
+   "invariants_refuted": {
+    "I7": "refuted"
+   },
+   "lint": []
+  },
+  "X8": {
+   "mutation": "A2 keyed on role name only (contractor with a sales role can refund)",
+   "cases_failed": [],
+   "invariants_refuted": {
+    "I7": "refuted"
    },
    "lint": []
   },

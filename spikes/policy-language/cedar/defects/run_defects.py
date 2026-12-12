@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Apply each seeded source defect (inputs/defects.md X1-X6) to a copy of
+"""Apply each seeded source defect (inputs/defects.md X1-X8) to a copy of
 policy/policies.cedar (or the catalog, for X5) and run every detector:
 
   lint       scripts/lint.py (validator + structural lint)       built-in + small custom
   cases      scripts/run_cases.py (36 expected decisions)        testing
-  symcc      scripts/verify.py (I1-I5 SymCC proofs)              proof
+  symcc      scripts/verify.py (I1-I5, I7 SymCC proofs)          proof
 
 Writes defects/<ID>/policies.cedar and results/defects.json.
 """
@@ -69,11 +69,27 @@ when { principal.domains.contains(Domain::"sales") };
 
 
 def x4(t):  # drop amount bound for sales roles
-    return sub(t, '''  ["sales_analyst_us", "sales_analyst_eu"].contains(principal.role) &&
-  context.input has amount &&
+    return sub(t, '''  context.input.amount.greaterThan(decimal("0.0")) &&
   context.input.amount.lessThanOrEqual(decimal("500.0"))''',
-               '''  ["sales_analyst_us", "sales_analyst_eu"].contains(principal.role) &&
-  context.input has amount''')
+               '''  context.input.amount.greaterThan(decimal("0.0"))''')
+
+
+def _must_change(fn):
+    def wrapped(t):
+        out = fn(t)
+        assert out != t, f"mutation {fn.__name__} changed nothing"
+        return out
+    return wrapped
+
+
+@_must_change
+def x7(t):  # A2 without the positivity check (the scenario as first written)
+    return t.replace("  context.input.amount.greaterThan(decimal(\"0.0\")) &&\n", "")
+
+
+@_must_change
+def x8(t):  # A2 keyed on role name only (employment not checked)
+    return t.replace('  principal.employment == Employment::"employee" &&\n', "")
 
 
 A1_COND = '''  principal.domains.contains(Domain::"sales") &&
@@ -97,6 +113,8 @@ DEFECTS = {
     "X4": ("Drop amount bound from A2 for sales roles", x4),
     "X6a": ("A1 = 'sales in domains' (agent P6 forbid still present)", x6a),
     "X6b": ("A1 = 'sales in domains', no agent-plane P6", x6b),
+    "X7": ("A2 accepts zero and negative refund amounts", x7),
+    "X8": ("A2 keyed on role name only (contractor with a sales role can refund)", x8),
 }
 
 

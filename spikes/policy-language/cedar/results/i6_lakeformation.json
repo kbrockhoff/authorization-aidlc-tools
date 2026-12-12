@@ -9,7 +9,7 @@
    ],
    "query": "implies",
    "status": "proved",
-   "seconds": 0.028,
+   "seconds": 0.027,
    "counterexample": null,
    "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED",
    "cmd": "cedar symcc --cvc5-path $CVC5 --principal-type User --action 'Action::\"describe\"' --resource-type Table -s policy/schema.cedarschema --counterexample implies --policies1 out/lf_model+bindings.cedar --policies2 policy/policies.cedar"
@@ -22,7 +22,7 @@
    ],
    "query": "implies",
    "status": "proved",
-   "seconds": 0.031,
+   "seconds": 0.029,
    "counterexample": null,
    "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED",
    "cmd": "cedar symcc --cvc5-path $CVC5 --principal-type User --action 'Action::\"describe\"' --resource-type Column -s policy/schema.cedarschema --counterexample implies --policies1 out/lf_model+bindings.cedar --policies2 policy/policies.cedar"
@@ -35,7 +35,7 @@
    ],
    "query": "implies",
    "status": "proved",
-   "seconds": 0.029,
+   "seconds": 0.028,
    "counterexample": null,
    "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED",
    "cmd": "cedar symcc --cvc5-path $CVC5 --principal-type User --action 'Action::\"read\"' --resource-type Table -s policy/schema.cedarschema --counterexample implies --policies1 out/lf_model+bindings.cedar --policies2 policy/policies.cedar"
@@ -48,7 +48,7 @@
    ],
    "query": "implies",
    "status": "proved",
-   "seconds": 0.031,
+   "seconds": 0.03,
    "counterexample": null,
    "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED",
    "cmd": "cedar symcc --cvc5-path $CVC5 --principal-type User --action 'Action::\"read\"' --resource-type Column -s policy/schema.cedarschema --counterexample implies --policies1 out/lf_model+bindings.cedar --policies2 policy/policies.cedar"
@@ -61,7 +61,7 @@
    ],
    "query": "implies",
    "status": "proved",
-   "seconds": 0.03,
+   "seconds": 0.029,
    "counterexample": null,
    "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED",
    "cmd": "cedar symcc --cvc5-path $CVC5 --principal-type User --action 'Action::\"read\"' --resource-type Row -s policy/schema.cedarschema --counterexample implies --policies1 out/lf_model+bindings.cedar --policies2 policy/policies.cedar"

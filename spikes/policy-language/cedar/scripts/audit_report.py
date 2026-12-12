@@ -94,7 +94,7 @@ def main():
     descr = {"I1": "PII confidentiality (direct path)", "I2": "Contractor exclusion (direct + agent)",
              "I3": "Delegation ceiling for lookup_customer", "I4": "No destructive agent actions (incl. future tools)",
              "I5": "Administration closed", "R1": "Clearance bound on read/describe (declared)",
-             "R2": "Refund bounds per role (declared)"}
+             "I7": "Refund authority: employees in refund roles, 0 < amount <= role limit"}
     for k, v in inv.get("invariants", {}).items():
         props.append({"id": k, "property": descr.get(k, k), "result": v["status"], "assurance": ASSURANCE[v["status"]] if v["status"] != "refuted" else "refuted",
                       "queries": v["queries"], "solver_seconds": v["seconds"],

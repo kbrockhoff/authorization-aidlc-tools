@@ -14,10 +14,10 @@ $PY scripts/gen_entities.py
 cedar validate -s policy/schema.cedarschema -p policy/policies.cedar --validation-mode strict || status=1
 $PY scripts/lint.py || status=1
 
-step "1. expected decisions (36 cases, real Cedar evaluator)"
+step "1. expected decisions (40 cases, real Cedar evaluator)"
 $PY scripts/run_cases.py --json results/cases.json || status=1
 
-step "2. invariants I1-I5 (+R1/R2) with SymCC, plus hygiene"
+step "2. invariants I1-I5, I7 (+R1) with SymCC, plus hygiene"
 $PY scripts/verify.py --hygiene --json results/invariants.json || status=1
 
 step "3. target: Lake Formation plan + I6 (and Y1/Y2 seeded target defects)"
@@ -38,7 +38,7 @@ $PY targets/google/google_translate.py --mutate Y4 | grep -E "soundness|countere
 $PY targets/google/google_translate.py --mutate Y5 | grep -E "soundness|counterexample" | head -3
 $PY targets/google/google_translate.py || status=1
 
-step "6. seeded source defects X1-X6"
+step "6. seeded source defects X1-X8"
 $PY defects/run_defects.py
 
 step "7. keep generated trust-base files (models, bindings, assumptions)"
