@@ -1,0 +1,42 @@
+{
+  "case": "symcc_never_matches_refuted",
+  "calls": [
+    {
+      "argv": [
+        "<cedar>",
+        "symcc",
+        "--cvc5-path",
+        "<cvc5>",
+        "--principal-type",
+        "User",
+        "--action",
+        "Action::\"read\"",
+        "--resource-type",
+        "Column",
+        "-s",
+        "tests/fixtures/reference/schema.cedarschema",
+        "--no-counterexample",
+        "never-matches",
+        "-f",
+        "json",
+        "-p",
+        "tests/fixtures/symcc/forbid_all.cedar"
+      ],
+      "returncode": 0,
+      "stdout": "✗ Policy never matches: DOES NOT HOLD\n",
+      "stderr": "",
+      "timed_out": false
+    }
+  ],
+  "result": {
+    "query": "never-matches",
+    "env": [
+      "User",
+      "Action::\"read\"",
+      "Column"
+    ],
+    "status": "refuted",
+    "counterexample": null,
+    "diagnostics": []
+  }
+}

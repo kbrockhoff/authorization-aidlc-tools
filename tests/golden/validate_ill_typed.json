@@ -1,0 +1,37 @@
+{
+  "case": "validate_ill_typed",
+  "calls": [
+    {
+      "argv": [
+        "<cedar>",
+        "validate",
+        "-s",
+        "tests/fixtures/reference/schema.cedarschema",
+        "-p",
+        "tests/fixtures/symcc/ill_typed.cedar",
+        "-f",
+        "json",
+        "--validation-mode",
+        "strict"
+      ],
+      "returncode": 3,
+      "stdout": "{\"message\": \"policy set validation failed\",\"severity\": \"error\",\"causes\": [\"for policy `ill_typed`, attribute `nope` on entity type `User` not found\"],\"help\": \"did you mean `role`?\",\"filename\": \"\",\"labels\": [{\"span\": {\"offset\": 87,\"length\": 14}}],\"related\": []}\n",
+      "stderr": "",
+      "timed_out": false
+    }
+  ],
+  "result": {
+    "valid": false,
+    "diagnostics": [
+      {
+        "message": "policy set validation failed",
+        "severity": "error",
+        "causes": [
+          "for policy `ill_typed`, attribute `nope` on entity type `User` not found"
+        ],
+        "help": "did you mean `role`?",
+        "related": []
+      }
+    ]
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "case": "symcc_matches_implies_proved",
+  "calls": [
+    {
+      "argv": [
+        "<cedar>",
+        "symcc",
+        "--cvc5-path",
+        "<cvc5>",
+        "--principal-type",
+        "User",
+        "--action",
+        "Action::\"read\"",
+        "--resource-type",
+        "Column",
+        "-s",
+        "tests/fixtures/reference/schema.cedarschema",
+        "--counterexample",
+        "matches-implies",
+        "-f",
+        "json",
+        "--policy1",
+        "tests/fixtures/symcc/clearance_gt1.cedar",
+        "--policy2",
+        "tests/fixtures/symcc/clearance_gt0.cedar"
+      ],
+      "returncode": 0,
+      "stdout": "✓ Policy1 match implies Policy2 match: VERIFIED\n",
+      "stderr": "",
+      "timed_out": false
+    }
+  ],
+  "result": {
+    "query": "matches-implies",
+    "env": [
+      "User",
+      "Action::\"read\"",
+      "Column"
+    ],
+    "status": "proved",
+    "counterexample": null,
+    "diagnostics": []
+  }
+}

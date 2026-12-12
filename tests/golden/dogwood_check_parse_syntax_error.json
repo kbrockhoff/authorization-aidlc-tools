@@ -1,0 +1,32 @@
+{
+  "case": "dogwood_check_parse_syntax_error",
+  "calls": [
+    {
+      "argv": [
+        "<dogwood>",
+        "check-parse",
+        "--format",
+        "json",
+        "tests/fixtures/symcc/syntax_error.dw"
+      ],
+      "returncode": 2,
+      "stdout": "{\n  \"severity\": \"error\",\n  \"message\": \"unexpected token `;`, expected expression\",\n  \"labels\": [\n    {\n      \"start\": 65,\n      \"len\": 1,\n      \"message\": \"unexpected token `;`, expected expression\"\n    }\n  ],\n  \"spanned\": true\n}\n",
+      "stderr": "",
+      "timed_out": false
+    }
+  ],
+  "result": {
+    "ok": false,
+    "policy_count": 0,
+    "temporal_counts": [],
+    "diagnostics": [
+      {
+        "message": "unexpected token `;`, expected expression",
+        "severity": "error",
+        "causes": [],
+        "help": null,
+        "related": []
+      }
+    ]
+  }
+}

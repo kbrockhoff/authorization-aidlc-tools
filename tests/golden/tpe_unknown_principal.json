@@ -1,0 +1,241 @@
+{
+  "case": "tpe_unknown_principal",
+  "calls": [
+    {
+      "argv": [
+        "<cedar>",
+        "tpe",
+        "-s",
+        "tests/fixtures/reference/schema.cedarschema",
+        "-p",
+        "tests/fixtures/reference/policies.cedar",
+        "--entities",
+        "tests/fixtures/reference/entities.json",
+        "--principal-type",
+        "User",
+        "-a",
+        "Action::\"read\"",
+        "--resource-type",
+        "Table",
+        "-c",
+        "<tmp>/context.json",
+        "-f",
+        "json",
+        "--resource-eid",
+        "sales.customers"
+      ],
+      "returncode": 4,
+      "stdout": "\nUNKNOWN\nAll policy residuals:\n@id(\"A2.sales\")\npermit(principal, action, resource) when { false };\n@id(\"P1.column\")\npermit(principal, action, resource) when { false };\n@id(\"P6.agent\")\nforbid(principal, action, resource) when { false };\n@id(\"P2.row\")\npermit(principal, action, resource) when { false };\n@depends_on(\"sales.customers:read\")\n@id(\"A1\")\npermit(principal, action, resource) when { false };\n@id(\"P1.row\")\npermit(principal, action, resource) when { false };\n@id(\"A2.finance\")\npermit(principal, action, resource) when { false };\n@id(\"A3\")\nforbid(principal, action, resource) when { false };\n@id(\"P3\")\nforbid(principal, action, resource) when { false };\n@id(\"P5\")\npermit(principal, action, resource) when { false };\n@id(\"P1.table\")\npermit(principal, action, resource) when { principal.domains.contains(Domain::\"sales\") && (2 <= principal.clearance) };\n@id(\"P6.row\")\nforbid(principal, action, resource) when { false };\n@id(\"P2.table\")\npermit(principal, action, resource) when { false };\n@id(\"P4\")\nforbid(principal, action, resource) when { false };\n@id(\"P7\")\nforbid(principal, action, resource) when { false };\n@id(\"P2.column\")\npermit(principal, action, resource) when { false };\n@id(\"P6.column\")\nforbid(principal, action, resource) when { false };\n@id(\"P6.table\")\nforbid(principal, action, resource) when { principal.employment == Employment::\"contractor\" };\n",
+      "stderr": "",
+      "timed_out": false
+    }
+  ],
+  "result": {
+    "decision": "unknown",
+    "residuals": [
+      {
+        "policy_id": "A1",
+        "effect": "permit",
+        "condition": "false",
+        "annotations": [
+          [
+            "depends_on",
+            "sales.customers:read"
+          ],
+          [
+            "id",
+            "A1"
+          ]
+        ]
+      },
+      {
+        "policy_id": "A2.finance",
+        "effect": "permit",
+        "condition": "false",
+        "annotations": [
+          [
+            "id",
+            "A2.finance"
+          ]
+        ]
+      },
+      {
+        "policy_id": "A2.sales",
+        "effect": "permit",
+        "condition": "false",
+        "annotations": [
+          [
+            "id",
+            "A2.sales"
+          ]
+        ]
+      },
+      {
+        "policy_id": "A3",
+        "effect": "forbid",
+        "condition": "false",
+        "annotations": [
+          [
+            "id",
+            "A3"
+          ]
+        ]
+      },
+      {
+        "policy_id": "P1.column",
+        "effect": "permit",
+        "condition": "false",
+        "annotations": [
+          [
+            "id",
+            "P1.column"
+          ]
+        ]
+      },
+      {
+        "policy_id": "P1.row",
+        "effect": "permit",
+        "condition": "false",
+        "annotations": [
+          [
+            "id",
+            "P1.row"
+          ]
+        ]
+      },
+      {
+        "policy_id": "P1.table",
+        "effect": "permit",
+        "condition": "principal.domains.contains(Domain::\"sales\") && (2 <= principal.clearance)",
+        "annotations": [
+          [
+            "id",
+            "P1.table"
+          ]
+        ]
+      },
+      {
+        "policy_id": "P2.column",
+        "effect": "permit",
+        "condition": "false",
+        "annotations": [
+          [
+            "id",
+            "P2.column"
+          ]
+        ]
+      },
+      {
+        "policy_id": "P2.row",
+        "effect": "permit",
+        "condition": "false",
+        "annotations": [
+          [
+            "id",
+            "P2.row"
+          ]
+        ]
+      },
+      {
+        "policy_id": "P2.table",
+        "effect": "permit",
+        "condition": "false",
+        "annotations": [
+          [
+            "id",
+            "P2.table"
+          ]
+        ]
+      },
+      {
+        "policy_id": "P3",
+        "effect": "forbid",
+        "condition": "false",
+        "annotations": [
+          [
+            "id",
+            "P3"
+          ]
+        ]
+      },
+      {
+        "policy_id": "P4",
+        "effect": "forbid",
+        "condition": "false",
+        "annotations": [
+          [
+            "id",
+            "P4"
+          ]
+        ]
+      },
+      {
+        "policy_id": "P5",
+        "effect": "permit",
+        "condition": "false",
+        "annotations": [
+          [
+            "id",
+            "P5"
+          ]
+        ]
+      },
+      {
+        "policy_id": "P6.agent",
+        "effect": "forbid",
+        "condition": "false",
+        "annotations": [
+          [
+            "id",
+            "P6.agent"
+          ]
+        ]
+      },
+      {
+        "policy_id": "P6.column",
+        "effect": "forbid",
+        "condition": "false",
+        "annotations": [
+          [
+            "id",
+            "P6.column"
+          ]
+        ]
+      },
+      {
+        "policy_id": "P6.row",
+        "effect": "forbid",
+        "condition": "false",
+        "annotations": [
+          [
+            "id",
+            "P6.row"
+          ]
+        ]
+      },
+      {
+        "policy_id": "P6.table",
+        "effect": "forbid",
+        "condition": "principal.employment == Employment::\"contractor\"",
+        "annotations": [
+          [
+            "id",
+            "P6.table"
+          ]
+        ]
+      },
+      {
+        "policy_id": "P7",
+        "effect": "forbid",
+        "condition": "false",
+        "annotations": [
+          [
+            "id",
+            "P7"
+          ]
+        ]
+      }
+    ],
+    "diagnostics": []
+  }
+}

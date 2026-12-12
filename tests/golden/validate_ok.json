@@ -1,0 +1,37 @@
+{
+  "case": "validate_ok",
+  "calls": [
+    {
+      "argv": [
+        "<cedar>",
+        "validate",
+        "-s",
+        "tests/fixtures/reference/schema.cedarschema",
+        "-p",
+        "tests/fixtures/reference/policies.cedar",
+        "-f",
+        "json",
+        "--validation-mode",
+        "strict"
+      ],
+      "returncode": 0,
+      "stdout": "{\"message\": \"policy set validation passed\",\"severity\": \"advice\",\"causes\": [\"no errors or warnings\"],\"labels\": [],\"related\": []}\n",
+      "stderr": "",
+      "timed_out": false
+    }
+  ],
+  "result": {
+    "valid": true,
+    "diagnostics": [
+      {
+        "message": "policy set validation passed",
+        "severity": "advice",
+        "causes": [
+          "no errors or warnings"
+        ],
+        "help": null,
+        "related": []
+      }
+    ]
+  }
+}

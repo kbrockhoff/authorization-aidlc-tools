@@ -1,0 +1,243 @@
+{
+  "case": "symcc_implies_I1_refuted_seeded",
+  "calls": [
+    {
+      "argv": [
+        "<cedar>",
+        "symcc",
+        "--cvc5-path",
+        "<cvc5>",
+        "--principal-type",
+        "User",
+        "--action",
+        "Action::\"read\"",
+        "--resource-type",
+        "Column",
+        "-s",
+        "tests/fixtures/reference/schema.cedarschema",
+        "--counterexample",
+        "implies",
+        "-f",
+        "json",
+        "--policies1",
+        "tests/fixtures/reference/defects/no_pii_forbid.cedar",
+        "--policies2",
+        "tests/fixtures/reference/I1_pii.cedar"
+      ],
+      "returncode": 0,
+      "stdout": "✗ Policy set 1 implies policy set 2: DOES NOT HOLD\n  Counterexample found:\nprincipal: User::\"\", action: Action::\"read\", resource: Column::\"\"\ncontext: {}\nentities: [\n  Region::\"ALL\",\n  Action::\"crm___future_destructive_tool\" in [Action::\"Destructive\", Action::\"crm\"],\n  Action::\"write\",\n  Action::\"crm___lookup_customer\" in [Action::\"crm\", Action::\"TouchesConfidential\", Action::\"ReadOnly\"],\n  Action::\"crm___future_readonly_tool\" in [Action::\"crm\", Action::\"ReadOnly\"],\n  Action::\"admin\",\n  Action::\"crm___future_tool\" in [Action::\"crm\"],\n  Action::\"ReadOnly\",\n  Action::\"describe\",\n  Action::\"drop\" in [Action::\"admin\"],\n  Employment::\"contractor\",\n  Table::\"\" {\n    classification: 0,\n    database: Database::\"\",\n  },\n  Action::\"crm\",\n  Action::\"TouchesConfidential\",\n  Action::\"read\",\n  Column::\"\" {\n    pii: true,\n    table: Table::\"\",\n  },\n  Employment::\"employee\",\n  Action::\"alter\" in [Action::\"admin\"],\n  Domain::\"hr\",\n  Database::\"\" {\n    domain: Domain::\"finance\",\n  },\n  Domain::\"sales\",\n  Action::\"crm___issue_refund\" in [Action::\"crm\"],\n  Domain::\"finance\",\n  Region::\"EU\",\n  User::\"\" {\n    can_write: true,\n    clearance: -1,\n    domains: [],\n    employment: Employment::\"employee\",\n    pii_access: false,\n    regions: [],\n    role: \"\",\n  },\n  Action::\"crm___delete_customer\" in [Action::\"TouchesConfidential\", Action::\"Destructive\", Action::\"crm\"],\n  Action::\"grant\" in [Action::\"admin\"],\n  Region::\"US\",\n  Action::\"Destructive\",\n  Action::\"manage_tags\" in [Action::\"admin\"],\n]\n",
+      "stderr": "",
+      "timed_out": false
+    }
+  ],
+  "result": {
+    "query": "implies",
+    "env": [
+      "User",
+      "Action::\"read\"",
+      "Column"
+    ],
+    "status": "refuted",
+    "counterexample": {
+      "principal": "User::\"\"",
+      "action": "Action::\"read\"",
+      "resource": "Column::\"\"",
+      "context": "{}",
+      "entities": [
+        {
+          "uid": "Action::\"Destructive\"",
+          "parents": [],
+          "body": []
+        },
+        {
+          "uid": "Action::\"ReadOnly\"",
+          "parents": [],
+          "body": []
+        },
+        {
+          "uid": "Action::\"TouchesConfidential\"",
+          "parents": [],
+          "body": []
+        },
+        {
+          "uid": "Action::\"admin\"",
+          "parents": [],
+          "body": []
+        },
+        {
+          "uid": "Action::\"alter\"",
+          "parents": [
+            "Action::\"admin\""
+          ],
+          "body": []
+        },
+        {
+          "uid": "Action::\"crm\"",
+          "parents": [],
+          "body": []
+        },
+        {
+          "uid": "Action::\"crm___delete_customer\"",
+          "parents": [
+            "Action::\"Destructive\"",
+            "Action::\"TouchesConfidential\"",
+            "Action::\"crm\""
+          ],
+          "body": []
+        },
+        {
+          "uid": "Action::\"crm___future_destructive_tool\"",
+          "parents": [
+            "Action::\"Destructive\"",
+            "Action::\"crm\""
+          ],
+          "body": []
+        },
+        {
+          "uid": "Action::\"crm___future_readonly_tool\"",
+          "parents": [
+            "Action::\"ReadOnly\"",
+            "Action::\"crm\""
+          ],
+          "body": []
+        },
+        {
+          "uid": "Action::\"crm___future_tool\"",
+          "parents": [
+            "Action::\"crm\""
+          ],
+          "body": []
+        },
+        {
+          "uid": "Action::\"crm___issue_refund\"",
+          "parents": [
+            "Action::\"crm\""
+          ],
+          "body": []
+        },
+        {
+          "uid": "Action::\"crm___lookup_customer\"",
+          "parents": [
+            "Action::\"ReadOnly\"",
+            "Action::\"TouchesConfidential\"",
+            "Action::\"crm\""
+          ],
+          "body": []
+        },
+        {
+          "uid": "Action::\"describe\"",
+          "parents": [],
+          "body": []
+        },
+        {
+          "uid": "Action::\"drop\"",
+          "parents": [
+            "Action::\"admin\""
+          ],
+          "body": []
+        },
+        {
+          "uid": "Action::\"grant\"",
+          "parents": [
+            "Action::\"admin\""
+          ],
+          "body": []
+        },
+        {
+          "uid": "Action::\"manage_tags\"",
+          "parents": [
+            "Action::\"admin\""
+          ],
+          "body": []
+        },
+        {
+          "uid": "Action::\"read\"",
+          "parents": [],
+          "body": []
+        },
+        {
+          "uid": "Action::\"write\"",
+          "parents": [],
+          "body": []
+        },
+        {
+          "uid": "Column::\"\"",
+          "parents": [],
+          "body": [
+            "pii: true,",
+            "table: Table::\"\","
+          ]
+        },
+        {
+          "uid": "Database::\"\"",
+          "parents": [],
+          "body": [
+            "domain: Domain::\"finance\","
+          ]
+        },
+        {
+          "uid": "Domain::\"finance\"",
+          "parents": [],
+          "body": []
+        },
+        {
+          "uid": "Domain::\"hr\"",
+          "parents": [],
+          "body": []
+        },
+        {
+          "uid": "Domain::\"sales\"",
+          "parents": [],
+          "body": []
+        },
+        {
+          "uid": "Employment::\"contractor\"",
+          "parents": [],
+          "body": []
+        },
+        {
+          "uid": "Employment::\"employee\"",
+          "parents": [],
+          "body": []
+        },
+        {
+          "uid": "Region::\"ALL\"",
+          "parents": [],
+          "body": []
+        },
+        {
+          "uid": "Region::\"EU\"",
+          "parents": [],
+          "body": []
+        },
+        {
+          "uid": "Region::\"US\"",
+          "parents": [],
+          "body": []
+        },
+        {
+          "uid": "Table::\"\"",
+          "parents": [],
+          "body": [
+            "classification: 0,",
+            "database: Database::\"\","
+          ]
+        },
+        {
+          "uid": "User::\"\"",
+          "parents": [],
+          "body": [
+            "can_write: true,",
+            "clearance: -1,",
+            "domains: [],",
+            "employment: Employment::\"employee\",",
+            "pii_access: false,",
+            "regions: [],",
+            "role: \"\","
+          ]
+        }
+      ]
+    },
+    "diagnostics": []
+  }
+}

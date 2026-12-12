@@ -1,0 +1,42 @@
+{
+  "case": "symcc_never_errors_proved",
+  "calls": [
+    {
+      "argv": [
+        "<cedar>",
+        "symcc",
+        "--cvc5-path",
+        "<cvc5>",
+        "--principal-type",
+        "User",
+        "--action",
+        "Action::\"read\"",
+        "--resource-type",
+        "Column",
+        "-s",
+        "tests/fixtures/reference/schema.cedarschema",
+        "--counterexample",
+        "never-errors",
+        "-f",
+        "json",
+        "-p",
+        "tests/fixtures/reference/I1_pii.cedar"
+      ],
+      "returncode": 0,
+      "stdout": "✓ Policy never errors: VERIFIED\n",
+      "stderr": "",
+      "timed_out": false
+    }
+  ],
+  "result": {
+    "query": "never-errors",
+    "env": [
+      "User",
+      "Action::\"read\"",
+      "Column"
+    ],
+    "status": "proved",
+    "counterexample": null,
+    "diagnostics": []
+  }
+}

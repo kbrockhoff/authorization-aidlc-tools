@@ -1,0 +1,42 @@
+{
+  "case": "symcc_always_matches_proved",
+  "calls": [
+    {
+      "argv": [
+        "<cedar>",
+        "symcc",
+        "--cvc5-path",
+        "<cvc5>",
+        "--principal-type",
+        "User",
+        "--action",
+        "Action::\"read\"",
+        "--resource-type",
+        "Column",
+        "-s",
+        "tests/fixtures/reference/schema.cedarschema",
+        "--counterexample",
+        "always-matches",
+        "-f",
+        "json",
+        "-p",
+        "tests/fixtures/symcc/forbid_all.cedar"
+      ],
+      "returncode": 0,
+      "stdout": "✓ Policy always matches: VERIFIED\n",
+      "stderr": "",
+      "timed_out": false
+    }
+  ],
+  "result": {
+    "query": "always-matches",
+    "env": [
+      "User",
+      "Action::\"read\"",
+      "Column"
+    ],
+    "status": "proved",
+    "counterexample": null,
+    "diagnostics": []
+  }
+}

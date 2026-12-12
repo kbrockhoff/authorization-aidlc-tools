@@ -1,0 +1,13 @@
+# Reference policy fixtures
+
+Copied from the Cedar and Dogwood spikes (`spikes/policy-language/cedar/policy/`,
+`spikes/policy-language/cedar/verify/I1_pii.cedar`,
+`spikes/policy-language/dogwood/policy/`) so tests do not depend on the
+spike directories.
+
+| File | What |
+|---|---|
+| `schema.cedarschema`, `policies.cedar`, `entities.json` | reference source policy |
+| `I1_pii.cedar` | I1 envelope: a PII column is readable only with `pii_access` |
+| `defects/no_pii_forbid.cedar` | seeded defect: `P3` removed, so I1 is refuted |
+| `policies.dw`, `dogwood.cedarschema` | Cedar + Dogwood temporal policy (AgentCore namespace) |

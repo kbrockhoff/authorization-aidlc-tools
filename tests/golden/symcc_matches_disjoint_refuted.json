@@ -1,0 +1,44 @@
+{
+  "case": "symcc_matches_disjoint_refuted",
+  "calls": [
+    {
+      "argv": [
+        "<cedar>",
+        "symcc",
+        "--cvc5-path",
+        "<cvc5>",
+        "--principal-type",
+        "User",
+        "--action",
+        "Action::\"read\"",
+        "--resource-type",
+        "Column",
+        "-s",
+        "tests/fixtures/reference/schema.cedarschema",
+        "--no-counterexample",
+        "matches-disjoint",
+        "-f",
+        "json",
+        "--policy1",
+        "tests/fixtures/symcc/clearance_gt0.cedar",
+        "--policy2",
+        "tests/fixtures/symcc/clearance_gt1.cedar"
+      ],
+      "returncode": 0,
+      "stdout": "✗ Policies have disjoint match conditions: DOES NOT HOLD\n",
+      "stderr": "",
+      "timed_out": false
+    }
+  ],
+  "result": {
+    "query": "matches-disjoint",
+    "env": [
+      "User",
+      "Action::\"read\"",
+      "Column"
+    ],
+    "status": "refuted",
+    "counterexample": null,
+    "diagnostics": []
+  }
+}

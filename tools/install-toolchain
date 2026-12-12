@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+# Install the pinned external toolchain (ADR-0003) into a project-local
+# directory. No sudo, nothing outside the target directory.
+#
+#   tools/install-toolchain [--prefix DIR] [--only cedar|cvc5|dogwood]
+#
+# Default prefix: <repo>/.tools. Binaries land in <prefix>/bin. The adapter
+# (authztools.toolchain) finds them there, or via AUTHZTOOLS_TOOLCHAIN_DIR,
+# or via CEDAR / CVC5 / DOGWOOD for individual paths.
+#
+# Pins MUST match src/authztools/toolchain/pins.py; the adapter refuses to
+# run on a version mismatch.
+set -euo pipefail
+
+CEDAR_VERSION=4.15.0
+CEDAR_FEATURES=analyze,experimental
+CVC5_VERSION=1.3.1
+DOGWOOD_VERSION=1.2.1
+
+# sha256 of the cvc5 release archives we accept (from the GitHub release
+# asset digests for cvc5-1.3.1; macOS-arm64 also matches the spike's download).
+cvc5_sha256() {
+  case "$1" in
+    macOS-arm64-static) echo a0e7f5b03b1bc4284fbfff7cdfb08c704801701cf7ece83a13f8a505e7581215 ;;
+    macOS-x86_64-static) echo e7fe4af9491bd7c0db7591c0a483775735bd1a98b23933fd337a73ae39c10ff9 ;;
+    Linux-x86_64-static) echo 1a1cda20d2df4938fa4944a69f33ddc9172e319ece0eed0aa09c4d7abede3ed1 ;;
+    Linux-arm64-static) echo fe2b661834a82fd8830f7a757c340f0e20041fa41e19b038fa02ace0eaf1c6f2 ;;
+    *) echo "" ;;
+  esac
+}
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+PREFIX="$ROOT/.tools"
+ONLY=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --prefix) PREFIX="$2"; shift 2 ;;
+    --only) ONLY="$2"; shift 2 ;;
+    -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
+    *) echo "unknown argument: $1" >&2; exit 2 ;;
+  esac
+done
+mkdir -p "$PREFIX/bin"
+PREFIX="$(cd "$PREFIX" && pwd)"
+
+want() { [ -z "$ONLY" ] || [ "$ONLY" = "$1" ]; }
+
+have_version() { # bin expected-substring
+  [ -x "$PREFIX/bin/$1" ] && "$PREFIX/bin/$1" --version 2>/dev/null | grep -q "$2"
+}
+
+cvc5_platform() {
+  local os arch
+  os="$(uname -s)"; arch="$(uname -m)"
+  case "$os/$arch" in
+    Darwin/arm64) echo macOS-arm64-static ;;
+    Darwin/x86_64) echo macOS-x86_64-static ;;
+    Linux/x86_64) echo Linux-x86_64-static ;;
+    Linux/aarch64|Linux/arm64) echo Linux-arm64-static ;;
+    *) echo "unsupported platform for cvc5: $os/$arch" >&2; return 1 ;;
+  esac
+}
+
+sha256_of() {
+  if command -v sha256sum >/dev/null; then sha256sum "$1" | cut -d' ' -f1
+  else shasum -a 256 "$1" | cut -d' ' -f1; fi
+}
+
+if want cedar; then
+  if have_version cedar "$CEDAR_VERSION"; then
+    echo "cedar $CEDAR_VERSION already installed"
+  else
+    echo "installing cedar-policy-cli $CEDAR_VERSION ($CEDAR_FEATURES)"
+    cargo install "cedar-policy-cli@$CEDAR_VERSION" --locked --root "$PREFIX" --features "$CEDAR_FEATURES"
+  fi
+fi
+
+if want dogwood; then
+  if have_version dogwood "$DOGWOOD_VERSION"; then
+    echo "dogwood $DOGWOOD_VERSION already installed"
+  else
+    echo "installing dogwood-cli $DOGWOOD_VERSION"
+    cargo install "dogwood-cli@$DOGWOOD_VERSION" --locked --root "$PREFIX"
+  fi
+fi
+
+if want cvc5; then
+  if have_version cvc5 "$CVC5_VERSION"; then
+    echo "cvc5 $CVC5_VERSION already installed"
+  else
+    plat="$(cvc5_platform)"
+    name="cvc5-$plat"
+    url="https://github.com/cvc5/cvc5/releases/download/cvc5-$CVC5_VERSION/$name.zip"
+    dl="$PREFIX/dl-cvc5"
+    rm -rf "$dl"; mkdir -p "$dl"
+    echo "downloading $url"
+    curl -sSLfo "$dl/cvc5.zip" "$url"
+    got="$(sha256_of "$dl/cvc5.zip")"
+    expected="$(cvc5_sha256 "$plat")"
+    if [ -n "$expected" ] && [ "$got" != "$expected" ]; then
+      echo "cvc5 archive digest mismatch: got $got, expected $expected" >&2
+      exit 1
+    elif [ -z "$expected" ]; then
+      echo "WARNING: no pinned digest for $plat; archive sha256 is $got" >&2
+      if [ "${AUTHZTOOLS_ALLOW_UNPINNED_CVC5:-}" != "1" ]; then
+        echo "refusing to install; set AUTHZTOOLS_ALLOW_UNPINNED_CVC5=1 after checking it" >&2
+        exit 1
+      fi
+    fi
+    (cd "$dl" && unzip -q cvc5.zip)
+    cp "$dl/$name/bin/cvc5" "$PREFIX/bin/cvc5"
+    chmod +x "$PREFIX/bin/cvc5"
+    rm -rf "$dl"
+  fi
+fi
+
+echo
+for b in cedar cvc5 dogwood; do
+  if [ -x "$PREFIX/bin/$b" ]; then
+    printf '%-8s %s\n' "$b" "$("$PREFIX/bin/$b" --version 2>&1 | head -1)"
+  fi
+done

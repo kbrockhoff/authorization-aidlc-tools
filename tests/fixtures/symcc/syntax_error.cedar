@@ -1,0 +1,2 @@
+@id("truncated")
+permit (principal
