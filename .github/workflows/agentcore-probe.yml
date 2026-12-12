@@ -39,6 +39,8 @@ jobs:
     env:
       AWS_REGION: us-east-1
       PROBE_RUN_ID: gh${{ github.run_id }}${{ github.run_attempt }}
+      # The CI role may only create roles with this boundary (tools/probes/iam/).
+      PROBE_PERMISSIONS_BOUNDARY: azt-probe-boundary
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

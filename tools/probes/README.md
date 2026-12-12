@@ -27,26 +27,12 @@ on pull requests that touch the probe or the AgentCore translator. It
 assumes the role in the `development` environment secret `AWS_ROLE_ARN`
 through GitHub OIDC.
 
-The role's trust policy must allow `sts:AssumeRoleWithWebIdentity` from
-`token.actions.githubusercontent.com` for this repository and the
-`development` environment (`sub: repo:<owner>/<repo>:environment:development`).
+Sample least-privilege IAM for that role is in [`iam/`](iam/README.md):
 
-Its permissions, in a sandbox account (resources are named `azt-probe-*` /
-`azt_probe_*` and tagged `ephemeral=true`):
-
-- `iam:CreateRole`, `iam:DeleteRole`, `iam:TagRole`, `iam:PassRole`,
-  `iam:AttachRolePolicy`, `iam:DetachRolePolicy`, `iam:PutRolePolicy`,
-  `iam:DeleteRolePolicy`, `iam:ListRolePolicies`,
-  `iam:ListAttachedRolePolicies` on `arn:aws:iam::<account>:role/azt-probe-*`;
-- `lambda:CreateFunction`, `lambda:DeleteFunction`, `lambda:TagResource`,
-  `lambda:GetFunction` on `azt-probe-*`, and `logs:DeleteLogGroup` on
-  `/aws/lambda/azt-probe-*`;
-- `bedrock-agentcore:CreatePolicyEngine`, `GetPolicyEngine`,
-  `DeletePolicyEngine`, `CreatePolicy`, `GetPolicy`, `DeletePolicy`,
-  `CreateGateway`, `GetGateway`, `DeleteGateway`, `CreateGatewayTarget`,
-  `GetGatewayTarget`, `DeleteGatewayTarget`, `TagResource`, and
-  `InvokeGateway` (the MCP calls are SigV4-signed with the same role);
-- `sts:GetCallerIdentity`.
+- a trust policy for this repository's `development` environment;
+- a permissions policy scoped to the probe's `azt-probe-*` and
+  `ephemeral=true` resources;
+- the permissions boundary the probe puts on every role it creates.
 
 Teardown deletes only what the run's state file records, and only in the
 caller's account. It retries in a separate `if: always()` step.

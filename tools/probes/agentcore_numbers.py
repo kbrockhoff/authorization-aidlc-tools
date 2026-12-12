@@ -43,6 +43,8 @@ STATE = Path(os.environ.get("PROBE_STATE", REPO / ".probe-state" / "agentcore-nu
 REGION = os.environ.get("AWS_REGION", "us-east-1")
 RUN_ID = re.sub(r"[^a-z0-9]", "", os.environ.get("PROBE_RUN_ID", time.strftime("%Y%m%d%H%M%S")).lower())[:20]
 PREFIX = f"azt-probe-{RUN_ID}"
+# Permissions boundary for every role the probe creates (CI: azt-probe-boundary, see iam/README.md).
+BOUNDARY = os.environ.get("PROBE_PERMISSIONS_BOUNDARY", "")
 TAGS = {
     "project": "authorization-aidlc-tools",
     "purpose": "agentcore number-conversion probe",
@@ -221,16 +223,19 @@ def setup() -> None:
     trust_gw = {"Version": "2012-10-17", "Statement": [{"Effect": "Allow",
         "Principal": {"Service": "bedrock-agentcore.amazonaws.com"}, "Action": "sts:AssumeRole",
         "Condition": {"StringEquals": {"aws:SourceAccount": st["account"]}}}]}  # fmt: skip
+    boundary = {"PermissionsBoundary": f"arn:aws:iam::{st['account']}:policy/{BOUNDARY}"} if BOUNDARY else {}
     if "lambda_role" not in st:
         r = iam.create_role(
-            RoleName=f"{prefix}-fn", AssumeRolePolicyDocument=json.dumps(trust_lambda), Tags=tags
+            RoleName=f"{prefix}-fn", AssumeRolePolicyDocument=json.dumps(trust_lambda), Tags=tags, **boundary
         )
         st["lambda_role"] = r["Role"]["Arn"]
         save(st)
         iam.attach_role_policy(RoleName=f"{prefix}-fn",
             PolicyArn="arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole")  # fmt: skip
     if "gw_role" not in st:
-        r = iam.create_role(RoleName=f"{prefix}-gw", AssumeRolePolicyDocument=json.dumps(trust_gw), Tags=tags)
+        r = iam.create_role(
+            RoleName=f"{prefix}-gw", AssumeRolePolicyDocument=json.dumps(trust_gw), Tags=tags, **boundary
+        )
         st["gw_role"] = r["Role"]["Arn"]
         save(st)
     time.sleep(12)  # IAM propagation
