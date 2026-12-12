@@ -1,7 +1,7 @@
 # Intent: Verifiable Fine-Grained Authorization as Code
 
 **Status:** Draft
-**Date:** 2026-12-11
+**Date:** 2026-12-11 (revised 2026-12-12: Dogwood temporal profile, ReBAC, Ory Keto target)
 **Owner:** Kevin Brockhoff
 
 ## 1. Problem
@@ -50,6 +50,9 @@ policy language. Tooling then:
      Platform. This means IAM Unified Access Policies (UAPs) with CEL
      conditions, enforced by Agent Gateway on agent-to-MCP-tool traffic,
      plus the gateway's authorization policies.
+   - **Application plane (ReBAC):** Ory Keto, a Zanzibar-style
+     relationship engine. Output is OPL namespaces plus relation tuples,
+     for applications that ask Keto "can subject S do P on object O?".
 
    The non-AWS target is there on purpose. It shows that the source policy
    and IR are not just Cedar or AWS concepts in disguise. It also shows
@@ -73,6 +76,7 @@ checks, review a human-readable access diff, then apply.
 | Persona | Need |
 |---|---|
 | Data platform engineer | Generate and deploy Lake Formation and IAM config from policy, without hand-written grants |
+| Application platform engineer | Generate Ory Keto namespaces (OPL) and relationship tuples from the same source policy, and know which rules Keto cannot enforce |
 | Agent platform engineer | Generate and deploy agent tool-access policy (AgentCore Policy on AWS, Agent Gateway IAM policies on Google Cloud) from the same source policy |
 | Security / governance reviewer | Read the policy, see an access diff for each change, trust that there are no holes |
 | Data owner / steward | Classify data (tags) and state who may access it in business terms |
@@ -181,6 +185,20 @@ checks, review a human-readable access diff, then apply.
   - registration of in-scope MCP servers in Agent Registry, so rules can
     refer to them by registered name instead of host or path
   - the same plain-JSON plan and IaC output as G4
+- **G4d – Translate to Ory Keto.** Generate:
+  - OPL namespaces, one per entity type. Each action becomes a
+    `permits` function built from `includes`, one-hop `traverse`, `||`,
+    `&&` and `!`.
+  - relation tuples from the relationship data (the Cedar entity
+    hierarchy), keeping subject sets for positive relations and
+    **flattening** relations used under negation
+  - snapshot materialisation of entity-attribute conditions, recorded as
+    assumptions in the audit report
+  - a `keto.yml` with strict mode and a `max_read_depth` computed from
+    the longest subject-set chain
+  - a per-rule **untranslatable report** for request-context, numeric
+    and temporal conditions, which are folded fail-closed
+  - the same plain-JSON plan as G4
 - **G5 – Translation is sound.** For every generated artifact, the tool
   proves (preferred) or exhaustively checks that the effective permissions are a
   **subset** of what the source policy allows (soundness). It also reports
@@ -189,7 +207,8 @@ checks, review a human-readable access diff, then apply.
 - **G6 – Access diff.** For any change, show who gains or loses which
   actions on which resources, in human-readable form.
 - **G7 – Drift detection.** Read the live Lake Formation, IAM, AgentCore
-  Policy/Gateway, and Google Cloud UAP / Agent Gateway state and report differences from the generated configuration,
+  Policy/Gateway, Google Cloud UAP / Agent Gateway, and Ory Keto
+  (namespaces and tuples) state and report differences from the generated configuration,
   including grants made outside the tool.
 - **G8 – Pluggable targets.** The translator architecture lets more
   targets be added later (for example Redshift, Snowflake, Databricks Unity
@@ -205,8 +224,9 @@ checks, review a human-readable access diff, then apply.
 - Automatic data classification or PII discovery. Tag values are inputs,
   though we may import them from Macie or Glue classifiers later.
 - A GUI policy editor. CLI, files, and CI come first.
-- Targets other than Lake Formation/IAM, AgentCore Policy/Gateway, and
-  Gemini Enterprise Agent Platform (Agent Gateway / IAM UAPs).
+- Targets other than Lake Formation/IAM, AgentCore Policy/Gateway,
+  Gemini Enterprise Agent Platform (Agent Gateway / IAM UAPs), and Ory
+  Keto.
 - Model-evaluated controls as a *verified* target. Google's Semantic
   Governance policies (natural-language constraints judged by an LLM)
   and Model Armor are probabilistic. We may generate them as extra
@@ -215,8 +235,14 @@ checks, review a human-readable access diff, then apply.
 - Authoring policy in natural language. AgentCore's own NL-to-Cedar
   feature can be used upstream, but the reviewed source of truth is the
   policy file.
-- AgentCore-specific extensions beyond Cedar (Dogwood `guardrails` /
-  `temporal` blocks) in the MVP.
+- Dogwood `guardrails` blocks and AgentCore output effects
+  (`suppressOutput`, `interruptOutput`, `redactOutput`, `redactInput`) in
+  the source. They are non-deterministic or outside permit/forbid.
+  Dogwood **temporal** blocks *are* in scope, in a restricted profile
+  (§6).
+- Proving trace-level temporal properties, such as "at most N per
+  window". These reach *tested* assurance, through Dogwood replay, in the
+  MVP.
 
 ## 6. Source Policy Language
 
@@ -247,6 +273,32 @@ Trade-offs accepted:
 - **Experimental row filters.** They come from Cedar's experimental
   partial evaluation, outside SymCC.
 - **No proof certificates** from SymCC yet.
+
+**Revision 1 (2026-12-12):**
+
+- **Dogwood temporal profile.** Agent-plane rules may use Dogwood
+  `when temporal { … }` in `.dw` files. Allowed: `formerly`, `since`,
+  and `count`/`sum`, with `tp(t)` scoped inside the operator. Not
+  allowed: `unless temporal`, negated temporal blocks, `previous`,
+  macros, guardrails and output effects. The AgentCore quotas apply.
+  - The verifier lowers the profile with `dogwood lower` (proved correct
+    in Lean) and analyses it with SymCC, treating temporal conditions as
+    free booleans. Results are reported as "proved modulo history".
+  - Trace properties are tested by replay through the Dogwood reference
+    evaluator.
+  - Targets without temporal support get the proved fail-closed folding.
+- **ReBAC.** Zanzibar-style relationships are a supported pattern:
+  - `Userset` entities;
+  - hierarchy edges for tuples, subject sets and nested groups;
+  - an attribute path for one-hop tuple-to-userset;
+  - declared derivation rules for recursive inheritance.
+
+  SymCC proves ReBAC invariants for all relationship graphs. Recursive
+  rewrites that use intersection or exclusion cannot be expressed. That
+  limits importing Zanzibar models, not targeting Keto.
+
+  Evidence: `spikes/policy-language/rebac-keto/` and
+  `spikes/policy-language/dogwood/`.
 
 **OpenID AuthZEN** remains relevant as a runtime request/response format
 (Cedar's request model maps closely to it). It is not a policy
@@ -308,6 +360,27 @@ Details and sources: [docs/research/gcp-agent-gateway.md](docs/research/gcp-agen
 | Rollout safety | UAP `iamEnforcementMode: DRY_RUN` → `ENFORCED` (DRY_RUN while the metadata key is present). Authz extensions default to `failOpen: false`; `timeout` is required (10–10000 ms) |
 | Administrative policy | `roles/iam.accessPolicyAdmin`, policy-binding admin, `networkservices.agentGateways.use`, Agent Registry write, and the org constraint `iam.managed.disableAccessPolicyBindings` (must be off for bindings) |
 
+### 7d. Ory Keto (Zanzibar ReBAC)
+
+Details and sources: [docs/research/ory-keto.md](docs/research/ory-keto.md).
+Prototype: `spikes/policy-language/rebac-keto/`.
+
+| Source policy concept | Keto realization |
+|---|---|
+| Entity type (`Folder`, `Document`, `Group`, `User`) | OPL namespace (`class X implements Namespace`) |
+| Relationship (`User`/`Group in Userset::"T:o#rel"`) | Relation tuple `T:o#rel@user` or `T:o#rel@Group:g#members` |
+| Nested group, recursive inheritance (`Userset in Userset`) | Subject-set tuple `T:o#rel@T':o'#rel'` |
+| `principal in resource.rel` | `this.related.rel.includes(ctx.subject)` |
+| `principal in resource.attr.rel` (one-hop TTU) | `this.related.attr.traverse((x) => x.related.rel.includes(ctx.subject))` |
+| Action | `permits.<action> = (permit bodies) && !(forbid bodies)` |
+| Entity-attribute condition (public flag, contractor exception) | Materialised into a relation for the snapshot. A stale materialised **forbid** fails open, so drift must re-check it |
+| Request context, numbers, temporal | **Not expressible** (Keto `Context` has only `subject`). Folded fail-closed and reported |
+| Wildcard subject (`user:*`) | Not supported. Materialised per known user |
+| Permit / deny | No deny effect. Exclusion via `!`. Default deny. Unknown permit → check error |
+| Depth | `limit.max_read_depth` default 5; each hop costs 2 (measured). Exhaustion silently denies a positive path and **allows** through `!` (observed on v26.2.0) |
+| Consistency | No snaptokens: checks read the latest data |
+| Administrative policy | Write API (port 4467) has no built-in authorization; it must not be exposed. Namespaces are a config file |
+
 ## 8. Hole Classes the Verifier Must Catch
 
 At minimum, beyond the logic checks on the source policy.
@@ -362,10 +435,16 @@ At minimum, beyond the logic checks on the source policy.
    changed outside the tool, including policies created with natural-
    language authoring in the console. Terraform can't set per-policy
    `enforcementMode`, which is an IaC gap.
-9. Permits that rely on Dogwood `guardrails` or `temporal` conditions.
-   Their outcomes can't be predicted, so the verifier treats them as
-   free booleans, which over-approximates access. Temporal limits reset
-   with a new session ID the caller chooses.
+9. Rules that rely on Dogwood `guardrails` or `temporal` conditions.
+   The verifier treats them as free booleans, which over-approximates
+   access ("proved modulo history"). It also flags these cases:
+   - temporal rate or budget **forbids** (`DW-SESSION-1`), which a new
+     caller-chosen session ID lifts. Only a permit prerequisite fails
+     closed on reset;
+   - `tp(t)` outside the temporal operator's scope (`DW-TP-1`), which
+     validates but changes meaning;
+   - `unless temporal` or negated temporal blocks (`DW-POL-1`);
+   - guardrail-gated permits, which are non-deterministic.
 10. Gateway execution-role misconfiguration. For example, a missing
     `GetPolicyEngine` permission makes LOG_ONLY fail silently.
 
@@ -415,10 +494,38 @@ At minimum, beyond the logic checks on the source policy.
     without a compensating control. The compiler must report these, and
     the audit report lists them as gaps.
 
+### 8d. Ory Keto
+
+1. `limit.max_read_depth` below the depth that the relationship data
+   needs. Valid access is then silently denied (default 5; each hop
+   costs 2).
+2. **Relations used under `!` that are reachable only through subject
+   sets deeper than the depth limit.** Depth exhaustion then turns the
+   exclusion into an allow (observed on v26.2.0). The translator
+   flattens these relations, and the verifier rejects nested subject
+   sets in them.
+3. Strict mode off. Tuples written directly on a permit name then grant
+   access.
+4. A namespace file that fails to parse. The server still starts, and
+   every check fails with "Unknown namespace".
+5. Cycles in relationship data. SymCC assumes an acyclic hierarchy, and
+   Keto skips visited nodes.
+6. Stale materialised relations. A materialised forbid (attribute-based
+   exception) that is stale **fails open**.
+7. The write API exposed or reachable by applications or users other
+   than the tool. Anyone who can write tuples can grant themselves
+   access.
+8. Tuples or namespaces changed outside the tool (drift). This includes
+   applications writing relationships directly, which may be intended:
+   in that case the tool owns the namespaces and the *verifier* re-runs
+   on the live tuples.
+9. Applications that call Keto with a request-level `max-depth` lower
+   than the configured one (same effect as items 1 and 2).
+
 ## 9. Workflow
 
 ```
-policy/*.alfa ──► lint ──► compile to IR ──► verify (invariants, holes)
+policy/*.cedar, *.dw ──► lint ──► compile to IR ──► verify (invariants, holes)
                                                │
                                                ▼
                                  translate ──► lakeformation plan (JSON)
@@ -427,6 +534,7 @@ policy/*.alfa ──► lint ──► compile to IR ──► verify (invariant
                                                │        └─► IaC (Terraform/CFN)
                                                ├─► gcp agent-gateway plan (UAP + authz policy JSON)
                                                │        └─► IaC (Terraform / gcloud)
+                                               ├─► keto plan (OPL + tuples + keto.yml)
                                                ▼
                       equivalence check (plan vs policy) ──► access diff
                                                │
@@ -456,8 +564,15 @@ and diffs), so CI systems and AI agents can act on the results.
   reported as untranslatable at compile time and listed as gaps in the
   audit report, unless a compensating design is chosen (open question
   #8). They are never found by a failing test.
+- The ReBAC reference policy compiles to Ory Keto. Loaded into a test
+  Keto, it gives the same decision as Cedar on every request in the
+  relationship snapshot that Keto can express. Context and temporal
+  rules are reported as untranslatable. No request is allowed by Keto
+  and denied by Cedar.
 - The no-holes invariants and translation soundness for the reference
-  policy are **formally proven** for all three targets. Any property that
+  policy are **formally proven** for all four targets. For Keto, a live
+  differential check is also required, because the depth limits sit
+  outside the model. Any property that
   only reaches exhaustive or tested assurance is listed in the audit
   report with a reason.
 - Each verification run produces the G3b audit report: a readable
@@ -466,7 +581,7 @@ and diffs), so CI systems and AI agents can act on the results.
   from source rules to target rules. An independent reviewer can
   understand it without running the tool.
 - The verifier detects every seeded defect in a test corpus that covers
-  all of the hole classes in §8a, §8b and §8c, plus logic conflicts and coverage gaps,
+  all of the hole classes in §8a, §8b, §8c and §8d, plus logic conflicts and coverage gaps,
   with zero false negatives on that corpus.
 - Equivalence check: for the reference policy, the effective access matrix
   (principal × resource × action, computed from the live account) matches
@@ -530,6 +645,16 @@ and diffs), so CI systems and AI agents can act on the results.
   (`google_iam_*_access_policy`, `google_iam_*_policy_binding`), PAB,
   Agent Gateway, authz extensions and policies, Agent Registry, and
   Agent Identity auth providers. It has nothing for Semantic Governance.
+- Ory Keto: OSS v26.2.0 (CalVer; the OSS build ships only `.0`
+  releases, and fixes between them are Enterprise-only). The tool owns
+  the namespaces (OPL). Relationship tuples are generated from the
+  relationship snapshot. If applications also write tuples, the verifier
+  re-runs on the live tuples (drift). The generated config requires
+  strict mode.
+- Dogwood: `dogwood-cli` 1.2.1 (AWS, Apache-2.0, not part of
+  cedar-policy or CNCF). It pins `cedar-policy` 4.14 while our
+  toolchain uses 4.15. Temporal policies have a narrower AgentCore
+  Region list, and Dogwood definitions need CloudFormation/CDK.
 - The tool never needs write credentials. Apply goes through the user's
   existing IaC pipeline. Drift checks need read-only credentials.
 
@@ -544,6 +669,9 @@ and diffs), so CI systems and AI agents can act on the results.
 | The choice of standard proves wrong | IR decouples front end from verifier and translators |
 | AgentCore Policy is new and its semantics or APIs may still change | Pin to documented behavior. Add integration tests that run against a real gateway in CI. Keep that translator isolated behind the target interface |
 | Google's gateway can't condition on the end user or on tool-argument values | The IR carries per-target capability flags. Unsupported conditions fail compilation and are listed per rule in the audit report, never widened. Compensating designs are open question #8 |
+| Keto's depth limit makes access silently wrong. Positive paths are denied; exclusions are dropped (fail-open) | Compute and set `max_read_depth`. Flatten relations used under negation. Diff exhaustively against a live Keto in CI and at drift checks |
+| Dogwood is young (v1.x, about 2 months old, single vendor; its interpreter is "not for production") and could change or stall | Keep temporal rules in a separate, small profile that lowers to plain Cedar. Pin the version. Replay suites detect semantic changes |
+| Caller-chosen session IDs reset temporal limits | Rate and budget forbids count as defence in depth, never as access control, unless the session ID is server-assigned (open question #10) |
 | The targets model principals differently (IAM roles, JWT claims, SPIFFE agent identities) | A principal-mapping layer in the IR, verified so a person's agent never exceeds that person's data access |
 
 ## 13. Open Questions
@@ -591,3 +719,12 @@ and diffs), so CI systems and AI agents can act on the results.
    to (for example SOC 2 CC6, ISO 27001 A.5.15/A.8.3, NIST 800-53 AC)?
    Should it be signed (for example with Sigstore/in-toto attestations)?
    Is it HTML/PDF for humans plus JSON for machines?
+10. **AgentCore temporal session IDs:** Can the gateway assign the
+    session ID or bind it to the authenticated principal, so that
+    temporal caps can be treated as controls? Or do temporal forbids
+    stay defence in depth only?
+11. **Keto relationship ownership:** Does the tool generate all tuples
+    (the snapshot is the source of truth), or do applications write
+    relationships while the tool owns only the namespaces? The latter
+    moves materialisation and flattening into a runtime sync, and the
+    verifier must re-run on the live tuples.

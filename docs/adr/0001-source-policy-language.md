@@ -1,6 +1,7 @@
 ---
 status: accepted
 date: 2026-12-11
+revised: 2026-12-12 (revision 1: Dogwood temporal profile, ReBAC, Ory Keto target)
 decision-makers: Kevin Brockhoff
 ---
 
@@ -11,15 +12,20 @@ decision-makers: Kevin Brockhoff
 The tooling described in [intent.md](../../intent.md) needs one policy
 language as the reviewed source of truth for fine-grained authorization.
 That language is linted, formally verified to have no access holes, and
-translated to three initial targets:
+translated to three initial targets, plus a fourth added in revision 1:
 
 1. AWS Lake Formation (LF-Tags, tag-expression grants, data cells
    filters) and IAM roles
 2. Amazon Bedrock AgentCore Policy (Cedar) on AgentCore Gateway
 3. Google Cloud Gemini Enterprise Agent Platform: IAM Unified Access
    Policies (CEL conditions) and authz policies on Agent Gateway
+4. *(Revision 1)* Ory Keto: a Zanzibar-style relationship-based (ReBAC)
+   engine, using OPL namespaces and relation tuples
 
-Which language should it be?
+Which language should it be? Revision 1 also asks two more questions:
+- Can the language express Zanzibar-style ReBAC?
+- Can it carry the temporal (session-history) conditions that
+  AgentCore enforces through Dogwood?
 
 The choice drives the verifier design (intent G3, which prefers formal
 proof), the shape of the generated audit report (G3b), and how much
@@ -184,7 +190,9 @@ with a stricter bound. See the cross-cutting findings.
 ## Decision Outcome
 
 **Accepted (2026-12-11): Cedar is the source policy language**, behind a
-language-neutral IR.
+language-neutral IR. **Revised (2026-12-12):** Cedar, plus a restricted
+Dogwood temporal profile where temporal properties are needed. Ory Keto
+is added as a target. See [Revision 1](#revision-1-2026-12-12).
 
 Rationale:
 
@@ -228,10 +236,134 @@ Rationale:
   - The fixed W7 prompt-set measurement was not run before acceptance.
     The ranking does not depend on W7 (see Sensitivity).
 
+## Revision 1 (2026-12-12)
+
+### Trigger
+
+The project owner asked for three changes:
+
+1. Use **Cedar + Dogwood** where temporal properties are needed.
+2. Verify that the standard supports **Zanzibar-style ReBAC**.
+3. Add **Ory Keto** as a translation target.
+
+The original evaluation did not cover any of these. The original matrix
+above is kept as it was scored.
+
+### Evidence
+
+There are two new reproducible spikes (both `run.sh` exit 0) and two
+desk-research documents.
+
+| Question | Evidence | Result |
+|---|---|---|
+| Can Cedar express Zanzibar ReBAC? | [spikes/policy-language/rebac-keto](../../spikes/policy-language/rebac-keto/findings.md), [docs/research/ory-keto.md](../research/ory-keto.md) §4 | **Yes, with a defined encoding.** Every rewrite is covered: union, intersection, exclusion, computed userset, tuple-to-userset (one hop as an attribute path; recursive as data-side `Userset in Userset` edges), nested groups, wildcard. 23/23 expected decisions. RB1–RB7 proved by SymCC for **all** acyclic relationship graphs (under 0.5 s). Source defects S1 and S2 are refuted with synthesised counterexample graphs. **Limit:** recursive rewrites that use `&&` or `!` cannot be written exactly. That matters for importing Zanzibar models, not for Cedar → Keto |
+| Can Cedar be translated to Keto? | same spike | **Yes, for the relationship fragment.** Entity-attribute conditions are materialised for a snapshot. `context` and temporal conditions are folded to the stricter constant and reported. I6 is **proved** on a Cedar model of the generated OPL. It is also **exhaustive against a real Keto v26.2.0**: 288 requests, 0 holes, 7 reported gaps. Translator defects K1–K3 are caught by both checks. **K4 is caught only by the live diff** (see hazards) |
+| Can Dogwood temporal rules join the source? | [spikes/policy-language/dogwood](../../spikes/policy-language/dogwood/findings.md), [docs/research/dogwood.md](../research/dogwood.md) | **Yes, in a restricted profile.** `dogwood lower` emits plain Cedar with a free `Bool` slot per temporal block, and the Lean proof covers the lowering. SymCC proves D1–D4 for **every** history. The fail-closed folding for targets without temporal support is **proved** sound, and the opposite folding is refuted. 24/24 replayed verdicts match |
+
+### New criteria (Cedar only, not re-weighted)
+
+| ID | Criterion | Cedar score | Basis |
+|---|---|---|---|
+| W2d | Translation fit to Ory Keto | 4 | One-to-one for relationships, plus proof and live diff. Attribute conditions need materialisation, and depth hazards need engineering |
+| W10 | Temporal (session-history) conditions | 3 (with Dogwood) | Lowering proved in Lean and analysable by SymCC. Trace properties are not provable today. Dogwood is AWS-owned, about 2 months old, outside cedar-policy and CNCF, and its interpreter is "not intended for production use" |
+
+**Does the ranking still hold?** This is a desk assessment; the other
+candidates were not spiked for ReBAC, Keto or temporal rules.
+
+- **None of them does better on the new requirements:**
+  - **XACML/ALFA** has no native hierarchy traversal (it needs PIP
+    lookups) and no temporal history.
+  - **Cerbos** has no relationship traversal and no temporal history.
+  - **OPA/Rego** can traverse graphs with `graph.reachable`, but only
+    outside any analyzable subset. It has temporal history only through
+    external data.
+- **OpenFGA** is ReBAC-native but was excluded at GATE-2, which has not
+  changed.
+- **Cedar** has the transitive `in`, which SymCC covers, so it is the
+  most natural ReBAC fit on the shortlist. Dogwood is the only temporal
+  extension with a formal spec and a Cedar lowering.
+
+So the revision strengthens the decision rather than reopening it.
+
+### Revised decision
+
+1. **The source language is Cedar.** A Dogwood temporal profile is
+   allowed only in agent-plane rules:
+   - **Allowed:** `when temporal { … }` with `formerly`, `since`, and
+     `count`/`sum` where `tp(t)` is scoped inside the operator.
+   - **Not allowed:** `unless temporal`, negated temporal blocks,
+     `previous`, macros, guardrail blocks, and AgentCore output effects.
+     Guardrails and output effects stay deployment-side extras outside
+     the verified model, as before (intent §5).
+   - **Limits:** the AgentCore quotas apply (at most 3 operators per
+     policy, 20 temporal policies per engine, and a 24 h window).
+   - **Files:** the profile lives in `.dw` files. Rules without temporal
+     conditions stay plain `.cedar`.
+2. **ReBAC is a supported source pattern.** It uses `Userset` entities
+   and hierarchy edges. The IR gains userset relations, declared
+   derivation rules for recursive tuple-to-userset (so the edges are
+   generated, not hand-written), and leaf polarity.
+3. **Ory Keto is the fourth target.** The pipeline: OPL plus tuples, then
+   strict mode, then a computed `max_read_depth`, then flattening of
+   relations used under negation. Then I6 is checked twice: proved on the
+   Cedar model, and diffed exhaustively against a live Keto.
+4. **A general translation rule for all targets.** Any condition a target
+   cannot evaluate (context, temporal, numeric bounds and so on) is
+   folded to the constant that makes the target stricter, and reported.
+   That is false for a positive leaf in a permit and true for a positive
+   leaf in a forbid. The Dogwood spike proved this folding sound.
+
+### New hazards and consequences
+
+- **Keto v26.2.0 fails OPEN under negation when depth runs out.**
+  Observed: a user banned through a 6-deep group chain is allowed at the
+  default `max_read_depth` of 5. The default depth also silently denies
+  any path deeper than one group hop (51 of the 86 translatable allowed
+  requests in the spike).
+  - Mitigations: flatten negated relations, compute the depth, and run
+    the live diff in CI and drift checks.
+  - The model proof alone misses this (translator defect K4).
+- **Keto operational gaps:**
+  - An invalid OPL file still lets the server start, and every check
+    then returns 404.
+  - Without strict mode, tuples written on permit names are honoured.
+  - There is no wildcard subject, no caveats, and no snaptokens.
+  - The write API is unauthenticated.
+
+  Each of these becomes a hole class in intent §8d.
+- **Materialised forbids fail open when stale.** That is, an
+  attribute-based exception compiled into tuples. Drift detection must
+  re-check them whenever relationship or attribute data changes.
+- **Temporal caps are bypassable through the caller-chosen session ID**,
+  which AgentCore documents and replay confirmed. A history-monotone
+  forbid (a rate limit or budget) is therefore defence in depth, not
+  access control, unless the session ID is assigned by the server.
+  - The lint flags these rules (`DW-SESSION-1`).
+  - A permit prerequisite (`DW-SESSION-0`) fails closed on reset.
+- **Silent `tp(t)` scoping.** `formerly within W X && tp(t)` validates
+  but means something different. Lint rule `DW-TP-1` catches it, and so
+  does replay.
+- **Assurance for temporal rules:**
+  - "Proved modulo history" for single-request properties, using SymCC
+    with free slots.
+  - "Tested" for trace properties, using Dogwood replay.
+  - A bounded-trace SMT encoding is future work.
+- **Toolchain.** The `dogwood-cli` 1.2.1 Rust crate is added. It pins
+  Cedar 4.14 while we use 4.15. Pin both and watch for skew.
+- **IaC.** Dogwood definitions need CloudFormation or CDK, because the
+  Terraform AWS provider cannot express them (unchanged from the
+  AgentCore research).
+- **Reversibility.** This is unchanged. The temporal profile lowers to
+  plain Cedar, and Keto is one more pluggable target (G8).
+
 ## More Information
 
 - Intent: [intent.md](../../intent.md) §6 and open question #1
 - Research: [AgentCore Policy](../research/agentcore-policy.md),
-  [Google Agent Gateway](../research/gcp-agent-gateway.md)
+  [Google Agent Gateway](../research/gcp-agent-gateway.md),
+  [Ory Keto and Cedar ReBAC](../research/ory-keto.md),
+  [Dogwood](../research/dogwood.md)
 - Spike inputs: [spikes/policy-language/inputs/](../../spikes/policy-language/inputs/)
+- Revision 1 spikes: [rebac-keto](../../spikes/policy-language/rebac-keto/),
+  [dogwood](../../spikes/policy-language/dogwood/)
 - Tracking: beads epic `authztools-n1f`

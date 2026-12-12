@@ -1,0 +1,291 @@
+[
+ {
+  "user": "alice",
+  "action": "view",
+  "resource": "Document::spec",
+  "context": {},
+  "expected": "allow",
+  "actual": "allow",
+  "policies": [
+   "R1.view"
+  ],
+  "pass": true,
+  "why": "owner of root, inherited root>eng>design>spec (recursive TTU)"
+ },
+ {
+  "user": "alice",
+  "action": "share",
+  "resource": "Document::notes",
+  "context": {},
+  "expected": "allow",
+  "actual": "allow",
+  "policies": [
+   "R3.share"
+  ],
+  "pass": true,
+  "why": "owner inherited 4 levels"
+ },
+ {
+  "user": "bob",
+  "action": "delete",
+  "resource": "Document::spec",
+  "context": {},
+  "expected": "allow",
+  "actual": "allow",
+  "policies": [
+   "R4.delete"
+  ],
+  "pass": true,
+  "why": "owner AND editor of folder design (eng editors inherited)"
+ },
+ {
+  "user": "dave",
+  "action": "delete",
+  "resource": "Document::budget",
+  "context": {},
+  "expected": "deny",
+  "actual": "deny",
+  "policies": [],
+  "pass": true,
+  "why": "owner but not editor of folder root (intersection)"
+ },
+ {
+  "user": "alice",
+  "action": "delete",
+  "resource": "Document::roadmap",
+  "context": {},
+  "expected": "deny",
+  "actual": "deny",
+  "policies": [],
+  "pass": true,
+  "why": "TTU names the editor RELATION; owner of root is not in root#editor"
+ },
+ {
+  "user": "carol",
+  "action": "view",
+  "resource": "Document::notes",
+  "context": {},
+  "expected": "deny",
+  "actual": "deny",
+  "policies": [
+   "R7.banned"
+  ],
+  "pass": true,
+  "why": "banned directly (exclusion)"
+ },
+ {
+  "user": "carol",
+  "action": "edit",
+  "resource": "Document::spec",
+  "context": {},
+  "expected": "allow",
+  "actual": "allow",
+  "policies": [
+   "R2.edit"
+  ],
+  "pass": true,
+  "why": "eng#members editor on folder eng, inherited"
+ },
+ {
+  "user": "mallory",
+  "action": "view",
+  "resource": "Document::notes",
+  "context": {},
+  "expected": "deny",
+  "actual": "deny",
+  "policies": [
+   "R7.banned"
+  ],
+  "pass": true,
+  "why": "banned via q5>q4>q3>q2>q1>q0 nested groups"
+ },
+ {
+  "user": "mallory",
+  "action": "view",
+  "resource": "Document::spec",
+  "context": {},
+  "expected": "allow",
+  "actual": "allow",
+  "policies": [
+   "R1.view"
+  ],
+  "pass": true,
+  "why": "all-staff viewer on root, inherited"
+ },
+ {
+  "user": "mallory",
+  "action": "view",
+  "resource": "Folder::drafts",
+  "context": {},
+  "expected": "allow",
+  "actual": "allow",
+  "policies": [
+   "R1.view"
+  ],
+  "pass": true,
+  "why": "ban on notes does not propagate to its folder"
+ },
+ {
+  "user": "erin",
+  "action": "view",
+  "resource": "Folder::eng",
+  "context": {},
+  "expected": "allow",
+  "actual": "allow",
+  "policies": [
+   "R1.view"
+  ],
+  "pass": true,
+  "why": "direct viewer; folder is internal"
+ },
+ {
+  "user": "erin",
+  "action": "view",
+  "resource": "Document::spec",
+  "context": {},
+  "expected": "deny",
+  "actual": "deny",
+  "policies": [
+   "R8.contractor"
+  ],
+  "pass": true,
+  "why": "contractor on confidential (ABAC forbid)"
+ },
+ {
+  "user": "erin",
+  "action": "edit",
+  "resource": "Document::budget",
+  "context": {},
+  "expected": "deny",
+  "actual": "deny",
+  "policies": [
+   "R8.contractor"
+  ],
+  "pass": true,
+  "why": "sales editor but contractor on confidential"
+ },
+ {
+  "user": "dave",
+  "action": "edit",
+  "resource": "Document::budget",
+  "context": {},
+  "expected": "allow",
+  "actual": "allow",
+  "policies": [
+   "R2.edit"
+  ],
+  "pass": true,
+  "why": "owner"
+ },
+ {
+  "user": "zoe",
+  "action": "view",
+  "resource": "Document::roadmap",
+  "context": {},
+  "expected": "allow",
+  "actual": "allow",
+  "policies": [
+   "R6.public"
+  ],
+  "pass": true,
+  "why": "public (wildcard)"
+ },
+ {
+  "user": "zoe",
+  "action": "view",
+  "resource": "Document::notes",
+  "context": {},
+  "expected": "deny",
+  "actual": "deny",
+  "policies": [],
+  "pass": true,
+  "why": "no relationship"
+ },
+ {
+  "user": "frank",
+  "action": "view",
+  "resource": "Document::spec",
+  "context": {},
+  "expected": "allow",
+  "actual": "allow",
+  "policies": [
+   "R1.view"
+  ],
+  "pass": true,
+  "why": "all-staff viewer via root"
+ },
+ {
+  "user": "frank",
+  "action": "edit",
+  "resource": "Document::spec",
+  "context": {},
+  "expected": "deny",
+  "actual": "deny",
+  "policies": [],
+  "pass": true,
+  "why": "viewer only"
+ },
+ {
+  "user": "frank",
+  "action": "edit",
+  "resource": "Document::roadmap",
+  "context": {},
+  "expected": "deny",
+  "actual": "deny",
+  "policies": [],
+  "pass": true,
+  "why": "public grants view only"
+ },
+ {
+  "user": "bob",
+  "action": "purge",
+  "resource": "Document::notes",
+  "context": {
+   "mfa": true
+  },
+  "expected": "allow",
+  "actual": "allow",
+  "policies": [
+   "R5.purge"
+  ],
+  "pass": true,
+  "why": "owner + MFA"
+ },
+ {
+  "user": "bob",
+  "action": "purge",
+  "resource": "Document::notes",
+  "context": {
+   "mfa": false
+  },
+  "expected": "deny",
+  "actual": "deny",
+  "policies": [],
+  "pass": true,
+  "why": "owner without MFA"
+ },
+ {
+  "user": "alice",
+  "action": "edit",
+  "resource": "Folder::drafts",
+  "context": {},
+  "expected": "allow",
+  "actual": "allow",
+  "policies": [
+   "R2.edit"
+  ],
+  "pass": true,
+  "why": "owner of root inherited"
+ },
+ {
+  "user": "bob",
+  "action": "share",
+  "resource": "Folder::eng",
+  "context": {},
+  "expected": "deny",
+  "actual": "deny",
+  "policies": [],
+  "pass": true,
+  "why": "editor cannot share"
+ }
+]

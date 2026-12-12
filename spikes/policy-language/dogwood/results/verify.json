@@ -1,0 +1,171 @@
+{
+ "lowered_rules": [
+  {
+   "id": "A1.lookup",
+   "effect": "permit",
+   "action": "AgentCore::Action::\"crm___lookup_customer\"",
+   "temporal_slots": []
+  },
+  {
+   "id": "A2.refund.sales",
+   "effect": "permit",
+   "action": "AgentCore::Action::\"crm___issue_refund\"",
+   "temporal_slots": [
+    "policy_1__temporal_0"
+   ]
+  },
+  {
+   "id": "A2.refund.finance",
+   "effect": "permit",
+   "action": "AgentCore::Action::\"crm___issue_refund\"",
+   "temporal_slots": [
+    "policy_2__temporal_0"
+   ]
+  },
+  {
+   "id": "A3.destructive",
+   "effect": "forbid",
+   "action": "AgentCore::Action::\"crm___delete_customer\"",
+   "temporal_slots": []
+  },
+  {
+   "id": "T2.refund.rate",
+   "effect": "forbid",
+   "action": "AgentCore::Action::\"crm___issue_refund\"",
+   "temporal_slots": [
+    "policy_4__temporal_0"
+   ]
+  },
+  {
+   "id": "T3.refund.budget",
+   "effect": "forbid",
+   "action": "AgentCore::Action::\"crm___issue_refund\"",
+   "temporal_slots": [
+    "policy_5__temporal_0"
+   ]
+  }
+ ],
+ "invariants": [
+  {
+   "id": "D1",
+   "property": "no agent can ever call delete_customer (I4), any history",
+   "status": "proved",
+   "seconds": 0.008,
+   "counterexample": null,
+   "raw": "\u2713 Policy set always denies: VERIFIED"
+  },
+  {
+   "id": "D2",
+   "property": "refund amount within the role bound (A2), any history",
+   "status": "proved",
+   "seconds": 0.013,
+   "counterexample": null,
+   "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED"
+  },
+  {
+   "id": "D3",
+   "property": "every allowed refund depends on the T1 lookup prerequisite (modulo history)",
+   "status": "proved",
+   "seconds": 0.011,
+   "counterexample": null,
+   "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED"
+  },
+  {
+   "id": "D4",
+   "property": "every allowed refund has the T2 rate and T3 budget slots false (modulo history)",
+   "status": "proved",
+   "seconds": 0.011,
+   "counterexample": null,
+   "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED"
+  }
+ ],
+ "folding": [
+  {
+   "folding": "fail-closed (permit slot=false, forbid slot=true)",
+   "expected": "proved",
+   "status": "proved",
+   "seconds": 0.008,
+   "counterexample": null,
+   "raw": "\u2713 Policy set 1 implies policy set 2: VERIFIED"
+  },
+  {
+   "folding": "unsound (permit slot=true, forbid slot=false)",
+   "expected": "refuted",
+   "status": "refuted",
+   "seconds": 0.013,
+   "counterexample": "principal: AgentCore::OAuthUser::\"\", action: AgentCore::Action::\"crm___issue_refund\", resource: AgentCore::Gateway::\"\"\ncontext: {input: {amountCents: 1000000, order_id: \"A\"}, policy_1__temporal_0: true, policy_2__temporal_0: true, policy_4__temporal_0: true, policy_5__temporal_0: true, system: {now: datetime(\"1970-01-01\").offset(duration(\"-1ms\"))}}\nentities: [\n  AgentCore::Action::\"crm___delete_customer\" in [AgentCore::Action::\"CallTool\", AgentCore::Action::\"Mcp\"],\n  AgentCore::Action::\"CallTool\" in [AgentCore::Action::\"Mcp\"],\n  AgentCore::Action::\"crm___issue_refund\" in [AgentCore::Action::\"CallTool\", AgentCore::Action::\"Mcp\"],\n  AgentCore::OAuthUser::\"\" {\n    id: \"\",\n  } tags {\n    role: \"finance_analyst\",\n  },\n  AgentCore::Action::\"Mcp\",\n  AgentCore::Action::\"crm___lookup_customer\" in [AgentCore::Action::\"Mcp\", AgentCore::Action::\"CallTool\"],\n  AgentCore::Gateway::\"\",\n]",
+   "raw": "\u2717 Policy set 1 implies policy set 2: DOES NOT HOLD"
+  },
+  {
+   "folding": "fail-closed always denies refund",
+   "status": "proved",
+   "seconds": 0.008,
+   "counterexample": null,
+   "raw": "\u2713 Policy set always denies: VERIFIED"
+  }
+ ],
+ "lint": [
+  {
+   "rule": "A2.refund.sales",
+   "severity": "info",
+   "code": "DW-SESSION-0",
+   "msg": "history-monotone permit prerequisite: a session reset only removes access (fails closed)."
+  },
+  {
+   "rule": "A2.refund.finance",
+   "severity": "info",
+   "code": "DW-SESSION-0",
+   "msg": "history-monotone permit prerequisite: a session reset only removes access (fails closed)."
+  },
+  {
+   "rule": "T2.refund.rate",
+   "severity": "warning",
+   "code": "DW-SESSION-1",
+   "msg": "history-monotone forbid (rate/budget cap): a new caller-chosen session id starts with empty history and lifts it. Not a security control unless the session id is server-assigned; enforce the cap elsewhere too."
+  },
+  {
+   "rule": "T3.refund.budget",
+   "severity": "warning",
+   "code": "DW-SESSION-1",
+   "msg": "history-monotone forbid (rate/budget cap): a new caller-chosen session id starts with empty history and lifts it. Not a security control unless the session id is server-assigned; enforce the cap elsewhere too."
+  }
+ ],
+ "lint_TP1": [
+  {
+   "rule": "A2.refund.sales",
+   "severity": "info",
+   "code": "DW-SESSION-0",
+   "msg": "history-monotone permit prerequisite: a session reset only removes access (fails closed)."
+  },
+  {
+   "rule": "A2.refund.finance",
+   "severity": "info",
+   "code": "DW-SESSION-0",
+   "msg": "history-monotone permit prerequisite: a session reset only removes access (fails closed)."
+  },
+  {
+   "rule": "T2.refund.rate",
+   "severity": "warning",
+   "code": "DW-SESSION-1",
+   "msg": "history-monotone forbid (rate/budget cap): a new caller-chosen session id starts with empty history and lifts it. Not a security control unless the session id is server-assigned; enforce the cap elsewhere too."
+  },
+  {
+   "rule": "T2.refund.rate",
+   "severity": "error",
+   "code": "DW-TP-1",
+   "msg": "`tp(t)` is outside the `formerly` scope: `formerly within W E && tp(t)` parses as `(formerly E) && tp(t)`"
+  },
+  {
+   "rule": "T3.refund.budget",
+   "severity": "warning",
+   "code": "DW-SESSION-1",
+   "msg": "history-monotone forbid (rate/budget cap): a new caller-chosen session id starts with empty history and lifts it. Not a security control unless the session id is server-assigned; enforce the cap elsewhere too."
+  },
+  {
+   "rule": "T3.refund.budget",
+   "severity": "error",
+   "code": "DW-TP-1",
+   "msg": "`tp(t)` is outside the `formerly` scope: `formerly within W E && tp(t)` parses as `(formerly E) && tp(t)`"
+  }
+ ]
+}

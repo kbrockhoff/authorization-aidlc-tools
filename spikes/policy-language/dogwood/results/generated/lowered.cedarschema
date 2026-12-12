@@ -1,0 +1,71 @@
+namespace AgentCore {
+  type DeleteCustomerInput = {
+    customer_id: String
+  };
+
+  type IssueRefundInput = {
+    amountCents: Long,
+    order_id: String
+  };
+
+  type LookupCustomerInput = {
+    customer_id: String
+  };
+
+  type SystemContext = {
+    now: datetime
+  };
+
+  entity Gateway;
+
+  entity OAuthUser = {
+    id: String
+  } tags String;
+
+  action "CallTool" in [Action::"Mcp"] appliesTo {
+    principal: [OAuthUser],
+    resource: [Gateway],
+    context: {
+      system: SystemContext
+    }
+  };
+
+  action "Mcp" appliesTo {
+    principal: [OAuthUser],
+    resource: [Gateway],
+    context: {
+      system: SystemContext
+    }
+  };
+
+  action "crm___delete_customer" in [Action::"CallTool"] appliesTo {
+    principal: [OAuthUser],
+    resource: [Gateway],
+    context: {
+      input: DeleteCustomerInput,
+      system: SystemContext
+    }
+  };
+
+  action "crm___issue_refund" in [Action::"CallTool"] appliesTo {
+    principal: [OAuthUser],
+    resource: [Gateway],
+    context: {
+      input: IssueRefundInput,
+      policy_1__temporal_0: __cedar::Bool,
+      policy_2__temporal_0: __cedar::Bool,
+      policy_4__temporal_0: __cedar::Bool,
+      policy_5__temporal_0: __cedar::Bool,
+      system: SystemContext
+    }
+  };
+
+  action "crm___lookup_customer" in [Action::"CallTool"] appliesTo {
+    principal: [OAuthUser],
+    resource: [Gateway],
+    context: {
+      input: LookupCustomerInput,
+      system: SystemContext
+    }
+  };
+}

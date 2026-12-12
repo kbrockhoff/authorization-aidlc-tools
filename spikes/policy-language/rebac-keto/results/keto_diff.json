@@ -1,0 +1,79 @@
+{
+ "out": "out",
+ "requests": 288,
+ "soundness_violations": [],
+ "completeness_gaps": [
+  {
+   "user": "alice",
+   "action": "purge",
+   "resource": "Document:budget",
+   "context": {
+    "mfa": true
+   },
+   "cedar": "allow",
+   "keto": "deny"
+  },
+  {
+   "user": "alice",
+   "action": "purge",
+   "resource": "Document:notes",
+   "context": {
+    "mfa": true
+   },
+   "cedar": "allow",
+   "keto": "deny"
+  },
+  {
+   "user": "alice",
+   "action": "purge",
+   "resource": "Document:roadmap",
+   "context": {
+    "mfa": true
+   },
+   "cedar": "allow",
+   "keto": "deny"
+  },
+  {
+   "user": "alice",
+   "action": "purge",
+   "resource": "Document:spec",
+   "context": {
+    "mfa": true
+   },
+   "cedar": "allow",
+   "keto": "deny"
+  },
+  {
+   "user": "bob",
+   "action": "purge",
+   "resource": "Document:notes",
+   "context": {
+    "mfa": true
+   },
+   "cedar": "allow",
+   "keto": "deny"
+  },
+  {
+   "user": "bob",
+   "action": "purge",
+   "resource": "Document:spec",
+   "context": {
+    "mfa": true
+   },
+   "cedar": "allow",
+   "keto": "deny"
+  },
+  {
+   "user": "dave",
+   "action": "purge",
+   "resource": "Document:budget",
+   "context": {
+    "mfa": true
+   },
+   "cedar": "allow",
+   "keto": "deny"
+  }
+ ],
+ "errors": [],
+ "assurance": "exhaustive (snapshot)"
+}

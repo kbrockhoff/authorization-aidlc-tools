@@ -1,0 +1,59 @@
+// SEEDED DEFECT TP1: `tp(t)` outside the `formerly` scope in T2/T3 (precedence).
+// Validates and lowers identically, but the rate limit trips on the 6th attempt, not the 4th.
+// Cedar + Dogwood source for the agent plane of the reference scenario.
+// Plain Cedar rules (A1-A3) plus three temporal rules (T1-T3).
+
+// A1 - lookup (data-plane restatement of P1/P6 elided: sales or finance employees)
+@id("A1.lookup")
+permit (principal, action == AgentCore::Action::"crm___lookup_customer", resource)
+when {
+  principal.hasTag("role") &&
+  ["sales_analyst_us", "sales_analyst_eu", "finance_analyst"].contains(principal.getTag("role"))
+};
+
+// A2 + T1 - refund within the per-role bound, and only after the customer was
+// looked up successfully in this session within the last hour (prerequisite).
+@id("A2.refund.sales")
+permit (principal, action == AgentCore::Action::"crm___issue_refund", resource)
+when {
+  principal.hasTag("role") &&
+  ["sales_analyst_us", "sales_analyst_eu"].contains(principal.getTag("role")) &&
+  context.input.amountCents >= 0 && context.input.amountCents <= 50000
+}
+when temporal {
+  formerly within 1h AgentCore::Action::"crm___lookup_customer"::response{}
+};
+
+@id("A2.refund.finance")
+permit (principal, action == AgentCore::Action::"crm___issue_refund", resource)
+when {
+  principal.hasTag("role") && principal.getTag("role") == "finance_analyst" &&
+  context.input.amountCents >= 0 && context.input.amountCents <= 1000000
+}
+when temporal {
+  formerly within 1h AgentCore::Action::"crm___lookup_customer"::response{}
+};
+
+// A3 - destructive tool denied for everyone.
+@id("A3.destructive")
+forbid (principal, action == AgentCore::Action::"crm___delete_customer", resource);
+
+// T2 - rate limit: at most 3 refund attempts in any 5 minutes (the current one counts).
+@id("T2.refund.rate")
+forbid (principal, action == AgentCore::Action::"crm___issue_refund", resource)
+when temporal {
+  exists (n: Long).
+    (count for (t: Timepoint).
+       where (formerly within 5m AgentCore::Action::"crm___issue_refund"::request{} && tp(t))) == n
+    && n > 3
+};
+
+// T3 - budget: refunds requested in the last 24h may not total more than USD 10,000.
+@id("T3.refund.budget")
+forbid (principal, action == AgentCore::Action::"crm___issue_refund", resource)
+when temporal {
+  exists (total: Long).
+    (sum amt for (amt: Long), (t: Timepoint).
+       where (formerly within 24h AgentCore::Action::"crm___issue_refund"::request{ input.amountCents: amt } && tp(t))) == total
+    && total > 1000000
+};
