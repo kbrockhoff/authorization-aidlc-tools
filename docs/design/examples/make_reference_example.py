@@ -128,8 +128,8 @@ ASSUMPTIONS = [
      {"status": "partially-validated", "method": "expected-decision cases D-001, D-002, D-003 and D-010 compare the residual to the expected SQL filter"}),
     ("T-PRINCIPAL", "platform-model", "The agent acts as the end user: AgentCore OAuthUser JWT claims become principal tags as encoded in agentcore_plus_assumptions.cedar.", "aws-agentcore", "results/generated/agentcore_plus_assumptions.cedar",
      {"status": "unvalidated", "method": "differential test against a live gateway (planned)"}),
-    ("T-DECIMAL", "platform-model", "AgentCore converts JSON numbers in context.input to Cedar decimal exactly, with no truncation or rounding beyond 4 places. If it truncates, amount <= 10000.0 admits 10000.00009.", "aws-agentcore", None,
-     {"status": "unvalidated", "reference": "beads authztools-hl5"}),
+    ("T-DECIMAL", "platform-model", "Refund amounts reaching AgentCore carry at most 4 decimal places. AgentCore rounds a JSON number half-to-even to 4 places for the policy but passes the unrounded value to the tool (measured 2026-12-12). The spike translator emits A2's bounds exactly, so I6 holds for the value the tool receives only under this assumption.", "aws-agentcore", None,
+     {"status": "unvalidated", "method": "conversion measured on a live gateway; input precision is not enforced anywhere", "reference": "spikes/platform-probes/agentcore-decimal/README.md"}),
     ("T-TOOLMAP", "hand-maintained-map", "The tool -> data dependency map (TouchesConfidential group, A1 @depends_on sales.customers:read) is maintained by hand.", None, "policy/policies.cedar",
      {"status": "unvalidated"}),
     ("T-OPENSET", "encoding", "I4 covers tools added later by including sentinel 'future' tool actions, together with lint L3 (permits name tools literally).", None, None,
@@ -372,6 +372,11 @@ def findings(rules):
         out.append({"id": f"F-untranslatable-{u['rule']}", "rule_id": "translate/untranslatable", "level": "warning",
                     "message": f"{u['rule']} is not enforced on gcp-agent-gateway: {u['reason']}",
                     "location": loc[u["rule"]], "target": "gcp-agent-gateway", "hole_class": "8c.16"})
+    for rule in ("A2.sales", "A2.finance"):
+        out.append({"id": f"F-numeric-bound-{rule}", "rule_id": "agentcore/numeric-bound-not-tightened", "level": "warning",
+                    "message": f"{rule}: the AgentCore policy compares context.input.amount with lessThanOrEqual; AgentCore rounds the argument to 4 places but the tool receives the unrounded value, so amounts up to the bound + 0.00005 reach the tool. Emit lessThan, or declare 4-place inputs (assumption T-DECIMAL).",
+                    "location": {"path": rel(f"targets/agentcore/policies/{rule}.cedar"), "start_line": 1},
+                    "target": "aws-agentcore", "hole_class": "8b.11"})
     out.append({"id": "F-assurance-I6.gcp-agent-gateway", "rule_id": "verify/insufficient-assurance", "level": "error",
                 "message": "I6.gcp-agent-gateway reached exhaustive assurance; proof is required.",
                 "target": "gcp-agent-gateway", "property": "I6.gcp-agent-gateway"})

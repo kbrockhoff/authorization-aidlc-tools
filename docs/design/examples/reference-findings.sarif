@@ -9,6 +9,9 @@
           "version": "example",
           "rules": [
             {
+              "id": "agentcore/numeric-bound-not-tightened"
+            },
+            {
               "id": "translate/untranslatable"
             },
             {
@@ -205,6 +208,58 @@
                 "region": {
                   "startLine": 153,
                   "endLine": 155
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "agentcore/numeric-bound-not-tightened",
+          "level": "warning",
+          "message": {
+            "text": "A2.sales: the AgentCore policy compares context.input.amount with lessThanOrEqual; AgentCore rounds the argument to 4 places but the tool receives the unrounded value, so amounts up to the bound + 0.00005 reach the tool. Emit lessThan, or declare 4-place inputs (assumption T-DECIMAL)."
+          },
+          "partialFingerprints": {
+            "findingId/v1": "F-numeric-bound-A2.sales"
+          },
+          "properties": {
+            "hole_class": "8b.11",
+            "target": "aws-agentcore"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "spikes/policy-language/cedar/targets/agentcore/policies/A2.sales.cedar"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "agentcore/numeric-bound-not-tightened",
+          "level": "warning",
+          "message": {
+            "text": "A2.finance: the AgentCore policy compares context.input.amount with lessThanOrEqual; AgentCore rounds the argument to 4 places but the tool receives the unrounded value, so amounts up to the bound + 0.00005 reach the tool. Emit lessThan, or declare 4-place inputs (assumption T-DECIMAL)."
+          },
+          "partialFingerprints": {
+            "findingId/v1": "F-numeric-bound-A2.finance"
+          },
+          "properties": {
+            "hole_class": "8b.11",
+            "target": "aws-agentcore"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "spikes/policy-language/cedar/targets/agentcore/policies/A2.finance.cedar"
+                },
+                "region": {
+                  "startLine": 1
                 }
               }
             }

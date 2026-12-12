@@ -334,7 +334,7 @@ Policy in AgentCore has been GA since 2026-03-03.
 | Subject attribute / role | `AgentCore::OAuthUser`: `sub` becomes the ID, and every other JWT claim (including `iss`) becomes a **string** tag (`principal.getTag("role")`). Numbers and booleans are stringified, arrays and objects are JSON-encoded, nested paths can't be addressed, and null claims produce no tag. `AgentCore::IamEntity` has `id` (role ARN without session) and no tags. No custom attributes or new entity types |
 | Action | Gateway tool, `AgentCore::Action::"<Target>___<tool>"`. No wildcards in action names |
 | Resource | `AgentCore::Gateway::"<gateway ARN>"`. A specific action must be paired with `resource ==` a gateway ARN; an unconstrained action needs `resource is AgentCore::Gateway`, which spans **every gateway attached to the engine**. The data the tool reaches is outside the gateway's view, so it must be governed by the matching data-plane policy (7a) |
-| Condition on request data | `when { context.input.<param> … }` only. JSON `number` becomes Cedar `decimal` (max 4 places, no floats). No regex, only `like`. Optional parameters must be guarded with `has` or creation fails |
+| Condition on request data | `when { context.input.<param> … }` only. JSON `number` becomes Cedar `decimal`: parsed as a double and rounded half-to-even to 4 places, while the tool receives the unrounded value (measured; `spikes/platform-probes/agentcore-decimal/`). Numeric bounds are therefore tightened by leaf polarity. No regex, only `like`. Optional parameters must be guarded with `has` or creation fails |
 | Permit / deny | Cedar `permit` / `forbid`, one statement per policy. Default deny, forbid overrides permit, and an engine with no policies denies everything. This matches source semantics natively, unlike LF. `tools/list` is filtered to permitted tools |
 | Non-standard extensions | Dogwood: `when guardrails` (non-deterministic) and `when temporal` (scoped to a caller-chosen session) conditions, plus output effects (`suppressOutput`, `interruptOutput`, `redactOutput`, `redactInput`). Not used by the MVP translator |
 | Rollout safety | **Two levels.** Engine attachment `mode` is `LOG_ONLY` or `ENFORCE`; engine-level LOG_ONLY lets every call through. Each policy also has `enforcementMode` `ACTIVE` or `LOG_ONLY`, and a LOG_ONLY policy never affects decisions. One engine per gateway; one engine may serve many gateways |
@@ -447,6 +447,10 @@ At minimum, beyond the logic checks on the source policy.
    - guardrail-gated permits, which are non-deterministic.
 10. Gateway execution-role misconfiguration. For example, a missing
     `GetPolicyEngine` permission makes LOG_ONLY fail silently.
+11. Numeric argument bounds emitted without the polarity tightening
+    (for example `amount <= 500.0` in a permit). AgentCore rounds the
+    argument to 4 places but passes the unrounded value to the tool, so
+    such a permit admits amounts up to 500.00005.
 
 ### 8c. Gemini Enterprise Agent Platform / Agent Gateway
 

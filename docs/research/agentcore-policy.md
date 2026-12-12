@@ -112,7 +112,7 @@ Source: `DG`example-policies-action-resource.html, `DG`policy-scope.html.
   | `string` | String |
   | `integer` | Long |
   | `boolean` | Bool |
-  | `number` | **decimal** (truncated, at most 4 decimal places) |
+  | `number` | **decimal**, at most 4 places. The docs say "truncated"; a live probe shows the value is parsed as a double and **rounded half-to-even** (§3.5) |
   | `object` | Record (honours `required`) |
   | `array` | Set (order lost) |
   | `null` | a unique Entity type per null |
@@ -120,6 +120,29 @@ Source: `DG`example-policies-action-resource.html, `DG`policy-scope.html.
 - An optional (non-`required`) parameter **must** be guarded with `has`. Otherwise creation fails with `unable to guarantee safety of access to optional attribute` (`DG`example-policies-action-resource.html).
 - Records nest to at most 64 levels. Deeper input is rejected at runtime (`DG`example-policies-action-resource.html).
 - Conditions cannot read strings inside a `Set<Record>`, e.g. chat `messages`. That needs a guardrail with a JSONPath (`DG`example-policies-action-resource.html).
+
+### 3.5 Number conversion, measured on a live gateway (2026-12-12)
+
+Probe and raw results: [`spikes/platform-probes/agentcore-decimal/`](../../spikes/platform-probes/agentcore-decimal/README.md) (`authztools-hl5`).
+
+- A JSON `number` is parsed as an IEEE-754 double, then **rounded to 4
+  places, half to even** (like Java's
+  `new BigDecimal(double).setScale(4, HALF_EVEN)`). It is not truncated
+  and not rejected.
+  - `10000.00009 <= 10000.0` is denied.
+  - `10000.00004999 <= 10000.0` is allowed.
+  - `0.03125` becomes `0.0312`, and `0.09375` becomes `0.0938`.
+- **The tool receives the unrounded value.** A permit `amount <= B`
+  therefore lets calls with amounts up to `B + 0.00005` reach the tool.
+- Values outside the `decimal` range fail closed ("Policy Evaluation
+  Internal Failure"). So does the wrong JSON type for a `number`
+  parameter ("Value does not match expected type"). Underflow becomes 0.
+- **Translator rule:** emit numeric comparisons according to the leaf's
+  polarity. In a `permit`, under-approximate: `x <= c` becomes `q < c`,
+  and `x == c` is folded to false. In a `forbid`, over-approximate:
+  `x < c` becomes `q <= c`. Comparisons beyond |c| ≥ 2^39 are rejected.
+  An opt-in, per-parameter "at most 4 decimal places" assumption allows
+  exact comparisons. The full table is in the probe README.
 
 ## 4. Cedar features rejected or restricted
 
