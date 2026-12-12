@@ -126,3 +126,41 @@ bd prime                # Refresh Beads context
 
 **Architecture in one line:** issues live in a local Dolt DB; sync uses `refs/dolt/data` on your git remote; `.beads/issues.jsonl` is a passive export. See https://github.com/gastownhall/beads/blob/main/docs/core-concepts/sync-concepts.md for details and anti-patterns.
 <!-- END BEADS CODEX SETUP -->
+
+## Build & Test
+
+Python 3.13+, managed with `uv` (ADR-0003). The external analysis tools
+are pinned and installed project-locally into `.tools/` (git-ignored):
+
+```bash
+tools/install-toolchain      # cedar 4.15.0 (analyze,experimental), cvc5 1.3.1, dogwood 1.2.1; needs cargo
+uv sync                      # Python deps from uv.lock
+uv run ruff check . && uv run ruff format --check .
+uv run pyright               # strict mode
+uv run pytest                # tests marked `toolchain` skip if .tools/ is missing
+uv run pytest -m toolchain   # only the tests that run the real binaries
+uv run authztools toolchain  # check pins; print versions and sha256 digests
+```
+
+CI sets `AUTHZTOOLS_REQUIRE_TOOLCHAIN=1`, so missing binaries fail instead
+of skipping. After a deliberate pin upgrade, update both
+`tools/install-toolchain` and `src/authztools/toolchain/pins.py`, run
+`uv run python tests/regenerate_golden.py`, and review the `result`/`argv`
+diffs in `tests/golden/`.
+
+## Architecture Overview
+
+`src/authztools/`: `ir` (from Cedar's JSON AST), `lint`, `verify` (SymCC
+invariants), `translate/{lakeformation,agentcore,google,keto}`, `report`
+(audit report), `cli`. `toolchain` is the **only** module that runs
+`cedar`, `cvc5` or `dogwood`. It checks versions at startup, returns
+typed results, and fails closed: unrecognised output is `error`, never a
+pass. `cedar symcc` exits 0 on DOES NOT HOLD, so results are classified
+by output. `spikes/` is evidence only; production code never imports it.
+
+## Conventions & Patterns
+
+- No subprocess calls outside `authztools.toolchain`. A new tool
+  invocation gets a parser plus a golden case in `tests/golden_cases.py`.
+- Test fixtures live in `tests/fixtures/` (copies of the spike reference
+  policy), not in `spikes/`.
