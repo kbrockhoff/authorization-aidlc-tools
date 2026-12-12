@@ -63,7 +63,8 @@ policy (*.cedar, *.dw) ──► lint ──► verify (SymCC proofs, counterexa
 | Dogwood temporal-profile lint (`authztools lint dogwood`) | **Working** | `src/authztools/lint/dogwood/` |
 | IR: rule conditions with leaf polarity and fail-closed folding; ReBAC userset rewrites and derived edges (`authztools lint rebac`) | **Working** | `src/authztools/ir/` |
 | Cedar lint, `verify` command, audit report | Planned | `src/authztools/{lint,verify,report}/` |
-| Lake Formation, AgentCore, Google Agent Gateway translators | Planned (spike prototypes exist) | `spikes/policy-language/cedar/targets/` |
+| AgentCore: rounding-safe number bounds (`authztools lint agentcore-bounds`) and a weekly live probe | **Working** | `src/authztools/translate/agentcore/bounds.py`, `tools/probes/` |
+| Lake Formation, AgentCore (full output), Google Agent Gateway translators | Planned (spike prototypes exist) | `spikes/policy-language/cedar/targets/` |
 
 Work is tracked with [beads](https://github.com/gastownhall/beads):
 `bd ready` lists what is available.
@@ -295,6 +296,25 @@ Lint rejects:
 
 `tests/fixtures/rebac-derived/` is a complete example.
 
+### AgentCore number bounds
+
+AgentCore rounds a JSON `number` tool argument to 4 places for the policy
+but passes the unrounded value to the tool. So `amount <= 500.0` in a
+permit lets the tool receive up to 500.00005. Bounds on number arguments
+must therefore be emitted rounding-safe: a permit gets `lessThan` instead
+of `lessThanOrEqual`. Exactly 500 is then denied, which is reported as a
+completeness gap. Lint an AgentCore policy set for unsafe bounds (hole
+class 8b.11):
+
+```bash
+uv run authztools lint agentcore-bounds policies.cedar [--exact amount]
+```
+
+`--exact PARAM` declares that a parameter never carries more than 4
+decimal places. Its bounds are then kept exact, and that declaration is
+a trust-base assumption. The behaviour is re-measured weekly on a live
+gateway; see [`tools/probes/`](tools/probes/README.md).
+
 ### Replay a counterexample
 
 When a proof fails, SymCC returns a counterexample. Before it is
@@ -321,7 +341,7 @@ exits 0 only if the recorded violation still reproduces.
 | Code | Meaning |
 |---|---|
 | 0 | success |
-| 1 | the soundness proof did not pass; the live diff found a hole, error or unexplained gap; drift fails open; `check-config` has findings; `explain` did not reproduce the counterexample; or lint found an error |
+| 1 | the soundness proof did not pass; the live diff found a hole, error or unexplained gap; drift fails open; `check-config` has findings; `explain` did not reproduce the counterexample; or lint found an error (including `lint agentcore-bounds`) |
 | 2 | translation or apply refused as unsafe or unsupported; nothing written |
 | 3 | toolchain missing, or a tool's version or features do not match the pin |
 

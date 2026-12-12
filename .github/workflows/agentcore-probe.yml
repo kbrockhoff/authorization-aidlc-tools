@@ -1,0 +1,71 @@
+name: AgentCore number-conversion probe
+
+# Re-measures, on a live AgentCore gateway, how JSON number and integer tool
+# arguments reach Cedar (rounding to 4 places, half-even on the double; the
+# tool sees the unrounded value). The translator's rounding-safe bounds
+# (authztools-c52) depend on it, so any decision change fails this job.
+#
+# Credentials: GitHub OIDC -> the IAM role in the `development` environment
+# secret AWS_ROLE_ARN (a sandbox account). Every resource is ephemeral,
+# named with the run id, and torn down even when the probe fails.
+
+on:
+  schedule:
+    - cron: "17 6 * * 1" # weekly, Monday 06:17 UTC
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - tools/probes/**
+      - src/authztools/translate/agentcore/**
+      - .github/workflows/agentcore-probe.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agentcore-probe
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    # Fork PRs get no OIDC token or environment secrets.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: development
+    permissions:
+      contents: read
+      id-token: write # OIDC for aws-actions/configure-aws-credentials
+    env:
+      AWS_REGION: us-east-1
+      PROBE_RUN_ID: gh${{ github.run_id }}${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          role-session-name: authztools-agentcore-probe
+          aws-region: us-east-1
+
+      - name: Sync
+        run: uv sync --locked
+
+      - name: Probe (setup, probe, compare with recorded decisions, teardown)
+        run: uv run python tools/probes/agentcore_numbers.py run
+
+      - name: Teardown (retry if anything is left)
+        if: always()
+        run: uv run python tools/probes/agentcore_numbers.py teardown
+
+      - name: Keep results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: agentcore-probe-results
+          path: .probe-state/
+          if-no-files-found: ignore

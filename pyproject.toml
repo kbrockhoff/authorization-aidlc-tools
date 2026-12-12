@@ -73,6 +73,8 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "PLR0915"]
+# Live AWS probe scripts: long boto3 calls and linear setup/teardown sequences.
+"tools/probes/**" = ["E501", "PLR0915", "UP031"]
 
 [tool.pyright]
 include = ["src", "tests"]

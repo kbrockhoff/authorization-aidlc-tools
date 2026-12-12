@@ -244,6 +244,24 @@ def _lint_rebac(args: argparse.Namespace) -> int:
     return 0
 
 
+def _lint_agentcore_bounds(args: argparse.Namespace) -> int:
+    from authztools.translate.agentcore.bounds import BoundsError, lint_bounds  # noqa: PLC0415
+
+    tc = Toolchain.discover()
+    errors = 0
+    for path in args.files:
+        try:
+            findings = lint_bounds(tc.cedar.translate_policy(path), args.exact or [])
+        except BoundsError as e:
+            print(f"{path}: error AC-BOUND-2: {e}")
+            errors += 1
+            continue
+        for f in findings:
+            print(f"{path}: error {f.code} [{f.rule}]: {f.message}")
+        errors += len(findings)
+    return EXIT_UNSOUND if errors else 0
+
+
 def _add_source_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--schema", type=Path, required=True)
     p.add_argument("--policies", type=Path, required=True)
@@ -279,6 +297,14 @@ def _add_lint_parsers(sub: Any) -> None:
     ld.add_argument("files", type=Path, nargs="+")
     ld.add_argument("-v", "--verbose", action="store_true", help="also print info findings")
     ld.set_defaults(func=_lint_dogwood)
+    la = lis.add_parser(
+        "agentcore-bounds", help="AgentCore policies: number-argument bounds must be rounding-safe (8b.11)"
+    )
+    la.add_argument("files", type=Path, nargs="+", help="AgentCore Cedar policy files")
+    la.add_argument(
+        "--exact", action="append", metavar="PARAM", help="a parameter declared exact (repeatable)"
+    )
+    la.set_defaults(func=_lint_agentcore_bounds)
     lr = lis.add_parser("rebac", help="relationship snapshot against declared userset rewrites")
     lr.add_argument("--schema", type=Path, required=True)
     lr.add_argument("--entities", type=Path, required=True)

@@ -233,3 +233,6 @@ __marimo__/
 
 # Project-local pinned toolchain (tools/install-toolchain)
 /.tools/
+
+# Live probe state and results (tools/probes)
+/.probe-state/
