@@ -11,4 +11,6 @@ spike directories.
 | `schema.json` | the same schema in Cedar JSON form (`cedar translate-schema`), for `--schema-format json` |
 | `I1_pii.cedar` | I1 envelope: a PII column is readable only with `pii_access` |
 | `defects/no_pii_forbid.cedar` | seeded defect: `P3` removed, so I1 is refuted |
+| `defects/X*/policies.cedar` | the Cedar spike's seeded source defects (`spikes/policy-language/cedar/defects/`); the counterexample corpus |
+| `envelopes/*.cedar` | invariant envelopes I2, I7, R1, and the generated I3 residual (`spikes/policy-language/cedar/results/generated/`) |
 | `policies.dw`, `dogwood.cedarschema` | Cedar + Dogwood temporal policy (AgentCore namespace) |

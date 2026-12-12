@@ -183,6 +183,30 @@ def _keto_apply(args: argparse.Namespace) -> int:
     return 0
 
 
+def _explain(args: argparse.Namespace) -> int:
+    from authztools.verify.counterexample import CounterexampleError  # noqa: PLC0415
+    from authztools.verify.evidence import explain  # noqa: PLC0415
+
+    try:
+        e = explain(Toolchain.discover(), args.bundle, args.counterexample)
+    except CounterexampleError as err:
+        print(f"authztools: {err}", file=sys.stderr)
+        return EXIT_REFUSED
+    r = e.record
+    req = r["request"]
+    print(f"{r['id']} ({r['kind']}): {req['principal']} {req['action']} {req['resource']}")
+    if r["request"].get("context"):
+        print(f"  context: {json.dumps(r['request']['context'])}")
+    print(f"  entities: {len(r.get('entities', []))}")
+    print(f"  property: {e.replay.query} {list(e.replay.env)}")
+    for path, res in zip(e.replay.policies, e.results, strict=True):
+        rules = ", ".join(res.determining_policies) or "no policy applied"
+        print(f"  {path.name}: {res.decision.value} ({rules})")
+    print(f"  expected {r.get('expected')}, recorded actual {r.get('actual')}")
+    print("reproduced" if e.reproduced else "NOT reproduced")
+    return 0 if e.reproduced else EXIT_UNSOUND
+
+
 def _add_source_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--schema", type=Path, required=True)
     p.add_argument("--policies", type=Path, required=True)
@@ -202,6 +226,10 @@ def build_parser() -> argparse.ArgumentParser:
     k.add_argument("--out", type=Path, required=True)
     k.add_argument("--no-proof", action="store_true", help="skip the SymCC I6 soundness proof")
     k.set_defaults(func=_translate_keto)
+    ex = sub.add_parser("explain", help="replay a counterexample from an audit evidence bundle")
+    ex.add_argument("--bundle", type=Path, required=True, help="report bundle directory")
+    ex.add_argument("--counterexample", required=True, metavar="ID")
+    ex.set_defaults(func=_explain)
     kg = sub.add_parser("keto", help="live checks against Ory Keto")
     kgs = kg.add_subparsers(dest="keto_command", required=True)
     kd = kgs.add_parser(

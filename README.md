@@ -59,6 +59,7 @@ policy (*.cedar, *.dw) ──► lint ──► verify (SymCC proofs, counterexa
 | Ory Keto translator: OPL, tuples, `keto.yml`, depth safety, soundness proof | **Working** | `src/authztools/translate/keto/` |
 | Keto live differential check and drift check against a real Keto | **Working** | `src/authztools/translate/keto/live.py` |
 | Keto deployment safety checks and tuple apply | **Working** | `src/authztools/translate/keto/{safety,apply}.py` |
+| Counterexamples: confirmed, minimised, replayable (`authztools explain`) | **Working** | `src/authztools/verify/{counterexample,evidence,values}.py` |
 | IR, lint, `verify` command, audit report | Planned | `src/authztools/{ir,lint,verify,report}/` |
 | Lake Formation, AgentCore, Google Agent Gateway translators | Planned (spike prototypes exist) | `spikes/policy-language/cedar/targets/` |
 
@@ -233,12 +234,33 @@ print the plan without changing anything.
 `authztools keto check-config --config keto.yml` runs only the config
 checks.
 
+### Replay a counterexample
+
+When a proof fails, SymCC returns a counterexample. Before it is
+reported, it is:
+
+- confirmed with the concrete Cedar evaluator;
+- shrunk to a minimal entity slice, with values simplified (SymCC can
+  pick numbers such as `9223372036854775806`);
+- given readable ids.
+
+It is then written to `evidence/counterexamples/<id>.json` in the
+report bundle, together with copies of the schema and policies it was
+evaluated against. Anyone with the bundle can replay it:
+
+```bash
+uv run authztools explain --bundle report/ --counterexample cx-I2-1
+```
+
+The command prints each policy set's decision and determining rules. It
+exits 0 only if the recorded violation still reproduces.
+
 ### Exit codes
 
 | Code | Meaning |
 |---|---|
 | 0 | success |
-| 1 | the soundness proof did not pass; the live diff found a hole, error or unexplained gap; drift fails open; or `check-config` has findings |
+| 1 | the soundness proof did not pass; the live diff found a hole, error or unexplained gap; drift fails open; `check-config` has findings; or `explain` did not reproduce the counterexample |
 | 2 | translation or apply refused as unsafe or unsupported; nothing written |
 | 3 | toolchain missing, or a tool's version or features do not match the pin |
 
