@@ -2,11 +2,11 @@
 # Install the pinned external toolchain (ADR-0003) into a project-local
 # directory. No sudo, nothing outside the target directory.
 #
-#   tools/install-toolchain [--prefix DIR] [--only cedar|cvc5|dogwood]
+#   tools/install-toolchain [--prefix DIR] [--only cedar|cvc5|dogwood|keto]
 #
 # Default prefix: <repo>/.tools. Binaries land in <prefix>/bin. The adapter
 # (authztools.toolchain) finds them there, or via AUTHZTOOLS_TOOLCHAIN_DIR,
-# or via CEDAR / CVC5 / DOGWOOD for individual paths.
+# or via CEDAR / CVC5 / DOGWOOD / KETO for individual paths.
 #
 # Pins MUST match src/authztools/toolchain/pins.py; the adapter refuses to
 # run on a version mismatch.
@@ -16,6 +16,7 @@ CEDAR_VERSION=4.15.0
 CEDAR_FEATURES=analyze,experimental
 CVC5_VERSION=1.3.1
 DOGWOOD_VERSION=1.2.1
+KETO_VERSION=26.2.0
 
 # sha256 of the cvc5 release archives we accept (from the GitHub release
 # asset digests for cvc5-1.3.1; macOS-arm64 also matches the spike's download).
@@ -25,6 +26,18 @@ cvc5_sha256() {
     macOS-x86_64-static) echo e7fe4af9491bd7c0db7591c0a483775735bd1a98b23933fd337a73ae39c10ff9 ;;
     Linux-x86_64-static) echo 1a1cda20d2df4938fa4944a69f33ddc9172e319ece0eed0aa09c4d7abede3ed1 ;;
     Linux-arm64-static) echo fe2b661834a82fd8830f7a757c340f0e20041fa41e19b038fa02ace0eaf1c6f2 ;;
+    *) echo "" ;;
+  esac
+}
+
+# sha256 of the Ory Keto release archives (SQLite build; from the release's
+# checksums.txt; macOS-arm64 also matches the ReBAC spike's download).
+keto_sha256() {
+  case "$1" in
+    macOS_sqlite_arm64) echo 7f327313df7dfa19844d17b775d44703bce4460eb1a05121f77497677da27a45 ;;
+    macOS_sqlite_64bit) echo 0f8a2a7159a71e70e83839b3b35a33aa99e779b7468a42aedaf0d0701383b00a ;;
+    linux_sqlite_64bit) echo 37aaa6248eccb337503d618978520b18df4cad979e175134a1b017c291457ad0 ;;
+    linux_sqlite_arm64) echo 407b5397838f0e5321015d34befdd554d3f32a98c1376afa8a0d76e615be8bfb ;;
     *) echo "" ;;
   esac
 }
@@ -58,6 +71,18 @@ cvc5_platform() {
     Linux/x86_64) echo Linux-x86_64-static ;;
     Linux/aarch64|Linux/arm64) echo Linux-arm64-static ;;
     *) echo "unsupported platform for cvc5: $os/$arch" >&2; return 1 ;;
+  esac
+}
+
+keto_platform() {
+  local os arch
+  os="$(uname -s)"; arch="$(uname -m)"
+  case "$os/$arch" in
+    Darwin/arm64) echo macOS_sqlite_arm64 ;;
+    Darwin/x86_64) echo macOS_sqlite_64bit ;;
+    Linux/x86_64) echo linux_sqlite_64bit ;;
+    Linux/aarch64|Linux/arm64) echo linux_sqlite_arm64 ;;
+    *) echo "unsupported platform for keto: $os/$arch" >&2; return 1 ;;
   esac
 }
 
@@ -114,9 +139,36 @@ if want cvc5; then
   fi
 fi
 
+if want keto; then
+  if [ -x "$PREFIX/bin/keto" ] && "$PREFIX/bin/keto" version 2>/dev/null | grep -q "v$KETO_VERSION"; then
+    echo "keto $KETO_VERSION already installed"
+  else
+    plat="$(keto_platform)"
+    name="keto_${KETO_VERSION}-${plat}.tar.gz"
+    url="https://github.com/ory/keto/releases/download/v$KETO_VERSION/$name"
+    dl="$PREFIX/dl-keto"
+    rm -rf "$dl"; mkdir -p "$dl"
+    echo "downloading $url"
+    curl -sSLfo "$dl/$name" "$url"
+    got="$(sha256_of "$dl/$name")"
+    expected="$(keto_sha256 "$plat")"
+    if [ -z "$expected" ] || [ "$got" != "$expected" ]; then
+      echo "keto archive digest mismatch or unpinned platform: got $got, expected ${expected:-<none>}" >&2
+      exit 1
+    fi
+    tar -xzf "$dl/$name" -C "$dl" keto
+    cp "$dl/keto" "$PREFIX/bin/keto"
+    chmod +x "$PREFIX/bin/keto"
+    rm -rf "$dl"
+  fi
+fi
+
 echo
 for b in cedar cvc5 dogwood; do
   if [ -x "$PREFIX/bin/$b" ]; then
     printf '%-8s %s\n' "$b" "$("$PREFIX/bin/$b" --version 2>&1 | head -1)"
   fi
 done
+if [ -x "$PREFIX/bin/keto" ]; then
+  printf '%-8s %s\n' keto "$("$PREFIX/bin/keto" version 2>&1 | grep -i version | head -1)"
+fi

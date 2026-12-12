@@ -20,7 +20,7 @@ _SRC_CHECKOUT_ROOT = Path(__file__).resolve().parents[3]
 def candidate_paths(name: str, search_from: Path | None = None) -> list[Path]:
     """Where to look for `name`, in order:
 
-    1. `$CEDAR` / `$CVC5` / `$DOGWOOD` (an explicit file path);
+    1. `$CEDAR` / `$CVC5` / `$DOGWOOD` / `$KETO` (an explicit file path);
     2. `$AUTHZTOOLS_TOOLCHAIN_DIR/bin/<name>`;
     3. `.tools/bin/<name>` in `search_from` (default: cwd) or any ancestor;
     4. `.tools/bin/<name>` in the source checkout this package runs from;
@@ -60,11 +60,13 @@ def sha256_file(path: Path) -> str:
 
 def check_tool(pin: Pin, path: Path, runner: Runner, timeout: float = 30.0) -> ToolInfo:
     """Refuse a binary whose version or build features differ from the pin."""
-    r = runner([str(path), "--version"], timeout=timeout)
+    r = runner([str(path), *pin.version_args], timeout=timeout)
     first = (r.stdout.strip().splitlines() or [""])[0].strip()
     m = pin.version_re.match(first)
     if r.returncode != 0 or not m:
-        raise ToolVersionError(f"{pin.name} at {path}: unrecognised --version output {first!r}")
+        raise ToolVersionError(
+            f"{pin.name} at {path}: unrecognised `{' '.join(pin.version_args)}` output {first!r}"
+        )
     found = m.group(1)
     if found != pin.version:
         raise ToolVersionError(

@@ -50,5 +50,12 @@ jobs:
       - name: Test
         run: uv run pytest
 
+      - name: Keto live differential check (reference ReBAC policy)
+        run: >-
+          uv run authztools keto diff
+          --schema tests/fixtures/rebac/schema.cedarschema
+          --policies tests/fixtures/rebac/policies.cedar
+          --entities tests/fixtures/rebac/entities.json
+
       - name: Toolchain versions
         run: uv run authztools toolchain

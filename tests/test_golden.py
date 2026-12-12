@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from authztools.toolchain import PINS, Toolchain, ToolInfo
+from authztools.toolchain import CORE, PINS, Toolchain, ToolInfo
 from golden_cases import (
     CASES,
     FAKE_TOOLS,
@@ -19,7 +19,7 @@ from golden_cases import (
 
 def _replay_toolchain(calls: list[dict[str, Any]]) -> tuple[Toolchain, ReplayRunner]:
     runner = ReplayRunner(calls)
-    tools = {n: ToolInfo(name=n, version=PINS[n].version, path=FAKE_TOOLS[n], sha256="0" * 64) for n in PINS}
+    tools = {n: ToolInfo(name=n, version=PINS[n].version, path=FAKE_TOOLS[n], sha256="0" * 64) for n in CORE}
     return Toolchain(tools, runner=runner), runner
 
 

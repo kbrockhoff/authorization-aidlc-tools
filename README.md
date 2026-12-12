@@ -57,7 +57,7 @@ policy (*.cedar, *.dw) ──► lint ──► verify (SymCC proofs, counterexa
 |---|---|---|
 | Toolchain adapter: runs pinned `cedar`, `cvc5`, `dogwood`; typed, fail-closed results | **Working** | `src/authztools/toolchain/` |
 | Ory Keto translator: OPL, tuples, `keto.yml`, depth safety, soundness proof | **Working** | `src/authztools/translate/keto/` |
-| Keto live differential check and drift | Planned | bead `authztools-nst` |
+| Keto live differential check and drift check against a real Keto | **Working** | `src/authztools/translate/keto/live.py` |
 | IR, lint, `verify` command, audit report | Planned | `src/authztools/{ir,lint,verify,report}/` |
 | Lake Formation, AgentCore, Google Agent Gateway translators | Planned (spike prototypes exist) | `spikes/policy-language/cedar/targets/` |
 
@@ -73,7 +73,7 @@ arm64 or x86_64.
 ```bash
 git clone https://github.com/kbrockhoff/authorization-aidlc-tools.git
 cd authorization-aidlc-tools
-tools/install-toolchain   # cedar 4.15.0, cvc5 1.3.1, dogwood 1.2.1 into .tools/ (builds from crates.io; takes minutes)
+tools/install-toolchain   # cedar 4.15.0, cvc5 1.3.1, dogwood 1.2.1, Ory Keto 26.2.0 into .tools/ (builds from crates.io; takes minutes)
 uv sync                   # Python 3.13 environment and locked dependencies
 uv run authztools toolchain
 ```
@@ -86,8 +86,9 @@ binaries.
 
 `authztools toolchain` checks every tool against its pinned version and
 build features, and prints versions and sha256 digests. Every command
-refuses to run on a mismatch. The tools are found through `$CEDAR`,
-`$CVC5`, `$DOGWOOD`, `$AUTHZTOOLS_TOOLCHAIN_DIR/bin`, a `.tools/bin`
+refuses to run on a mismatch. Keto is needed only by `authztools keto
+diff`. The tools are found through `$CEDAR`, `$CVC5`, `$DOGWOOD`, `$KETO`,
+`$AUTHZTOOLS_TOOLCHAIN_DIR/bin`, a `.tools/bin`
 directory in the working directory or an ancestor, or `PATH`.
 
 ## Usage
@@ -144,12 +145,57 @@ snapshot-bound: regenerate it when entity data changes.
 
 Add `--no-proof` to skip the SymCC soundness proof.
 
+### Check the translation against a real Keto
+
+The soundness proof runs on a Cedar *model* of the Keto configuration,
+which assumes unbounded read depth. The live check closes that gap. It
+starts a local Keto with the generated config, OPL and tuples, and checks
+every request in the snapshot (every principal, object, action and boolean
+context value) against the real Cedar evaluator:
+
+```bash
+uv run authztools keto diff \
+  --schema   tests/fixtures/rebac/schema.cedarschema \
+  --policies tests/fixtures/rebac/policies.cedar \
+  --entities tests/fixtures/rebac/entities.json
+```
+
+```
+Keto live diff: 288 requests (exhaustive over the snapshot); 0 holes, 0 unexplained gaps, 7 gaps from reported fail-closed rules, 0 errors
+```
+
+The check fails on any **hole** (Keto allows, Cedar denies), on any Keto
+error, and on any **unexplained gap**: a deny that no reported
+fail-closed rule accounts for, such as one caused by running out of read
+depth. CI runs it on every change.
+
+### Detect drift in a running Keto
+
+The tool owns every tuple ([ADR-0002](docs/adr/0002-target-gaps-and-ownership.md)).
+`keto drift` re-translates the current snapshot and compares the result
+with the tuples in a running Keto:
+
+```bash
+uv run authztools keto drift --schema … --policies … --entities current-snapshot.json \
+  --read-url http://keto:4466
+```
+
+Every difference is reported. The run fails on differences that fail
+open:
+
+- an **excess grant**: a tuple written outside the tool;
+- a **missing exclusion**: a ban tuple that was deleted, or a
+  **stale materialised forbid**. For example, a user who became a
+  contractor is not yet excluded from confidential objects.
+
+Re-run it whenever tuples or entity attributes change.
+
 ### Exit codes
 
 | Code | Meaning |
 |---|---|
 | 0 | success |
-| 1 | the soundness proof did not pass (refuted, unknown or error) |
+| 1 | the soundness proof did not pass; the live diff found a hole, error or unexplained gap; or drift fails open |
 | 2 | translation refused as unsafe or unsupported; nothing written |
 | 3 | toolchain missing, or a tool's version or features do not match the pin |
 

@@ -64,7 +64,7 @@ Python 3.13+, managed with `uv` (ADR-0003). The external analysis tools
 are pinned and installed project-locally into `.tools/` (git-ignored):
 
 ```bash
-tools/install-toolchain      # cedar 4.15.0 (analyze,experimental), cvc5 1.3.1, dogwood 1.2.1; needs cargo
+tools/install-toolchain      # cedar 4.15.0 (analyze,experimental), cvc5 1.3.1, dogwood 1.2.1, keto 26.2.0; needs cargo
 uv sync                      # Python deps from uv.lock
 uv run ruff check . && uv run ruff format --check .
 uv run pyright               # strict mode

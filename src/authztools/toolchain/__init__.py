@@ -11,7 +11,8 @@ result or a `ToolOutputError`, never a pass.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Generator, Iterable
+from contextlib import contextmanager
 from pathlib import Path
 
 from authztools.toolchain.cedar import CedarCli, Env
@@ -24,7 +25,8 @@ from authztools.toolchain.errors import (
     ToolOutputError,
     ToolVersionError,
 )
-from authztools.toolchain.pins import PINS
+from authztools.toolchain.keto import CheckResult, KetoCheck, KetoClient, serve
+from authztools.toolchain.pins import CORE, PINS
 from authztools.toolchain.results import (
     AuthorizeResult,
     CexEntity,
@@ -56,7 +58,7 @@ class Toolchain:
     @classmethod
     def discover(
         cls,
-        names: Iterable[str] = tuple(PINS),
+        names: Iterable[str] = CORE,
         *,
         runner: Runner = subprocess_runner,
         search_from: Path | None = None,
@@ -85,12 +87,20 @@ class Toolchain:
     def dogwood(self) -> DogwoodCli:
         return DogwoodCli(self._path("dogwood"), self._runner, self._timeout)
 
+    @contextmanager
+    def keto_server(self, config_yml: str, opl: str, namespaces: Iterable[str]) -> Generator[KetoClient]:
+        """A local `keto serve` with this config and OPL (needs `keto` discovered)."""
+        with serve(self._path("keto"), config_yml, opl, namespaces) as client:
+            yield client
+
 
 __all__ = [
+    "CORE",
     "PINS",
     "AuthorizeResult",
     "CedarCli",
     "CexEntity",
+    "CheckResult",
     "Completed",
     "Counterexample",
     "Decision",
@@ -99,6 +109,8 @@ __all__ = [
     "DogwoodParseResult",
     "Env",
     "InputRejectedError",
+    "KetoCheck",
+    "KetoClient",
     "LowerResult",
     "ProofResult",
     "ProofStatus",

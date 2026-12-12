@@ -5,7 +5,7 @@ from collections.abc import Iterator
 
 import pytest
 
-from authztools.toolchain import Toolchain, ToolchainError
+from authztools.toolchain import CORE, Toolchain, ToolchainError
 from golden_cases import REPO
 
 REQUIRE_ENV = "AUTHZTOOLS_REQUIRE_TOOLCHAIN"
@@ -21,6 +21,17 @@ def toolchain() -> Toolchain:
         if os.environ.get(REQUIRE_ENV) == "1":
             pytest.fail(f"pinned toolchain required but unavailable: {e}")
         pytest.skip(f"pinned toolchain unavailable: {e}")
+
+
+@pytest.fixture(scope="session")
+def keto_toolchain() -> Toolchain:
+    """The pinned toolchain plus Ory Keto, with the same skip/fail rule."""
+    try:
+        return Toolchain.discover([*CORE, "keto"], search_from=REPO)
+    except ToolchainError as e:
+        if os.environ.get(REQUIRE_ENV) == "1":
+            pytest.fail(f"pinned toolchain (with keto) required but unavailable: {e}")
+        pytest.skip(f"pinned toolchain with keto unavailable: {e}")
 
 
 @pytest.fixture

@@ -54,3 +54,11 @@ def _text(b: bytes | str | None) -> str:
     if b is None:
         return ""
     return b if isinstance(b, str) else b.decode(errors="replace")
+
+
+def start_process(argv: Sequence[str], *, cwd: str, log_path: str) -> subprocess.Popen[bytes]:
+    """Start a long-running process (a server), output to `log_path`. Never through a shell."""
+    env = dict(os.environ)
+    env["NO_COLOR"] = "1"
+    with open(log_path, "wb") as log:  # noqa: PTH123 - the child keeps its own handle
+        return subprocess.Popen(list(argv), cwd=cwd, stdout=log, stderr=subprocess.STDOUT, env=env)

@@ -15,9 +15,10 @@ from dataclasses import dataclass
 class Pin:
     name: str  # binary name and env-var stem (CEDAR, CVC5, DOGWOOD)
     version: str
-    version_re: re.Pattern[str]  # applied to the first line of `<bin> --version`
+    version_re: re.Pattern[str]  # applied to the first line of `<bin> <version_args>`
     # Subcommands whose presence proves the build features (`<bin> <sub> --help` exits 0).
     feature_probes: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    version_args: tuple[str, ...] = ("--version",)
 
 
 CEDAR = Pin(
@@ -37,4 +38,13 @@ DOGWOOD = Pin(
     version_re=re.compile(r"^dogwood (\S+)$"),
 )
 
-PINS: dict[str, Pin] = {p.name: p for p in (CEDAR, CVC5, DOGWOOD)}
+KETO = Pin(
+    name="keto",
+    version="26.2.0",
+    version_re=re.compile(r"^Version:\s+v(\S+)$"),
+    version_args=("version",),
+)
+
+PINS: dict[str, Pin] = {p.name: p for p in (CEDAR, CVC5, DOGWOOD, KETO)}
+# Needed by every command; Keto only by the Keto live checks.
+CORE: tuple[str, ...] = ("cedar", "cvc5", "dogwood")
