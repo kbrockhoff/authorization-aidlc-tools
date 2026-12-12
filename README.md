@@ -64,7 +64,8 @@ policy (*.cedar, *.dw) ──► lint ──► verify (SymCC proofs, counterexa
 | IR: rule conditions with leaf polarity and fail-closed folding; ReBAC userset rewrites and derived edges (`authztools lint rebac`) | **Working** | `src/authztools/ir/` |
 | Cedar lint, `verify` command, audit report | Planned | `src/authztools/{lint,verify,report}/` |
 | AgentCore: rounding-safe number bounds (`authztools lint agentcore-bounds`) and a weekly live probe | **Working** | `src/authztools/translate/agentcore/bounds.py`, `tools/probes/` |
-| Lake Formation, AgentCore (full output), Google Agent Gateway translators | Planned (spike prototypes exist) | `spikes/policy-language/cedar/targets/` |
+| AgentCore translator: restricted Cedar, claims as tags, soundness proof (`authztools translate agentcore`) | **Working** | `src/authztools/translate/agentcore/` |
+| Lake Formation, Google Agent Gateway translators | Planned (spike prototypes exist) | `spikes/policy-language/cedar/targets/` |
 
 Work is tracked with [beads](https://github.com/gastownhall/beads):
 `bd ready` lists what is available.
@@ -295,6 +296,53 @@ Lint rejects:
   name its own userset.
 
 `tests/fixtures/rebac-derived/` is a complete example.
+
+### Translate agent rules to AgentCore Policy
+
+AgentCore Policy accepts a restricted Cedar:
+
+- the principal is `AgentCore::OAuthUser` with no attributes; every JWT
+  claim is a **string tag**;
+- tools are concrete actions, with no custom action groups;
+- the resource is the gateway.
+
+Declare how each user attribute travels as a claim in `agentcore.yaml`
+([example](tests/fixtures/reference/agentcore.yaml)):
+
+```yaml
+gateway_arn: arn:aws:bedrock-agentcore:us-east-1:111122223333:gateway/crm-gw
+principal_type: User
+tool_group: crm          # members of this action group are the gateway's tools
+sentinels: [crm___future_tool]
+claims:
+  role: string           # getTag("role") == "…"
+  employment: enum       # getTag("employment") == "employee"
+  pii_access: bool       # getTag("pii_access") == "true"
+  clearance: {kind: rank, values: [0, 1, 2]}
+  domains: set           # JSON array text: getTag("domains") like "*\"sales\"*"
+```
+
+```bash
+uv run authztools translate agentcore --schema schema.cedarschema \
+  --policies policies.cedar --config agentcore.yaml --out out/agentcore
+```
+
+The translator:
+
+1. selects the agent-plane rules;
+2. expands action groups to the current tools;
+3. makes number bounds rounding-safe;
+4. rewrites attribute tests as tag tests. A test it cannot express is
+   folded fail closed and reported, and a permit that folds to `false`
+   is skipped;
+5. adds fail-closed tag guards: a permit requires every tag it reads, and
+   a forbid fires when one is missing.
+
+It then proves soundness with SymCC: the AgentCore output plus the claim
+encoding assumptions implies the source, for every tool, including
+sentinel tools that do not exist yet. The output is one policy per file,
+plus a reconstructed AgentCore schema. That schema is a reconstruction:
+AgentCore generates its own schema from the tool manifests.
 
 ### AgentCore number bounds
 

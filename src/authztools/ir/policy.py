@@ -46,52 +46,62 @@ def _o(v: object) -> dict[str, Any]:
     return cast("dict[str, Any]", v) if isinstance(v, dict) else {}
 
 
-def to_cedar(e: dict[str, Any]) -> str | None:
-    """Render a Cedar JSON-AST expression as Cedar text, or None if unsupported."""
+def to_cedar(e: dict[str, Any], prefix: str = "") -> str | None:
+    """Render a Cedar JSON-AST expression as Cedar text, or None if unsupported.
+
+    `prefix` (e.g. "AgentCore::") is put in front of every entity type.
+    """
+    return _render(e, prefix)
+
+
+def _render(e: dict[str, Any], prefix: str) -> str | None:
     if "Var" in e:
         return str(e["Var"])
     if "Value" in e:
         v: object = e["Value"]
         ent = _o(v).get("__entity")
         if ent is not None:
-            return f"{ent['type']}::{json.dumps(ent['id'])}"
+            return f"{prefix}{ent['type']}::{json.dumps(ent['id'])}"
         if isinstance(v, bool | int | str):
             return json.dumps(v)
         return None
     if "." in e:
-        left = to_cedar(_o(e["."]["left"]))
+        left = _render(_o(e["."]["left"]), prefix)
         return None if left is None else f"{left}.{e['.']['attr']}"
     if "has" in e:
-        left = to_cedar(_o(e["has"]["left"]))
+        left = _render(_o(e["has"]["left"]), prefix)
         return None if left is None else f"({left} has {e['has']['attr']})"
     for op, sym in _BINOPS.items():
         if op in e:
-            a, b = to_cedar(_o(e[op]["left"])), to_cedar(_o(e[op]["right"]))
+            a, b = _render(_o(e[op]["left"]), prefix), _render(_o(e[op]["right"]), prefix)
             return None if a is None or b is None else f"({a} {sym} {b})"
     for m in _METHODS:
         if m in e:
             spec: object = e[m]
             if isinstance(spec, list):  # extension method: [receiver, *args]
-                parts = [to_cedar(_o(x)) for x in cast("list[object]", spec)]
+                parts = [_render(_o(x), prefix) for x in cast("list[object]", spec)]
             else:
-                parts = [to_cedar(_o(_o(spec).get("left"))), to_cedar(_o(_o(spec).get("right")))]
+                parts = [
+                    _render(_o(_o(spec).get("left")), prefix),
+                    _render(_o(_o(spec).get("right")), prefix),
+                ]
             if not parts or any(x is None for x in parts):
                 return None
             texts = cast("list[str]", parts)
             return f"{texts[0]}.{m}({', '.join(texts[1:])})"
     if "!" in e:
-        a = to_cedar(_o(e["!"]["arg"]))
+        a = _render(_o(e["!"]["arg"]), prefix)
         return None if a is None else f"!({a})"
     if "neg" in e:
-        a = to_cedar(_o(e["neg"]["arg"]))
+        a = _render(_o(e["neg"]["arg"]), prefix)
         return None if a is None else f"-({a})"
     if "Set" in e:
-        items = [to_cedar(_o(x)) for x in cast("list[object]", e["Set"])]
+        items = [_render(_o(x), prefix) for x in cast("list[object]", e["Set"])]
         return None if any(x is None for x in items) else "[" + ", ".join(cast("list[str]", items)) + "]"
     for fn in ("decimal", "ip", "datetime", "duration"):
         if fn in e:
             args = cast("list[object]", e[fn])
-            texts = [to_cedar(_o(x)) for x in args]
+            texts = [_render(_o(x), prefix) for x in args]
             return None if any(t is None for t in texts) else f"{fn}({', '.join(cast('list[str]', texts))})"
     return None
 

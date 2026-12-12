@@ -262,6 +262,38 @@ def _lint_agentcore_bounds(args: argparse.Namespace) -> int:
     return EXIT_UNSOUND if errors else 0
 
 
+def _translate_agentcore(args: argparse.Namespace) -> int:
+    from authztools.translate.agentcore.bounds import BoundsError  # noqa: PLC0415
+    from authztools.translate.agentcore.translator import AgentCoreError, translate  # noqa: PLC0415
+
+    tc = Toolchain.discover()
+    try:
+        t = translate(tc, args.schema, args.policies, args.config.read_text(), prove=not args.no_proof)
+    except (AgentCoreError, BoundsError) as e:
+        print(f"authztools: AgentCore translation refused: {e}", file=sys.stderr)
+        return EXIT_REFUSED
+    t.write(args.out)
+    print(f"wrote {args.out}: {len(t.rules)} AgentCore policies")
+    for r in t.rules:
+        for c in r.bound_changes:
+            print(
+                f"  bound {r.source}: `{c.source}` -> `{c.emitted}`" + (f" (gap: {c.gap})" if c.gap else "")
+            )
+        for f in r.foldings:
+            print(f"  untranslatable {r.source}: `{f.leaf}` ({f.reason}) -> {f.replaced_with}")
+    for rule, why in t.skipped:
+        print(f"  skipped {rule}: {why}")
+    if t.exact_assumed:
+        print(f"  trust base: exact number parameters {sorted(t.exact_assumed)}")
+    if t.i6 is not None:
+        print(f"  I6 (AgentCore output + claim-encoding assumptions => source): {t.i6.value}")
+        for f in t.i6_failing:
+            print(f"    {f}")
+        if t.i6.value != "proved":
+            return EXIT_UNSOUND
+    return 0
+
+
 def _add_source_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--schema", type=Path, required=True)
     p.add_argument("--policies", type=Path, required=True)
@@ -281,6 +313,13 @@ def build_parser() -> argparse.ArgumentParser:
     k.add_argument("--out", type=Path, required=True)
     k.add_argument("--no-proof", action="store_true", help="skip the SymCC I6 soundness proof")
     k.set_defaults(func=_translate_keto)
+    ag = trs.add_parser("agentcore", help="Amazon Bedrock AgentCore Policy (restricted Cedar)")
+    ag.add_argument("--schema", type=Path, required=True)
+    ag.add_argument("--policies", type=Path, required=True)
+    ag.add_argument("--config", type=Path, required=True, help="agentcore.yaml: gateway, tools, claims")
+    ag.add_argument("--out", type=Path, required=True)
+    ag.add_argument("--no-proof", action="store_true", help="skip the SymCC I6 soundness proof")
+    ag.set_defaults(func=_translate_agentcore)
     _add_lint_parsers(sub)
     ex = sub.add_parser("explain", help="replay a counterexample from an audit evidence bundle")
     ex.add_argument("--bundle", type=Path, required=True, help="report bundle directory")

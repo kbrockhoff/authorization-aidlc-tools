@@ -364,7 +364,7 @@ class CedarCli:
             r,
             "-s",
             str(schema),
-            *(["--schema-format", "json"] if schema.suffix == ".json" else []),
+            *_schema_format(schema),
             "--counterexample" if counterexample else "--no-counterexample",
             query,
             "-f",
@@ -418,7 +418,7 @@ class CedarCli:
                 "json",
             ]
             if schema is not None:
-                args += ["-s", str(schema)]
+                args += ["-s", str(schema), *_schema_format(schema)]
             return parse_authorize(self._call(*args))
 
     def tpe(
@@ -439,6 +439,7 @@ class CedarCli:
                 "tpe",
                 "-s",
                 str(schema),
+                *_schema_format(schema),
                 "-p",
                 str(policies),
                 "--entities",
@@ -463,7 +464,7 @@ class CedarCli:
     # -- static
 
     def validate(self, schema: Path, policies: Path, *, strict: bool = True) -> ValidateResult:
-        args = ["validate", "-s", str(schema), "-p", str(policies), "-f", "json"]
+        args = ["validate", "-s", str(schema), *_schema_format(schema), "-p", str(policies), "-f", "json"]
         if strict:
             args += ["--validation-mode", "strict"]
         return parse_validate(self._call(*args))
@@ -483,6 +484,11 @@ class CedarCli:
             self._call("translate-schema", "--direction", "cedar-to-json", "-s", str(schema), "-f", "json"),
             "translate-schema",
         )
+
+
+def _schema_format(schema: Path) -> list[str]:
+    """A `.json` schema is Cedar's JSON schema format; anything else is Cedar syntax."""
+    return ["--schema-format", "json"] if schema.suffix == ".json" else []
 
 
 @contextmanager
