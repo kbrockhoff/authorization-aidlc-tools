@@ -101,7 +101,7 @@ def toolchain():
         {"name": "cvc5", "version": re.search(r"version ([0-9.]+)", v["cvc5"]).group(1), "role": "solver",
          "notes": v["cvc5"]},
         {"name": "cedar-spike-scripts", "version": "spike", "role": "orchestrator",
-         "notes": f"Python {v['python']}; stands in for the Rust verifier"},
+         "notes": f"Python {v['python']}; stands in for the production verifier"},
     ]
 
 

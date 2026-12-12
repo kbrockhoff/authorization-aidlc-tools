@@ -269,7 +269,9 @@ Trade-offs accepted:
   never ratified: it is an OASIS 2015 Working Draft, and its IETF draft
   expired. XACML's successor, ACAL 1.0, is at Committee Spec Draft
   stage.
-- **Rust.** Analysis tooling is Rust-only.
+- **Analysis tooling is Rust-only.** The tool is written in Python
+  ([ADR-0003](docs/adr/0003-implementation-language.md)), so it drives
+  the pinned `cedar` and `dogwood` CLIs through one adapter.
 - **Experimental row filters.** They come from Cedar's experimental
   partial evaluation, outside SymCC.
 - **No proof certificates** from SymCC yet.
@@ -701,9 +703,12 @@ and diffs), so CI systems and AI agents can act on the results.
 5. **Invariants:** Declared in the same language (as test policies), or in
    a separate assertion format (e.g. YAML access tests: "role X can/cannot
    do Y on Z")?
-6. ~~**Implementation language**~~ **Resolved:** Rust (consequence of
-   ADR-0001). SymCC, TPE and partial evaluation are Rust-only, so the
-   verifier links `cedar-policy` and `cedar-policy-symcc` directly.
+6. ~~**Implementation language**~~ **Resolved:** Python
+   ([ADR-0003](docs/adr/0003-implementation-language.md), which
+   supersedes the Rust consequence of ADR-0001). The Cedar analysis tools
+   (SymCC, TPE) are used as pinned external CLIs behind one adapter. A
+   small Rust helper is the fallback for capabilities the CLI does not
+   expose.
 7. **Agent principal model:** Does an agent act as the end user (OAuth
    token propagation, with claims as principal tags) or as its own
    workload identity (IAM)? How is "an agent's access is at most the

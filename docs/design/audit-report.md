@@ -434,5 +434,5 @@ Tracked in beads:
   signing default, HTML/PDF). §8–§10 give the proposal.
 
 Out of scope for this design: emitting the schema from the production
-(Rust) verifier, which is part of building the verifier itself. The
+verifier (Python, ADR-0003), which is part of building the verifier itself. The
 spike generators are not upgraded.

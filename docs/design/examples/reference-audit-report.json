@@ -241,7 +241,7 @@
       "name": "cedar-spike-scripts",
       "version": "spike",
       "role": "orchestrator",
-      "notes": "Python 3.14.10; stands in for the Rust verifier"
+      "notes": "Python 3.14.10; stands in for the production verifier"
     }
   ],
   "properties": [
