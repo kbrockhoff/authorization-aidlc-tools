@@ -9,6 +9,7 @@ import sys
 from collections.abc import Sequence
 from dataclasses import asdict
 from pathlib import Path
+from typing import Any
 
 from authztools import __version__
 from authztools.toolchain import CORE, Toolchain, ToolchainError, ToolNotFoundError
@@ -104,6 +105,84 @@ def _keto_drift(args: argparse.Namespace) -> int:
     return 0 if r.passed else EXIT_UNSOUND
 
 
+ACCEPTABLE = {"KETO-WRITE-EXPOSED"}  # only with a network control the tool cannot see
+
+
+def _print_findings(findings: list[Any], accepted: set[str]) -> list[Any]:
+    blocking = [f for f in findings if f.code not in accepted]
+    for f in findings:
+        tag = "accepted" if f.code in accepted else "ERROR"
+        print(f"  {tag} {f.code}: {f.message}")
+    return blocking
+
+
+def _accepted(args: argparse.Namespace) -> set[str] | None:
+    acc = set(args.accept or [])
+    bad = acc - ACCEPTABLE
+    if bad:
+        print(f"authztools: cannot accept {sorted(bad)}; acceptable: {sorted(ACCEPTABLE)}", file=sys.stderr)
+        return None
+    return acc
+
+
+def _keto_check_config(args: argparse.Namespace) -> int:
+    from authztools.translate.keto import TranslationError, translate  # noqa: PLC0415
+    from authztools.translate.keto.safety import check_config  # noqa: PLC0415
+
+    accepted = _accepted(args)
+    if accepted is None:
+        return EXIT_REFUSED
+    try:
+        t = translate(Toolchain.discover(), args.schema, args.policies, args.entities, prove=False)
+    except TranslationError as e:
+        print(f"authztools: Keto translation refused: {e}", file=sys.stderr)
+        return EXIT_REFUSED
+    findings = check_config(args.config.read_text(), t.required_read_depth)
+    print(f"{args.config}: {len(findings)} findings")
+    return EXIT_UNSOUND if _print_findings(findings, accepted) else 0
+
+
+def _keto_apply(args: argparse.Namespace) -> int:
+    from authztools.toolchain import KetoClient, ProofStatus  # noqa: PLC0415
+    from authztools.translate.keto import TranslationError, translate  # noqa: PLC0415
+    from authztools.translate.keto.apply import execute, plan  # noqa: PLC0415
+    from authztools.translate.keto.live import drift  # noqa: PLC0415
+    from authztools.translate.keto.safety import check_config, preflight  # noqa: PLC0415
+
+    accepted = _accepted(args)
+    if accepted is None:
+        return EXIT_REFUSED
+    try:
+        t = translate(Toolchain.discover(), args.schema, args.policies, args.entities, prove=True)
+    except TranslationError as e:
+        print(f"authztools: Keto translation refused: {e}", file=sys.stderr)
+        return EXIT_REFUSED
+    if t.i6 is None or t.i6.status is not ProofStatus.PROVED:
+        print("authztools: refusing to apply: I6 soundness proof did not pass", file=sys.stderr)
+        return EXIT_REFUSED
+    keto = KetoClient(args.read_url, args.write_url)
+    namespaces = [t.encoding.principal_type, *sorted(t.encoding.group_types), *t.encoding.namespaces]
+    findings = check_config(args.config.read_text(), t.required_read_depth)
+    findings += preflight(keto, namespaces, args.exposed_url or [])
+    print(f"preflight: {len(findings)} findings")
+    if _print_findings(findings, accepted):
+        print("authztools: refusing to apply; nothing written", file=sys.stderr)
+        return EXIT_REFUSED
+    p = plan(keto, t)
+    print(f"plan: {p.changes} tuple changes")
+    for kind, tuples in p.steps:
+        print(f"  {kind}: {len(tuples)}")
+    if args.dry_run or not p.changes:
+        return 0
+    execute(keto, p)
+    left = drift(keto, t).items
+    if left:
+        print(f"authztools: {len(left)} differences remain after apply", file=sys.stderr)
+        return EXIT_UNSOUND
+    print("applied; no drift")
+    return 0
+
+
 def _add_source_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--schema", type=Path, required=True)
     p.add_argument("--policies", type=Path, required=True)
@@ -138,6 +217,26 @@ def build_parser() -> argparse.ArgumentParser:
     kr.add_argument("--read-url", required=True, help="Keto read API, e.g. http://keto:4466")
     kr.add_argument("--json", type=Path, help="write the full result as JSON")
     kr.set_defaults(func=_keto_drift)
+    acc_help = "accept a finding that a control outside the tool mitigates (only KETO-WRITE-EXPOSED)"
+    kc = kgs.add_parser("check-config", help="check a deployed keto.yml: strict mode, read depth, write API")
+    _add_source_args(kc)
+    kc.add_argument("--config", type=Path, required=True, help="the keto.yml the server runs with")
+    kc.add_argument("--accept", action="append", metavar="CODE", help=acc_help)
+    kc.set_defaults(func=_keto_check_config)
+    ka = kgs.add_parser("apply", help="preflight a running Keto, then make its tuples match the translation")
+    _add_source_args(ka)
+    ka.add_argument("--config", type=Path, required=True, help="the keto.yml the server runs with")
+    ka.add_argument("--read-url", required=True)
+    ka.add_argument("--write-url", required=True)
+    ka.add_argument(
+        "--exposed-url",
+        action="append",
+        metavar="URL",
+        help="client-facing Keto URL where the write API must not answer (repeatable)",
+    )
+    ka.add_argument("--accept", action="append", metavar="CODE", help=acc_help)
+    ka.add_argument("--dry-run", action="store_true", help="print the plan, change nothing")
+    ka.set_defaults(func=_keto_apply)
     return p
 
 

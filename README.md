@@ -58,6 +58,7 @@ policy (*.cedar, *.dw) ──► lint ──► verify (SymCC proofs, counterexa
 | Toolchain adapter: runs pinned `cedar`, `cvc5`, `dogwood`; typed, fail-closed results | **Working** | `src/authztools/toolchain/` |
 | Ory Keto translator: OPL, tuples, `keto.yml`, depth safety, soundness proof | **Working** | `src/authztools/translate/keto/` |
 | Keto live differential check and drift check against a real Keto | **Working** | `src/authztools/translate/keto/live.py` |
+| Keto deployment safety checks and tuple apply | **Working** | `src/authztools/translate/keto/{safety,apply}.py` |
 | IR, lint, `verify` command, audit report | Planned | `src/authztools/{ir,lint,verify,report}/` |
 | Lake Formation, AgentCore, Google Agent Gateway translators | Planned (spike prototypes exist) | `spikes/policy-language/cedar/targets/` |
 
@@ -121,7 +122,7 @@ The output directory contains:
 |---|---|
 | `namespaces.keto.ts` | OPL namespaces and permits |
 | `tuples.json` | relation tuples for the entity snapshot |
-| `keto.yml` | Keto config: strict mode on, `max_read_depth` computed from the data. `dsn` is a placeholder to set for your deployment. |
+| `keto.yml` | Keto config: strict mode on, `max_read_depth` computed from the data, write API bound to loopback. `dsn` is a placeholder to set for your deployment. |
 | `keto_model*.cedar`, `model.cedarschema.json` | Cedar model of the generated configuration, used for the soundness proof |
 | `summary.json` | machine-readable report: depth, flattened and materialised relations, untranslatable rules, proof result |
 
@@ -190,13 +191,55 @@ open:
 
 Re-run it whenever tuples or entity attributes change.
 
+### Apply tuples to a deployed Keto
+
+`keto apply` runs preflight checks, then makes the running Keto's tuples
+match the translation:
+
+```bash
+uv run authztools keto apply --schema … --policies … --entities … \
+  --config deployed/keto.yml \
+  --read-url http://keto:4466 --write-url http://127.0.0.1:4467 \
+  --exposed-url https://keto.example.com   # client-facing address(es)
+```
+
+It refuses to write anything (exit 2) when any of these is true:
+
+- the soundness proof does not pass;
+- the deployed `keto.yml` has strict mode off (`KETO-STRICT-OFF`): Keto
+  would honour tuples written directly against a permit name;
+- `max_read_depth` is below what the data needs (`KETO-DEPTH`);
+- the write API is not bound to loopback (`KETO-WRITE-EXPOSED`). It has no
+  authorization, so anyone who reaches it can grant access;
+- the server has not loaded every generated namespace
+  (`KETO-NAMESPACES-MISSING`). Keto still reports ready when its OPL fails
+  to parse.
+
+`KETO-WRITE-EXPOSED` is the only finding you can accept, with
+`--accept KETO-WRITE-EXPOSED`, and only if a network control the tool
+cannot see restricts the write API to the apply pipeline.
+
+Changes are applied in a safe order:
+
+1. add missing bans;
+2. remove excess grants;
+3. add missing grants;
+4. remove excess bans.
+
+A half-applied run is therefore never more permissive than both the old
+and the new state. Drift must be empty afterwards. Use `--dry-run` to
+print the plan without changing anything.
+
+`authztools keto check-config --config keto.yml` runs only the config
+checks.
+
 ### Exit codes
 
 | Code | Meaning |
 |---|---|
 | 0 | success |
-| 1 | the soundness proof did not pass; the live diff found a hole, error or unexplained gap; or drift fails open |
-| 2 | translation refused as unsafe or unsupported; nothing written |
+| 1 | the soundness proof did not pass; the live diff found a hole, error or unexplained gap; drift fails open; or `check-config` has findings |
+| 2 | translation or apply refused as unsafe or unsupported; nothing written |
 | 3 | toolchain missing, or a tool's version or features do not match the pin |
 
 ## Development

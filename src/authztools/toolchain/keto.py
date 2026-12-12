@@ -22,6 +22,8 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any, cast
 
+import yaml
+
 from authztools.toolchain._json import as_object
 from authztools.toolchain.errors import ToolchainError, ToolOutputError
 from authztools.toolchain.runner import start_process
@@ -93,6 +95,14 @@ class KetoClient:
             return False
         return status == 200
 
+    def write_api_reachable(self) -> bool:
+        """Whether the admin write API answers here (an empty, no-op batch)."""
+        try:
+            status, _ = self._request("PATCH", f"{self._write()}/admin/relation-tuples", [])
+        except ToolchainError:
+            return False
+        return status == 204
+
     def namespaces(self) -> set[str]:
         status, body = self._request("GET", f"{self.read_url}/namespaces")
         d = as_object(json.loads(body or b"null")) if status == 200 else None
@@ -158,11 +168,12 @@ def serve(keto: Path, config_yml: str, opl: str, namespaces: Iterable[str]) -> G
     with tempfile.TemporaryDirectory(prefix="authztools-keto-") as d:
         rp, wp = _free_port(), _free_port()
         (Path(d) / "namespaces.keto.ts").write_text(opl)
-        cfg = "\n".join(line for line in config_yml.splitlines() if not line.startswith("serve:"))
-        cfg += (
-            f"\nserve:\n  read: {{host: 127.0.0.1, port: {rp}}}\n  write: {{host: 127.0.0.1, port: {wp}}}\n"
-        )
-        (Path(d) / "keto.yml").write_text(cfg)
+        cfg = yaml.safe_load(config_yml)
+        if not isinstance(cfg, dict):
+            raise ToolchainError("keto config is not a YAML mapping")
+        cfg = cast("dict[str, Any]", cfg)
+        cfg["serve"] = {"read": {"host": "127.0.0.1", "port": rp}, "write": {"host": "127.0.0.1", "port": wp}}
+        (Path(d) / "keto.yml").write_text(yaml.safe_dump(cfg, sort_keys=False))
         log = Path(d) / "serve.log"
         proc = start_process(
             [str(keto), "serve", "-c", "keto.yml", "--sqa-opt-out"], cwd=d, log_path=str(log)

@@ -120,6 +120,13 @@ def keto_yml(max_read_depth: int) -> str:
         "  experimental_strict_mode: true\n"
         "limit:\n"
         f"  max_read_depth: {max_read_depth}\n"
+        "serve:\n"
+        "  read:\n"
+        "    port: 4466\n"
+        "  write:\n"
+        "    # The write API has no authorization: keep it off any client-reachable network.\n"
+        "    host: 127.0.0.1\n"
+        "    port: 4467\n"
         "log:\n"
         "  level: warn\n"
     )
