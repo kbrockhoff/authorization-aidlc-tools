@@ -1,6 +1,6 @@
 # Design: Verification Audit Report (G3b)
 
-**Status:** Proposed
+**Status:** Accepted (open question #9 decided 2026-12-13)
 **Date:** 2026-12-12
 **Tracks:** beads `authztools-kd4`; intent [G3b](../../intent.md#4-goals) and open question #9
 **Schema:** [audit-report.schema.json](audit-report.schema.json) (JSON Schema 2020-12)
@@ -291,8 +291,7 @@ the top, because that is where a proof is weakest.
 - **Markdown** (`report.md`) is always produced, because it renders in
   code review and CI. **HTML** is the same content with a stylesheet,
   for auditors who are not on Git. **PDF is not in the MVP**: print the
-  HTML if one is needed. This is a proposed answer to the format part
-  of OQ #9.
+  HTML if one is needed. (Decided for OQ #9, 2026-12-13.)
 - **SARIF 2.1.0** (`findings.sarif`) covers only `findings`, so that code
   hosts and editors can show them inline. Mapping:
   - `rule_id` → `ruleId`
@@ -323,8 +322,8 @@ the top, because that is where a proof is weakest.
 
 ## 9. Signing and attestation
 
-The signature is optional and on by default in the `release` profile.
-The proposed answer to the signing part of OQ #9:
+The signature is optional and on by default in the `release` profile
+only; local runs do not sign. (Decided for OQ #9, 2026-12-13.)
 
 - **Format:** an [in-toto Statement v1](https://github.com/in-toto/attestation/blob/main/spec/v1/statement.md)
   in a DSSE envelope.
@@ -374,10 +373,15 @@ The tool supports mappings without choosing a framework:
   - `absent`: none of the referenced items ran.
 - The tool ships **no** default mapping. A mapping is a judgement
   about an organisation's control set, and the tool should not make it.
-- Proposed first mappings, as example files in the repo: SOC 2 CC6.1
-  and CC6.3, ISO/IEC 27001:2022 A.5.15, A.5.18 and A.8.3, and NIST SP
-  800-53 AC-3, AC-6 and AC-6(9). **This choice is the owner's**, and
-  it stays open in intent OQ #9.
+- Example mapping files (decided for OQ #9, 2026-12-13), in
+  [examples/compliance/](examples/compliance/README.md):
+  - SOC 2 CC6.1 and CC6.3;
+  - ISO/IEC 27001:2022 A.5.15, A.5.18 and A.8.3;
+  - NIST SP 800-53 AC-3, AC-6 and AC-6(10).
+
+  AC-6(10), "Prohibit non-privileged users from executing privileged
+  functions", replaces the originally proposed AC-6(9) ("Log use of
+  privileged functions"), which verification does not evidence.
 
 ## 11. Effective-access summary
 
