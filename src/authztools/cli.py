@@ -343,10 +343,14 @@ def _verify(args: argparse.Namespace) -> int:
     if args.hygiene:
         hs = hygiene(tc, args.schema, args.policies)
         doc["hygiene"] = {
-            h.rule: {"effect": h.effect, "flags": h.flags, "may_error": [list(e) for e in h.may_error],
-                     "errors": h.errors}
+            h.rule: {
+                "effect": h.effect,
+                "flags": h.flags,
+                "may_error": [list(e) for e in h.may_error],
+                "errors": h.errors,
+            }
             for h in hs
-        }  # fmt: skip
+        }
         for h in hs:
             if h.flags:
                 print(f"hygiene {h.rule}: {', '.join(h.flags)}")
@@ -362,6 +366,31 @@ def _verify(args: argparse.Namespace) -> int:
     if args.json:
         args.json.write_text(json.dumps(doc, indent=1) + "\n")
     return 0 if ok else EXIT_UNSOUND
+
+
+def _report(args: argparse.Namespace) -> int:
+    from authztools.report.run import ReportError, generate, load_config  # noqa: PLC0415
+
+    try:
+        cfg = load_config(args.config)
+        r = generate(
+            Toolchain.discover(),
+            cfg,
+            args.out,
+            profile=args.profile,
+            command=["authztools", "report", "--config", str(args.config), "--out", str(args.out)],
+        )
+    except ReportError as e:
+        print(f"authztools: {e}", file=sys.stderr)
+        return EXIT_REFUSED
+    v = r["verdict"]
+    print(
+        f"wrote {args.out}: verdict {v['status'].upper()} ({len(r['properties'])} properties, "
+        f"{len(r['findings'])} findings)"
+    )
+    for x in v["reasons"]:
+        print(f"  {x['code']}: {x['ref']}" + (f" ({x['detail']})" if x.get("detail") else ""))
+    return 0 if v["status"] == "pass" else EXIT_UNSOUND
 
 
 def _add_source_args(p: argparse.ArgumentParser) -> None:
@@ -403,6 +432,11 @@ def build_parser() -> argparse.ArgumentParser:
     v.add_argument("--bundle", type=Path, help="evidence bundle directory for counterexamples")
     v.add_argument("--json", type=Path, help="write the results as JSON")
     v.set_defaults(func=_verify)
+    rp = sub.add_parser("report", help="verify, translate and write the audit report bundle")
+    rp.add_argument("--config", type=Path, required=True, help="authztools.yaml")
+    rp.add_argument("--out", type=Path, required=True, help="bundle directory")
+    rp.add_argument("--profile", choices=["dev", "release"], default="dev", help="release signs the report")
+    rp.set_defaults(func=_report)
     ex = sub.add_parser("explain", help="replay a counterexample from an audit evidence bundle")
     ex.add_argument("--bundle", type=Path, required=True, help="report bundle directory")
     ex.add_argument("--counterexample", required=True, metavar="ID")

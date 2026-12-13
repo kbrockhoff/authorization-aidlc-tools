@@ -63,7 +63,8 @@ policy (*.cedar, *.dw) ──► lint ──► verify (SymCC proofs, counterexa
 | Dogwood temporal-profile lint (`authztools lint dogwood`) | **Working** | `src/authztools/lint/dogwood/` |
 | IR: rule conditions with leaf polarity and fail-closed folding; ReBAC userset rewrites and derived edges (`authztools lint rebac`) | **Working** | `src/authztools/ir/` |
 | `verify`: invariants proved with SymCC, rule hygiene, evidence bundle | **Working** | `src/authztools/verify/` |
-| Cedar lint, audit report generator | Planned | `src/authztools/{lint,report}/` |
+| Audit report: JSON (schema-valid, deterministic), Markdown, HTML, SARIF, compliance evidence status (`authztools report`) | **Working** (signing planned) | `src/authztools/report/` |
+| Cedar lint | Planned | `src/authztools/lint/` |
 | AgentCore: rounding-safe number bounds (`authztools lint agentcore-bounds`) and a weekly live probe | **Working** | `src/authztools/translate/agentcore/bounds.py`, `tools/probes/` |
 | AgentCore translator: restricted Cedar, claims as tags, soundness proof (`authztools translate agentcore`) | **Working** | `src/authztools/translate/agentcore/` |
 | Google Agent Gateway translator: UAP plan, `accept` and `role-class` modes (`authztools translate google`) | **Working** | `src/authztools/translate/google/` |
@@ -436,13 +437,50 @@ uv run authztools explain --bundle report/ --counterexample cx-I2-1
 The command prints each policy set's decision and determining rules. It
 exits 0 only if the recorded violation still reproduces.
 
+### Write the audit report
+
+`authztools report` runs verification, hygiene and the configured
+translators, then writes the audit report bundle described in
+[docs/design/audit-report.md](docs/design/audit-report.md). It is
+configured by an `authztools.yaml`
+([example](tests/fixtures/reference/authztools.yaml)); paths in it are
+relative to the file.
+
+```bash
+uv run authztools report --config authztools.yaml --out audit/
+```
+
+```
+wrote audit: verdict FAIL (10 properties, 5 findings)
+  insufficient-assurance: I6.gcp-agent-gateway (exhaustive < required proof)
+```
+
+The bundle contains:
+
+- `report.json`: the canonical report, validated against
+  [the schema](docs/design/audit-report.schema.json) before it is written;
+- `report.md` and `report.html`: the same content for people to read;
+- `findings.sarif`: findings for code scanning;
+- `plans/<target>/`: the generated target plans;
+- `evidence/`: input copies, TPE envelopes and replayable counterexamples.
+
+With the same inputs and toolchain, a re-run produces the same report
+apart from the `run` timestamps and solver durations, and the same
+`report_id`. With a `compliance` mapping
+([examples](docs/design/examples/compliance/)), each control gets an
+evidence status: `met`, `failing`, `incomplete` or `absent`. The status
+reflects only this run's evidence; the tool never claims a control is
+met. `effective_access: false` skips the principal × resource × action
+table, which costs one Cedar call per request. The `release` profile
+will sign the report (authztools-hxb); until then it refuses to run.
+
 ### Exit codes
 
 | Code | Meaning |
 |---|---|
 | 0 | success |
-| 1 | the soundness proof did not pass; the live diff found a hole, error or unexplained gap; drift fails open; `check-config` has findings; `explain` did not reproduce the counterexample; or lint found an error (including `lint agentcore-bounds`) |
-| 2 | translation or apply refused as unsafe or unsupported; nothing written |
+| 1 | the soundness proof did not pass; the live diff found a hole, error or unexplained gap; drift fails open; `check-config` has findings; `explain` did not reproduce the counterexample; lint found an error (including `lint agentcore-bounds`); or the `report` verdict is fail |
+| 2 | translation or apply refused as unsafe or unsupported, or an invalid `report` configuration; nothing written |
 | 3 | toolchain missing, or a tool's version or features do not match the pin |
 
 ## Development

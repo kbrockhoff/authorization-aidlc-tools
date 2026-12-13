@@ -34,3 +34,9 @@ def test_mapping_references_real_evidence(path: Any) -> None:
                "evidence": c["evidence"], "evidence_status": "met"}  # fmt: skip
         CONTROL.validate(row)  # pyright: ignore[reportUnknownMemberType]
         assert set(c["evidence"]) <= known, f"{path.name} {c['control']}: unknown evidence"
+
+
+def test_packaged_schema_matches_the_design() -> None:
+    """The report generator validates against a packaged copy of the design schema."""
+    packaged = REPO / "src" / "authztools" / "report" / "audit-report.schema.json"
+    assert packaged.read_bytes() == (DESIGN / "audit-report.schema.json").read_bytes()

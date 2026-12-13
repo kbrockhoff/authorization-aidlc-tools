@@ -1,0 +1,13 @@
+# `authztools report` configuration for the reference policy.
+schema: schema.cedarschema
+policies: policies.cedar
+entities: entities.json
+invariants: invariants.yaml
+hygiene: true
+targets:
+  aws-agentcore: {kind: agentcore, config: agentcore.yaml}
+  gcp-agent-gateway:
+    kind: google
+    config: google.yaml
+    required_assurance: proof   # soundness is exhaustive today, so this shows as a shortfall (as in the design example)
+compliance: ../../../docs/design/examples/compliance/soc2.yaml
