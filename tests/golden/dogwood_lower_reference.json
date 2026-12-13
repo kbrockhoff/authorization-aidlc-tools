@@ -1,0 +1,246 @@
+{
+  "case": "dogwood_lower_reference",
+  "calls": [
+    {
+      "argv": [
+        "<dogwood>",
+        "lower",
+        "--format",
+        "json",
+        "--policy-schema",
+        "tests/fixtures/reference/dogwood.cedarschema",
+        "--emit",
+        "both",
+        "tests/fixtures/reference/policies.dw"
+      ],
+      "returncode": 0,
+      "stdout": "{\n  \"cedar_policies\": \"@id(\\\"A1.lookup\\\")\\npermit(principal, action == AgentCore::Action::\\\"crm___lookup_customer\\\", resource) when { principal.hasTag(\\\"role\\\") && [\\\"sales_analyst_us\\\", \\\"sales_analyst_eu\\\", \\\"finance_analyst\\\"].contains(principal.getTag(\\\"role\\\")) };\\n@id(\\\"A2.refund.sales\\\")\\npermit(principal, action == AgentCore::Action::\\\"crm___issue_refund\\\", resource) when { principal.hasTag(\\\"role\\\") && [\\\"sales_analyst_us\\\", \\\"sales_analyst_eu\\\"].contains(principal.getTag(\\\"role\\\")) && (!(context.input.amountCents < 0)) && (context.input.amountCents <= 50000) && context.policy_1__temporal_0 };\\n@id(\\\"A2.refund.finance\\\")\\npermit(principal, action == AgentCore::Action::\\\"crm___issue_refund\\\", resource) when { principal.hasTag(\\\"role\\\") && (principal.getTag(\\\"role\\\") == \\\"finance_analyst\\\") && (!(context.input.amountCents < 0)) && (context.input.amountCents <= 1000000) && context.policy_2__temporal_0 };\\n@id(\\\"A3.destructive\\\")\\nforbid(principal, action == AgentCore::Action::\\\"crm___delete_customer\\\", resource) when { true };\\n@id(\\\"T2.refund.rate\\\")\\nforbid(principal, action == AgentCore::Action::\\\"crm___issue_refund\\\", resource) when { context.policy_4__temporal_0 };\\n@id(\\\"T3.refund.budget\\\")\\nforbid(principal, action == AgentCore::Action::\\\"crm___issue_refund\\\", resource) when { context.policy_5__temporal_0 };\",\n  \"cedar_schema\": \"namespace AgentCore {\\n  type DeleteCustomerInput = {\\n    customer_id: String\\n  };\\n\\n  type IssueRefundInput = {\\n    amountCents: Long,\\n    order_id: String\\n  };\\n\\n  type LookupCustomerInput = {\\n    customer_id: String\\n  };\\n\\n  type SystemContext = {\\n    now: datetime\\n  };\\n\\n  entity Gateway;\\n\\n  entity OAuthUser = {\\n    id: String\\n  } tags String;\\n\\n  action \\\"CallTool\\\" in [Action::\\\"Mcp\\\"] appliesTo {\\n    principal: [OAuthUser],\\n    resource: [Gateway],\\n    context: {\\n      system: SystemContext\\n    }\\n  };\\n\\n  action \\\"Mcp\\\" appliesTo {\\n    principal: [OAuthUser],\\n    resource: [Gateway],\\n    context: {\\n      system: SystemContext\\n    }\\n  };\\n\\n  action \\\"crm___delete_customer\\\" in [Action::\\\"CallTool\\\"] appliesTo {\\n    principal: [OAuthUser],\\n    resource: [Gateway],\\n    context: {\\n      input: DeleteCustomerInput,\\n      system: SystemContext\\n    }\\n  };\\n\\n  action \\\"crm___issue_refund\\\" in [Action::\\\"CallTool\\\"] appliesTo {\\n    principal: [OAuthUser],\\n    resource: [Gateway],\\n    context: {\\n      input: IssueRefundInput,\\n      policy_1__temporal_0: __cedar::Bool,\\n      policy_2__temporal_0: __cedar::Bool,\\n      policy_4__temporal_0: __cedar::Bool,\\n      policy_5__temporal_0: __cedar::Bool,\\n      system: SystemContext\\n    }\\n  };\\n\\n  action \\\"crm___lookup_customer\\\" in [Action::\\\"CallTool\\\"] appliesTo {\\n    principal: [OAuthUser],\\n    resource: [Gateway],\\n    context: {\\n      input: LookupCustomerInput,\\n      system: SystemContext\\n    }\\n  };\\n}\\n\",\n  \"cedar_schema_json\": \"{\\\"AgentCore\\\":{\\\"commonTypes\\\":{\\\"DeleteCustomerInput\\\":{\\\"type\\\":\\\"Record\\\",\\\"attributes\\\":{\\\"customer_id\\\":{\\\"type\\\":\\\"EntityOrCommon\\\",\\\"name\\\":\\\"String\\\"}}},\\\"IssueRefundInput\\\":{\\\"type\\\":\\\"Record\\\",\\\"attributes\\\":{\\\"amountCents\\\":{\\\"type\\\":\\\"EntityOrCommon\\\",\\\"name\\\":\\\"Long\\\"},\\\"order_id\\\":{\\\"type\\\":\\\"EntityOrCommon\\\",\\\"name\\\":\\\"String\\\"}}},\\\"LookupCustomerInput\\\":{\\\"type\\\":\\\"Record\\\",\\\"attributes\\\":{\\\"customer_id\\\":{\\\"type\\\":\\\"EntityOrCommon\\\",\\\"name\\\":\\\"String\\\"}}},\\\"SystemContext\\\":{\\\"type\\\":\\\"Record\\\",\\\"attributes\\\":{\\\"now\\\":{\\\"type\\\":\\\"EntityOrCommon\\\",\\\"name\\\":\\\"datetime\\\"}}}},\\\"entityTypes\\\":{\\\"Gateway\\\":{},\\\"OAuthUser\\\":{\\\"shape\\\":{\\\"type\\\":\\\"Record\\\",\\\"attributes\\\":{\\\"id\\\":{\\\"type\\\":\\\"EntityOrCommon\\\",\\\"name\\\":\\\"String\\\"}}},\\\"tags\\\":{\\\"type\\\":\\\"EntityOrCommon\\\",\\\"name\\\":\\\"String\\\"}}},\\\"actions\\\":{\\\"CallTool\\\":{\\\"appliesTo\\\":{\\\"resourceTypes\\\":[\\\"Gateway\\\"],\\\"principalTypes\\\":[\\\"OAuthUser\\\"],\\\"context\\\":{\\\"type\\\":\\\"Record\\\",\\\"attributes\\\":{\\\"system\\\":{\\\"type\\\":\\\"EntityOrCommon\\\",\\\"name\\\":\\\"SystemContext\\\"}}}},\\\"memberOf\\\":[{\\\"id\\\":\\\"Mcp\\\",\\\"type\\\":\\\"Action\\\"}]},\\\"Mcp\\\":{\\\"appliesTo\\\":{\\\"resourceTypes\\\":[\\\"Gateway\\\"],\\\"principalTypes\\\":[\\\"OAuthUser\\\"],\\\"context\\\":{\\\"type\\\":\\\"Record\\\",\\\"attributes\\\":{\\\"system\\\":{\\\"type\\\":\\\"EntityOrCommon\\\",\\\"name\\\":\\\"SystemContext\\\"}}}}},\\\"crm___delete_customer\\\":{\\\"appliesTo\\\":{\\\"resourceTypes\\\":[\\\"Gateway\\\"],\\\"principalTypes\\\":[\\\"OAuthUser\\\"],\\\"context\\\":{\\\"type\\\":\\\"Record\\\",\\\"attributes\\\":{\\\"input\\\":{\\\"type\\\":\\\"EntityOrCommon\\\",\\\"name\\\":\\\"DeleteCustomerInput\\\"},\\\"system\\\":{\\\"type\\\":\\\"EntityOrCommon\\\",\\\"name\\\":\\\"SystemContext\\\"}}}},\\\"memberOf\\\":[{\\\"id\\\":\\\"CallTool\\\",\\\"type\\\":\\\"Action\\\"}]},\\\"crm___issue_refund\\\":{\\\"appliesTo\\\":{\\\"resourceTypes\\\":[\\\"Gateway\\\"],\\\"principalTypes\\\":[\\\"OAuthUser\\\"],\\\"context\\\":{\\\"type\\\":\\\"Record\\\",\\\"attributes\\\":{\\\"input\\\":{\\\"type\\\":\\\"EntityOrCommon\\\",\\\"name\\\":\\\"IssueRefundInput\\\"},\\\"policy_1__temporal_0\\\":{\\\"type\\\":\\\"Boolean\\\"},\\\"policy_2__temporal_0\\\":{\\\"type\\\":\\\"Boolean\\\"},\\\"policy_4__temporal_0\\\":{\\\"type\\\":\\\"Boolean\\\"},\\\"policy_5__temporal_0\\\":{\\\"type\\\":\\\"Boolean\\\"},\\\"system\\\":{\\\"type\\\":\\\"EntityOrCommon\\\",\\\"name\\\":\\\"SystemContext\\\"}}}},\\\"memberOf\\\":[{\\\"id\\\":\\\"CallTool\\\",\\\"type\\\":\\\"Action\\\"}]},\\\"crm___lookup_customer\\\":{\\\"appliesTo\\\":{\\\"resourceTypes\\\":[\\\"Gateway\\\"],\\\"principalTypes\\\":[\\\"OAuthUser\\\"],\\\"context\\\":{\\\"type\\\":\\\"Record\\\",\\\"attributes\\\":{\\\"input\\\":{\\\"type\\\":\\\"EntityOrCommon\\\",\\\"name\\\":\\\"LookupCustomerInput\\\"},\\\"system\\\":{\\\"type\\\":\\\"EntityOrCommon\\\",\\\"name\\\":\\\"SystemContext\\\"}}}},\\\"memberOf\\\":[{\\\"id\\\":\\\"CallTool\\\",\\\"type\\\":\\\"Action\\\"}]}}}}\",\n  \"self_contained\": false,\n  \"temporal_fields\": [\n    \"policy_1__temporal_0\",\n    \"policy_2__temporal_0\",\n    \"policy_4__temporal_0\",\n    \"policy_5__temporal_0\"\n  ],\n  \"provider_fields\": [],\n  \"decision_kinds\": [\n    \"request\"\n  ]\n}\n",
+      "stderr": "",
+      "timed_out": false
+    }
+  ],
+  "result": {
+    "cedar_policies": "@id(\"A1.lookup\")\npermit(principal, action == AgentCore::Action::\"crm___lookup_customer\", resource) when { principal.hasTag(\"role\") && [\"sales_analyst_us\", \"sales_analyst_eu\", \"finance_analyst\"].contains(principal.getTag(\"role\")) };\n@id(\"A2.refund.sales\")\npermit(principal, action == AgentCore::Action::\"crm___issue_refund\", resource) when { principal.hasTag(\"role\") && [\"sales_analyst_us\", \"sales_analyst_eu\"].contains(principal.getTag(\"role\")) && (!(context.input.amountCents < 0)) && (context.input.amountCents <= 50000) && context.policy_1__temporal_0 };\n@id(\"A2.refund.finance\")\npermit(principal, action == AgentCore::Action::\"crm___issue_refund\", resource) when { principal.hasTag(\"role\") && (principal.getTag(\"role\") == \"finance_analyst\") && (!(context.input.amountCents < 0)) && (context.input.amountCents <= 1000000) && context.policy_2__temporal_0 };\n@id(\"A3.destructive\")\nforbid(principal, action == AgentCore::Action::\"crm___delete_customer\", resource) when { true };\n@id(\"T2.refund.rate\")\nforbid(principal, action == AgentCore::Action::\"crm___issue_refund\", resource) when { context.policy_4__temporal_0 };\n@id(\"T3.refund.budget\")\nforbid(principal, action == AgentCore::Action::\"crm___issue_refund\", resource) when { context.policy_5__temporal_0 };",
+    "cedar_schema": "namespace AgentCore {\n  type DeleteCustomerInput = {\n    customer_id: String\n  };\n\n  type IssueRefundInput = {\n    amountCents: Long,\n    order_id: String\n  };\n\n  type LookupCustomerInput = {\n    customer_id: String\n  };\n\n  type SystemContext = {\n    now: datetime\n  };\n\n  entity Gateway;\n\n  entity OAuthUser = {\n    id: String\n  } tags String;\n\n  action \"CallTool\" in [Action::\"Mcp\"] appliesTo {\n    principal: [OAuthUser],\n    resource: [Gateway],\n    context: {\n      system: SystemContext\n    }\n  };\n\n  action \"Mcp\" appliesTo {\n    principal: [OAuthUser],\n    resource: [Gateway],\n    context: {\n      system: SystemContext\n    }\n  };\n\n  action \"crm___delete_customer\" in [Action::\"CallTool\"] appliesTo {\n    principal: [OAuthUser],\n    resource: [Gateway],\n    context: {\n      input: DeleteCustomerInput,\n      system: SystemContext\n    }\n  };\n\n  action \"crm___issue_refund\" in [Action::\"CallTool\"] appliesTo {\n    principal: [OAuthUser],\n    resource: [Gateway],\n    context: {\n      input: IssueRefundInput,\n      policy_1__temporal_0: __cedar::Bool,\n      policy_2__temporal_0: __cedar::Bool,\n      policy_4__temporal_0: __cedar::Bool,\n      policy_5__temporal_0: __cedar::Bool,\n      system: SystemContext\n    }\n  };\n\n  action \"crm___lookup_customer\" in [Action::\"CallTool\"] appliesTo {\n    principal: [OAuthUser],\n    resource: [Gateway],\n    context: {\n      input: LookupCustomerInput,\n      system: SystemContext\n    }\n  };\n}\n",
+    "cedar_schema_json": {
+      "AgentCore": {
+        "commonTypes": {
+          "DeleteCustomerInput": {
+            "type": "Record",
+            "attributes": {
+              "customer_id": {
+                "type": "EntityOrCommon",
+                "name": "String"
+              }
+            }
+          },
+          "IssueRefundInput": {
+            "type": "Record",
+            "attributes": {
+              "amountCents": {
+                "type": "EntityOrCommon",
+                "name": "Long"
+              },
+              "order_id": {
+                "type": "EntityOrCommon",
+                "name": "String"
+              }
+            }
+          },
+          "LookupCustomerInput": {
+            "type": "Record",
+            "attributes": {
+              "customer_id": {
+                "type": "EntityOrCommon",
+                "name": "String"
+              }
+            }
+          },
+          "SystemContext": {
+            "type": "Record",
+            "attributes": {
+              "now": {
+                "type": "EntityOrCommon",
+                "name": "datetime"
+              }
+            }
+          }
+        },
+        "entityTypes": {
+          "Gateway": {},
+          "OAuthUser": {
+            "shape": {
+              "type": "Record",
+              "attributes": {
+                "id": {
+                  "type": "EntityOrCommon",
+                  "name": "String"
+                }
+              }
+            },
+            "tags": {
+              "type": "EntityOrCommon",
+              "name": "String"
+            }
+          }
+        },
+        "actions": {
+          "CallTool": {
+            "appliesTo": {
+              "resourceTypes": [
+                "Gateway"
+              ],
+              "principalTypes": [
+                "OAuthUser"
+              ],
+              "context": {
+                "type": "Record",
+                "attributes": {
+                  "system": {
+                    "type": "EntityOrCommon",
+                    "name": "SystemContext"
+                  }
+                }
+              }
+            },
+            "memberOf": [
+              {
+                "id": "Mcp",
+                "type": "Action"
+              }
+            ]
+          },
+          "Mcp": {
+            "appliesTo": {
+              "resourceTypes": [
+                "Gateway"
+              ],
+              "principalTypes": [
+                "OAuthUser"
+              ],
+              "context": {
+                "type": "Record",
+                "attributes": {
+                  "system": {
+                    "type": "EntityOrCommon",
+                    "name": "SystemContext"
+                  }
+                }
+              }
+            }
+          },
+          "crm___delete_customer": {
+            "appliesTo": {
+              "resourceTypes": [
+                "Gateway"
+              ],
+              "principalTypes": [
+                "OAuthUser"
+              ],
+              "context": {
+                "type": "Record",
+                "attributes": {
+                  "input": {
+                    "type": "EntityOrCommon",
+                    "name": "DeleteCustomerInput"
+                  },
+                  "system": {
+                    "type": "EntityOrCommon",
+                    "name": "SystemContext"
+                  }
+                }
+              }
+            },
+            "memberOf": [
+              {
+                "id": "CallTool",
+                "type": "Action"
+              }
+            ]
+          },
+          "crm___issue_refund": {
+            "appliesTo": {
+              "resourceTypes": [
+                "Gateway"
+              ],
+              "principalTypes": [
+                "OAuthUser"
+              ],
+              "context": {
+                "type": "Record",
+                "attributes": {
+                  "input": {
+                    "type": "EntityOrCommon",
+                    "name": "IssueRefundInput"
+                  },
+                  "policy_1__temporal_0": {
+                    "type": "Boolean"
+                  },
+                  "policy_2__temporal_0": {
+                    "type": "Boolean"
+                  },
+                  "policy_4__temporal_0": {
+                    "type": "Boolean"
+                  },
+                  "policy_5__temporal_0": {
+                    "type": "Boolean"
+                  },
+                  "system": {
+                    "type": "EntityOrCommon",
+                    "name": "SystemContext"
+                  }
+                }
+              }
+            },
+            "memberOf": [
+              {
+                "id": "CallTool",
+                "type": "Action"
+              }
+            ]
+          },
+          "crm___lookup_customer": {
+            "appliesTo": {
+              "resourceTypes": [
+                "Gateway"
+              ],
+              "principalTypes": [
+                "OAuthUser"
+              ],
+              "context": {
+                "type": "Record",
+                "attributes": {
+                  "input": {
+                    "type": "EntityOrCommon",
+                    "name": "LookupCustomerInput"
+                  },
+                  "system": {
+                    "type": "EntityOrCommon",
+                    "name": "SystemContext"
+                  }
+                }
+              }
+            },
+            "memberOf": [
+              {
+                "id": "CallTool",
+                "type": "Action"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "self_contained": false,
+    "temporal_fields": [
+      "policy_1__temporal_0",
+      "policy_2__temporal_0",
+      "policy_4__temporal_0",
+      "policy_5__temporal_0"
+    ],
+    "provider_fields": [],
+    "decision_kinds": [
+      "request"
+    ]
+  }
+}

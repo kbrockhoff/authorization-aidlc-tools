@@ -1,0 +1,30 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "EchoFunctionLogs",
+      "Effect": "Allow",
+      "Action": ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"],
+      "Resource": "arn:aws:logs:us-east-1:ACCOUNT_ID:log-group:/aws/lambda/azt-probe-*"
+    },
+    {
+      "Sid": "GatewayInvokesEchoFunction",
+      "Effect": "Allow",
+      "Action": "lambda:InvokeFunction",
+      "Resource": "arn:aws:lambda:us-east-1:ACCOUNT_ID:function:azt-probe-*"
+    },
+    {
+      "Sid": "GatewayEvaluatesPolicies",
+      "Effect": "Allow",
+      "Action": [
+        "bedrock-agentcore:AuthorizeAction",
+        "bedrock-agentcore:PartiallyAuthorizeActions",
+        "bedrock-agentcore:GetPolicyEngine"
+      ],
+      "Resource": [
+        "arn:aws:bedrock-agentcore:us-east-1:ACCOUNT_ID:gateway/*",
+        "arn:aws:bedrock-agentcore:us-east-1:ACCOUNT_ID:policy-engine/*"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "case": "tpe_allow",
+  "calls": [
+    {
+      "argv": [
+        "<cedar>",
+        "tpe",
+        "-s",
+        "tests/fixtures/reference/schema.cedarschema",
+        "-p",
+        "tests/fixtures/reference/policies.cedar",
+        "--entities",
+        "tests/fixtures/reference/entities.json",
+        "--principal-type",
+        "User",
+        "-a",
+        "Action::\"read\"",
+        "--resource-type",
+        "Table",
+        "-c",
+        "<tmp>/context.json",
+        "-f",
+        "json",
+        "--principal-eid",
+        "sales_analyst_us",
+        "--resource-eid",
+        "sales.orders"
+      ],
+      "returncode": 0,
+      "stdout": "\nALLOW\n",
+      "stderr": "",
+      "timed_out": false
+    }
+  ],
+  "result": {
+    "decision": "allow",
+    "residuals": [],
+    "diagnostics": []
+  }
+}

@@ -230,3 +230,9 @@ __marimo__/
 .beads-credential-key
 .beads/proxieddb/
 *.gate.lock*
+
+# Project-local pinned toolchain (tools/install-toolchain)
+/.tools/
+
+# Live probe state and results (tools/probes)
+/.probe-state/

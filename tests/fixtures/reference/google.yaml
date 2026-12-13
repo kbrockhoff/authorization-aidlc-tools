@@ -1,0 +1,23 @@
+# Google Agent Gateway translation inputs for the reference policy (authztools-emn).
+mode: role-class            # ADR-0002 option (b), opt-in; `accept` is the default
+parent: projects/123
+binding_target: //networkservices.googleapis.com/projects/123/locations/us-central1/agentGateways/egress-gw
+all_agents: principalSet://agents.global.org-123456789012.system.id.goog/*
+default_identity: principal://agents.global.org-123456789012.system.id.goog/resources/aiplatform/projects/123/locations/us-central1/reasoningEngines/crm-assistant
+mcp_server: crm
+tool_group: crm
+tool_prefix: crm___
+sentinels: [crm___future_tool, crm___future_readonly_tool, crm___future_destructive_tool]
+annotations:                # source action group -> server-declared tool annotation
+  Destructive: destructive_hint
+  ReadOnly: read_only_hint
+role_classes:               # data binding (trust base): who is routed to which agent identity
+  sales:
+    identity: principal://agents.global.org-123456789012.system.id.goog/resources/aiplatform/projects/123/locations/us-central1/reasoningEngines/crm-assistant-sales
+    members: [sales_analyst_us, sales_analyst_eu]
+  finance:
+    identity: principal://agents.global.org-123456789012.system.id.goog/resources/aiplatform/projects/123/locations/us-central1/reasoningEngines/crm-assistant-finance
+    members: [finance_analyst]
+  contractors:
+    identity: principal://agents.global.org-123456789012.system.id.goog/resources/aiplatform/projects/123/locations/us-central1/reasoningEngines/crm-assistant-contractors
+    members: [sales_contractor]

@@ -1,0 +1,136 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "CreateProbeRolesOnlyWithTheBoundary",
+      "Effect": "Allow",
+      "Action": ["iam:CreateRole", "iam:PutRolePolicy", "iam:AttachRolePolicy"],
+      "Resource": "arn:aws:iam::ACCOUNT_ID:role/azt-probe-*",
+      "Condition": {
+        "StringEquals": {
+          "iam:PermissionsBoundary": "arn:aws:iam::ACCOUNT_ID:policy/azt-probe-boundary"
+        }
+      }
+    },
+    {
+      "Sid": "OnlyTheLambdaBasicManagedPolicy",
+      "Effect": "Deny",
+      "Action": "iam:AttachRolePolicy",
+      "Resource": "arn:aws:iam::ACCOUNT_ID:role/azt-probe-*",
+      "Condition": {
+        "ArnNotEquals": {
+          "iam:PolicyARN": "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+        }
+      }
+    },
+    {
+      "Sid": "ManageAndRemoveProbeRoles",
+      "Effect": "Allow",
+      "Action": [
+        "iam:TagRole",
+        "iam:GetRole",
+        "iam:DeleteRole",
+        "iam:DeleteRolePolicy",
+        "iam:DetachRolePolicy",
+        "iam:ListRolePolicies",
+        "iam:ListAttachedRolePolicies"
+      ],
+      "Resource": "arn:aws:iam::ACCOUNT_ID:role/azt-probe-*"
+    },
+    {
+      "Sid": "PassProbeRolesToTheirServicesOnly",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": "arn:aws:iam::ACCOUNT_ID:role/azt-probe-*",
+      "Condition": {
+        "StringEquals": {
+          "iam:PassedToService": ["lambda.amazonaws.com", "bedrock-agentcore.amazonaws.com"]
+        }
+      }
+    },
+    {
+      "Sid": "EchoFunction",
+      "Effect": "Allow",
+      "Action": [
+        "lambda:CreateFunction",
+        "lambda:GetFunction",
+        "lambda:DeleteFunction",
+        "lambda:TagResource"
+      ],
+      "Resource": "arn:aws:lambda:us-east-1:ACCOUNT_ID:function:azt-probe-*"
+    },
+    {
+      "Sid": "EchoFunctionLogGroup",
+      "Effect": "Allow",
+      "Action": "logs:DeleteLogGroup",
+      "Resource": "arn:aws:logs:us-east-1:ACCOUNT_ID:log-group:/aws/lambda/azt-probe-*"
+    },
+    {
+      "Sid": "CreateOnlyEphemeralAgentCoreResources",
+      "Effect": "Allow",
+      "Action": [
+        "bedrock-agentcore:CreatePolicyEngine",
+        "bedrock-agentcore:CreateGateway"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestTag/ephemeral": "true",
+          "aws:RequestTag/project": "authorization-aidlc-tools"
+        }
+      }
+    },
+    {
+      "Sid": "TagOnlyProbeNamedAgentCoreResources",
+      "Effect": "Allow",
+      "Action": "bedrock-agentcore:TagResource",
+      "Resource": [
+        "arn:aws:bedrock-agentcore:us-east-1:ACCOUNT_ID:gateway/azt-probe-*",
+        "arn:aws:bedrock-agentcore:us-east-1:ACCOUNT_ID:policy-engine/azt_probe_*"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestTag/ephemeral": "true",
+          "aws:RequestTag/project": "authorization-aidlc-tools"
+        }
+      }
+    },
+    {
+      "Sid": "UseAndRemoveEphemeralGatewaysAndEngines",
+      "Effect": "Allow",
+      "Action": [
+        "bedrock-agentcore:GetGateway",
+        "bedrock-agentcore:DeleteGateway",
+        "bedrock-agentcore:CreateGatewayTarget",
+        "bedrock-agentcore:GetGatewayTarget",
+        "bedrock-agentcore:DeleteGatewayTarget",
+        "bedrock-agentcore:SynchronizeGatewayTargets",
+        "bedrock-agentcore:InvokeGateway",
+        "bedrock-agentcore:ManageResourceScopedPolicy",
+        "bedrock-agentcore:GetPolicyEngine",
+        "bedrock-agentcore:DeletePolicyEngine",
+        "bedrock-agentcore:CreatePolicy",
+        "bedrock-agentcore:GetPolicy",
+        "bedrock-agentcore:DeletePolicy"
+      ],
+      "Resource": [
+        "arn:aws:bedrock-agentcore:us-east-1:ACCOUNT_ID:gateway/*",
+        "arn:aws:bedrock-agentcore:us-east-1:ACCOUNT_ID:policy-engine/*"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "aws:ResourceTag/ephemeral": "true"
+        }
+      }
+    },
+    {
+      "Sid": "PoliciesInsideEphemeralEngines",
+      "Effect": "Allow",
+      "Action": [
+        "bedrock-agentcore:GetPolicy",
+        "bedrock-agentcore:DeletePolicy"
+      ],
+      "Resource": "arn:aws:bedrock-agentcore:us-east-1:ACCOUNT_ID:policy-engine/*/policy/*"
+    }
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "case": "symcc_error_ill_typed",
+  "calls": [
+    {
+      "argv": [
+        "<cedar>",
+        "symcc",
+        "--cvc5-path",
+        "<cvc5>",
+        "--principal-type",
+        "User",
+        "--action",
+        "Action::\"read\"",
+        "--resource-type",
+        "Column",
+        "-s",
+        "tests/fixtures/reference/schema.cedarschema",
+        "--counterexample",
+        "implies",
+        "-f",
+        "json",
+        "--policies1",
+        "tests/fixtures/symcc/ill_typed.cedar",
+        "--policies2",
+        "tests/fixtures/reference/I1_pii.cedar"
+      ],
+      "returncode": 1,
+      "stdout": "",
+      "stderr": "{\"message\": \"Analysis failed\",\"severity\": \"error\",\"causes\": [\"Failed to compile policy set 1\",\"input policy (set) is not well typed with respect to the schema\"],\"labels\": [],\"related\": [{\"message\": \"for policy `ill_typed`, attribute `nope` on entity type `User` not found\",\"severity\": \"error\",\"causes\": [],\"help\": \"did you mean `role`?\",\"filename\": \"\",\"labels\": [{\"span\": {\"offset\": 87,\"length\": 14}}],\"related\": []}]}\n",
+      "timed_out": false
+    }
+  ],
+  "result": {
+    "query": "implies",
+    "env": [
+      "User",
+      "Action::\"read\"",
+      "Column"
+    ],
+    "status": "error",
+    "counterexample": null,
+    "diagnostics": [
+      {
+        "message": "symcc exited 1",
+        "severity": "error",
+        "causes": [],
+        "help": null,
+        "related": []
+      },
+      {
+        "message": "Analysis failed",
+        "severity": "error",
+        "causes": [
+          "Failed to compile policy set 1",
+          "input policy (set) is not well typed with respect to the schema"
+        ],
+        "help": null,
+        "related": [
+          {
+            "message": "for policy `ill_typed`, attribute `nope` on entity type `User` not found",
+            "severity": "error",
+            "causes": [],
+            "help": "did you mean `role`?",
+            "related": []
+          }
+        ]
+      }
+    ]
+  }
+}

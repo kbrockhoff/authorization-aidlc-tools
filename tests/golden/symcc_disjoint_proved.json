@@ -1,0 +1,44 @@
+{
+  "case": "symcc_disjoint_proved",
+  "calls": [
+    {
+      "argv": [
+        "<cedar>",
+        "symcc",
+        "--cvc5-path",
+        "<cvc5>",
+        "--principal-type",
+        "User",
+        "--action",
+        "Action::\"read\"",
+        "--resource-type",
+        "Column",
+        "-s",
+        "tests/fixtures/reference/schema.cedarschema",
+        "--counterexample",
+        "disjoint",
+        "-f",
+        "json",
+        "--policies1",
+        "tests/fixtures/symcc/clearance_gt0.cedar",
+        "--policies2",
+        "tests/fixtures/symcc/forbid_all.cedar"
+      ],
+      "returncode": 0,
+      "stdout": "✓ Policy sets are disjoint: VERIFIED\n",
+      "stderr": "",
+      "timed_out": false
+    }
+  ],
+  "result": {
+    "query": "disjoint",
+    "env": [
+      "User",
+      "Action::\"read\"",
+      "Column"
+    ],
+    "status": "proved",
+    "counterexample": null,
+    "diagnostics": []
+  }
+}

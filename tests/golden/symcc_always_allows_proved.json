@@ -1,0 +1,42 @@
+{
+  "case": "symcc_always_allows_proved",
+  "calls": [
+    {
+      "argv": [
+        "<cedar>",
+        "symcc",
+        "--cvc5-path",
+        "<cvc5>",
+        "--principal-type",
+        "User",
+        "--action",
+        "Action::\"read\"",
+        "--resource-type",
+        "Column",
+        "-s",
+        "tests/fixtures/reference/schema.cedarschema",
+        "--counterexample",
+        "always-allows",
+        "-f",
+        "json",
+        "-p",
+        "tests/fixtures/symcc/permit_all.cedar"
+      ],
+      "returncode": 0,
+      "stdout": "✓ Policy set always allows: VERIFIED\n",
+      "stderr": "",
+      "timed_out": false
+    }
+  ],
+  "result": {
+    "query": "always-allows",
+    "env": [
+      "User",
+      "Action::\"read\"",
+      "Column"
+    ],
+    "status": "proved",
+    "counterexample": null,
+    "diagnostics": []
+  }
+}

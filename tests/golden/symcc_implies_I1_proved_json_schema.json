@@ -1,0 +1,46 @@
+{
+  "case": "symcc_implies_I1_proved_json_schema",
+  "calls": [
+    {
+      "argv": [
+        "<cedar>",
+        "symcc",
+        "--cvc5-path",
+        "<cvc5>",
+        "--principal-type",
+        "User",
+        "--action",
+        "Action::\"read\"",
+        "--resource-type",
+        "Column",
+        "-s",
+        "tests/fixtures/reference/schema.json",
+        "--schema-format",
+        "json",
+        "--counterexample",
+        "implies",
+        "-f",
+        "json",
+        "--policies1",
+        "tests/fixtures/reference/policies.cedar",
+        "--policies2",
+        "tests/fixtures/reference/I1_pii.cedar"
+      ],
+      "returncode": 0,
+      "stdout": "✓ Policy set 1 implies policy set 2: VERIFIED\n",
+      "stderr": "",
+      "timed_out": false
+    }
+  ],
+  "result": {
+    "query": "implies",
+    "env": [
+      "User",
+      "Action::\"read\"",
+      "Column"
+    ],
+    "status": "proved",
+    "counterexample": null,
+    "diagnostics": []
+  }
+}

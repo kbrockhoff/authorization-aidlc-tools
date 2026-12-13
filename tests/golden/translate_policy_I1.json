@@ -1,0 +1,71 @@
+{
+  "case": "translate_policy_I1",
+  "calls": [
+    {
+      "argv": [
+        "<cedar>",
+        "translate-policy",
+        "--direction",
+        "cedar-to-json",
+        "-p",
+        "tests/fixtures/reference/I1_pii.cedar",
+        "-f",
+        "json"
+      ],
+      "returncode": 0,
+      "stdout": "{\"templates\":{},\"staticPolicies\":{\"I1\":{\"effect\":\"permit\",\"principal\":{\"op\":\"All\"},\"action\":{\"op\":\"All\"},\"resource\":{\"op\":\"All\"},\"conditions\":[{\"kind\":\"when\",\"body\":{\"||\":{\"left\":{\"!\":{\"arg\":{\".\":{\"left\":{\"Var\":\"resource\"},\"attr\":\"pii\"}}}},\"right\":{\".\":{\"left\":{\"Var\":\"principal\"},\"attr\":\"pii_access\"}}}}}],\"annotations\":{\"id\":\"I1\"}}},\"templateLinks\":[]}\n",
+      "stderr": "",
+      "timed_out": false
+    }
+  ],
+  "result": {
+    "templates": {},
+    "staticPolicies": {
+      "I1": {
+        "effect": "permit",
+        "principal": {
+          "op": "All"
+        },
+        "action": {
+          "op": "All"
+        },
+        "resource": {
+          "op": "All"
+        },
+        "conditions": [
+          {
+            "kind": "when",
+            "body": {
+              "||": {
+                "left": {
+                  "!": {
+                    "arg": {
+                      ".": {
+                        "left": {
+                          "Var": "resource"
+                        },
+                        "attr": "pii"
+                      }
+                    }
+                  }
+                },
+                "right": {
+                  ".": {
+                    "left": {
+                      "Var": "principal"
+                    },
+                    "attr": "pii_access"
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "annotations": {
+          "id": "I1"
+        }
+      }
+    },
+    "templateLinks": []
+  }
+}

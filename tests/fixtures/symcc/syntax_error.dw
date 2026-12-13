@@ -1,0 +1,2 @@
+@id("bad")
+permit (principal, action, resource) when { formerly( ;

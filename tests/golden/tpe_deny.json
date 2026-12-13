@@ -1,0 +1,40 @@
+{
+  "case": "tpe_deny",
+  "calls": [
+    {
+      "argv": [
+        "<cedar>",
+        "tpe",
+        "-s",
+        "tests/fixtures/reference/schema.cedarschema",
+        "-p",
+        "tests/fixtures/reference/policies.cedar",
+        "--entities",
+        "tests/fixtures/reference/entities.json",
+        "--principal-type",
+        "User",
+        "-a",
+        "Action::\"drop\"",
+        "--resource-type",
+        "Table",
+        "-c",
+        "<tmp>/context.json",
+        "-f",
+        "json",
+        "--principal-eid",
+        "sales_analyst_us",
+        "--resource-eid",
+        "sales.orders"
+      ],
+      "returncode": 2,
+      "stdout": "\nDENY\n",
+      "stderr": "",
+      "timed_out": false
+    }
+  ],
+  "result": {
+    "decision": "deny",
+    "residuals": [],
+    "diagnostics": []
+  }
+}

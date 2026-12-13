@@ -1,0 +1,16 @@
+# AgentCore translation inputs for the reference policy (authztools-53q).
+gateway_arn: arn:aws:bedrock-agentcore:us-east-1:111122223333:gateway/crm-gw
+principal_type: User
+tool_group: crm             # members of this source action group are the gateway's tools
+sentinels:                  # tools that do not exist yet: proved (I4), never emitted
+  - crm___future_tool
+  - crm___future_readonly_tool
+  - crm___future_destructive_tool
+claims:                     # how the IdP carries each User attribute as a JWT claim
+  role: string
+  employment: enum
+  pii_access: bool
+  can_write: bool
+  clearance: {kind: rank, values: [0, 1, 2]}
+  domains: set
+  regions: set

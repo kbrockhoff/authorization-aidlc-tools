@@ -1,4 +1,541 @@
 # Brockhoff Cloud Fine-Grained Authorization AI-DLC Tooling
 
-Provides tools for agents and humans to systematically define and validate
-fine-grained authorization.
+`authztools` lets people and AI agents define fine-grained authorization
+**once**, prove it has no access holes, and generate the configuration for
+each platform that enforces it.
+
+Today, authorization is usually written straight into each platform's own
+mechanism: Lake Formation grants, IAM policies, MCP-gateway tool rules,
+relationship tuples. Nobody can read the policy as a whole, holes are found
+in audits or incidents, and nothing checks what an agent generates. This
+project replaces that with policy as code that is linted, formally
+verified and translated. See [intent.md](intent.md) for the full problem
+statement, goals and success criteria.
+
+> **Status: early MVP.** The toolchain adapter and the Ory Keto translator
+> work. The other components are planned; the spikes under
+> [`spikes/`](spikes/) prove each one is feasible. See [Status](#status).
+
+## How it works
+
+```
+policy (*.cedar, *.dw) ──► lint ──► verify (SymCC proofs, counterexamples)
+                                        │
+                                        ▼
+                                    translate ──► AWS Lake Formation
+                                        │     ├─► Amazon Bedrock AgentCore Policy
+                                        │     ├─► Google Agent Gateway (IAM UAP)
+                                        │     └─► Ory Keto (OPL + tuples)
+                                        ▼
+               equivalence check (target ⊆ policy) ──► access diff ──► apply ──► drift check
+```
+
+- **One source language: [Cedar](https://www.cedarpolicy.com/)**
+  ([ADR-0001](docs/adr/0001-source-policy-language.md)). Agent rules that
+  depend on history ("at most 3 refunds in 5 minutes") use the
+  [Dogwood](docs/research/dogwood.md) temporal extension.
+- **Formal verification first.** Invariants such as "a PII column is
+  readable only with `pii_access`" are proved with
+  SymCC (Cedar's verified symbolic compiler) and the cvc5 solver
+  for *every* principal, resource and attribute value, not for sample
+  requests. A failed proof comes with a concrete counterexample. When a
+  proof is impossible, the tool falls back to exhaustive checking over a
+  finite snapshot, then to tests, and says which level each property
+  reached.
+- **Honest translation.** Each target is less expressive than Cedar. A rule
+  a target cannot enforce is never approximated: it is folded to the value
+  that makes the target *stricter* (fail closed) and reported. Every
+  translation is checked for soundness: the target grants nothing the
+  source denies.
+- **Same workflow for people and agents.** Every stage is a CLI command
+  with machine-readable output and meaningful exit codes, so CI and AI
+  agents can act on the results.
+
+## Status
+
+| Component | State | Where |
+|---|---|---|
+| Toolchain adapter: runs pinned `cedar`, `cvc5`, `dogwood`; typed, fail-closed results | **Working** | `src/authztools/toolchain/` |
+| Ory Keto translator: OPL, tuples, `keto.yml`, depth safety, soundness proof | **Working** | `src/authztools/translate/keto/` |
+| Keto live differential check and drift check against a real Keto | **Working** | `src/authztools/translate/keto/live.py` |
+| Keto deployment safety checks and tuple apply | **Working** | `src/authztools/translate/keto/{safety,apply}.py` |
+| Counterexamples: confirmed, minimised, replayable (`authztools explain`) | **Working** | `src/authztools/verify/{counterexample,evidence,values}.py` |
+| Dogwood temporal-profile lint (`authztools lint dogwood`) | **Working** | `src/authztools/lint/dogwood/` |
+| IR: rule conditions with leaf polarity and fail-closed folding; ReBAC userset rewrites and derived edges (`authztools lint rebac`) | **Working** | `src/authztools/ir/` |
+| `verify`: invariants proved with SymCC, rule hygiene, evidence bundle | **Working** | `src/authztools/verify/` |
+| Audit report: JSON (schema-valid, deterministic), Markdown, HTML, SARIF, compliance evidence status (`authztools report`) | **Working** (signing planned) | `src/authztools/report/` |
+| Cedar lint | Planned | `src/authztools/lint/` |
+| AgentCore: rounding-safe number bounds (`authztools lint agentcore-bounds`) and a weekly live probe | **Working** | `src/authztools/translate/agentcore/bounds.py`, `tools/probes/` |
+| AgentCore translator: restricted Cedar, claims as tags, soundness proof (`authztools translate agentcore`) | **Working** | `src/authztools/translate/agentcore/` |
+| Google Agent Gateway translator: UAP plan, `accept` and `role-class` modes (`authztools translate google`) | **Working** | `src/authztools/translate/google/` |
+| Lake Formation translator | Planned (spike prototype exists) | `spikes/policy-language/cedar/targets/lakeformation/` |
+
+Work is tracked with [beads](https://github.com/gastownhall/beads):
+`bd ready` lists what is available.
+
+## Install
+
+You need [uv](https://docs.astral.sh/uv/), Rust's `cargo` (1.85 or
+newer), `curl` and `unzip`. Supported platforms: macOS and Linux, on
+arm64 or x86_64.
+
+```bash
+git clone https://github.com/kbrockhoff/authorization-aidlc-tools.git
+cd authorization-aidlc-tools
+tools/install-toolchain   # cedar 4.15.0, cvc5 1.3.1, dogwood 1.2.1, Ory Keto 26.2.0 into .tools/ (builds from crates.io; takes minutes)
+uv sync                   # Python 3.13 environment and locked dependencies
+uv run authztools toolchain
+```
+
+After the first release, `uv tool install authztools` (or `pip install
+authztools`) installs the CLI from PyPI. The external tools are still
+needed: install them with `tools/install-toolchain` from a checkout of
+this repository, or point `$CEDAR`, `$CVC5` and `$DOGWOOD` at the pinned
+binaries.
+
+`authztools toolchain` checks every tool against its pinned version and
+build features, and prints versions and sha256 digests. Every command
+refuses to run on a mismatch. Keto is needed only by `authztools keto
+diff`. The tools are found through `$CEDAR`, `$CVC5`, `$DOGWOOD`, `$KETO`,
+`$AUTHZTOOLS_TOOLCHAIN_DIR/bin`, a `.tools/bin`
+directory in the working directory or an ancestor, or `PATH`.
+
+## Usage
+
+### Translate a ReBAC policy to Ory Keto
+
+The source is a Cedar policy written in a Zanzibar-style encoding:
+`Userset` entities stand for `object#relation`, and hierarchy edges stand
+for tuples. [`tests/fixtures/rebac/`](tests/fixtures/rebac/) is a complete
+example, with nested groups, a folder tree, a ban list and an ABAC
+exception.
+
+```bash
+uv run authztools translate keto \
+  --schema   tests/fixtures/rebac/schema.cedarschema \
+  --policies tests/fixtures/rebac/policies.cedar \
+  --entities tests/fixtures/rebac/entities.json \
+  --out      out/keto
+```
+
+```
+wrote out/keto: 63 tuples, max_read_depth 22 (needs 19), negated relations flattened: ['banned', 'm_r8_contractor_0']
+  untranslatable: R5.purge `context.mfa` (reads request context) -> False
+  I6 (Keto model + assumptions => source): proved
+```
+
+The output directory contains:
+
+| File | What |
+|---|---|
+| `namespaces.keto.ts` | OPL namespaces and permits |
+| `tuples.json` | relation tuples for the entity snapshot |
+| `keto.yml` | Keto config: strict mode on, `max_read_depth` computed from the data, write API bound to loopback. `dsn` is a placeholder to set for your deployment. |
+| `keto_model*.cedar`, `model.cedarschema.json` | Cedar model of the generated configuration, used for the soundness proof |
+| `summary.json` | machine-readable report: depth, flattened and materialised relations, untranslatable rules, proof result |
+
+The translator also guards against two Keto behaviours found in the
+[ReBAC spike](spikes/policy-language/rebac-keto/findings.md):
+
+- **Default depth denies silently.** With Keto's default
+  `max_read_depth` of 5, any access path deeper than one group hop is
+  denied. The translator sizes the depth from the longest relationship
+  chain in the data.
+- **Negation fails open when depth runs out.** Keto v26.2.0 can allow a
+  banned user when the ban is reached through deeply nested groups. Every
+  relation read under `!` is flattened to direct user tuples, so its
+  depth is constant.
+
+If either check fails, or the relationship data has a cycle, nothing is
+written. Rules that read request context (Keto has none) are folded fail
+closed and listed. Attribute conditions are materialised into relations
+for this snapshot, using the real Cedar evaluator. That makes the output
+snapshot-bound: regenerate it when entity data changes.
+
+Add `--no-proof` to skip the SymCC soundness proof.
+
+### Check the translation against a real Keto
+
+The soundness proof runs on a Cedar *model* of the Keto configuration,
+which assumes unbounded read depth. The live check closes that gap. It
+starts a local Keto with the generated config, OPL and tuples, and checks
+every request in the snapshot (every principal, object, action and boolean
+context value) against the real Cedar evaluator:
+
+```bash
+uv run authztools keto diff \
+  --schema   tests/fixtures/rebac/schema.cedarschema \
+  --policies tests/fixtures/rebac/policies.cedar \
+  --entities tests/fixtures/rebac/entities.json
+```
+
+```
+Keto live diff: 288 requests (exhaustive over the snapshot); 0 holes, 0 unexplained gaps, 7 gaps from reported fail-closed rules, 0 errors
+```
+
+The check fails on any **hole** (Keto allows, Cedar denies), on any Keto
+error, and on any **unexplained gap**: a deny that no reported
+fail-closed rule accounts for, such as one caused by running out of read
+depth. CI runs it on every change.
+
+### Detect drift in a running Keto
+
+The tool owns every tuple ([ADR-0002](docs/adr/0002-target-gaps-and-ownership.md)).
+`keto drift` re-translates the current snapshot and compares the result
+with the tuples in a running Keto:
+
+```bash
+uv run authztools keto drift --schema … --policies … --entities current-snapshot.json \
+  --read-url http://keto:4466
+```
+
+Every difference is reported. The run fails on differences that fail
+open:
+
+- an **excess grant**: a tuple written outside the tool;
+- a **missing exclusion**: a ban tuple that was deleted, or a
+  **stale materialised forbid**. For example, a user who became a
+  contractor is not yet excluded from confidential objects.
+
+Re-run it whenever tuples or entity attributes change.
+
+### Apply tuples to a deployed Keto
+
+`keto apply` runs preflight checks, then makes the running Keto's tuples
+match the translation:
+
+```bash
+uv run authztools keto apply --schema … --policies … --entities … \
+  --config deployed/keto.yml \
+  --read-url http://keto:4466 --write-url http://127.0.0.1:4467 \
+  --exposed-url https://keto.example.com   # client-facing address(es)
+```
+
+It refuses to write anything (exit 2) when any of these is true:
+
+- the soundness proof does not pass;
+- the deployed `keto.yml` has strict mode off (`KETO-STRICT-OFF`): Keto
+  would honour tuples written directly against a permit name;
+- `max_read_depth` is below what the data needs (`KETO-DEPTH`);
+- the write API is not bound to loopback (`KETO-WRITE-EXPOSED`). It has no
+  authorization, so anyone who reaches it can grant access;
+- the server has not loaded every generated namespace
+  (`KETO-NAMESPACES-MISSING`). Keto still reports ready when its OPL fails
+  to parse.
+
+`KETO-WRITE-EXPOSED` is the only finding you can accept, with
+`--accept KETO-WRITE-EXPOSED`, and only if a network control the tool
+cannot see restricts the write API to the apply pipeline.
+
+Changes are applied in a safe order:
+
+1. add missing bans;
+2. remove excess grants;
+3. add missing grants;
+4. remove excess bans.
+
+A half-applied run is therefore never more permissive than both the old
+and the new state. Drift must be empty afterwards. Use `--dry-run` to
+print the plan without changing anything.
+
+`authztools keto check-config --config keto.yml` runs only the config
+checks.
+
+### Lint Dogwood temporal rules
+
+Agent-plane rules may use a restricted profile of Dogwood temporal
+conditions (`when temporal { … }`). Run lint on the `.dw` files:
+
+```bash
+uv run authztools lint dogwood policies.dw   # -v also prints info findings
+```
+
+Dogwood checks the file first. Lint then parses each temporal block with a
+port of Dogwood's own grammar and reports:
+
+| Code | Severity | What |
+|---|---|---|
+| DW-TP-1 | error | `tp(t)` outside the past operator in a `count`/`sum`. `formerly within W P && tp(t)` parses as `(formerly within W P) && tp(t)`, so the aggregate counts the wrong timepoints |
+| DW-POL-1 | error | `unless temporal`, a `temporal { }` marker inside a Cedar condition, or `!` over a temporal operator: the polarity flips |
+| DW-QUOTA-1 | error | more than 3 temporal operators in one policy (AgentCore quota) |
+| DW-PROFILE-1 | error | outside the profile: `previous`, macros, `guardrails` |
+| DW-SESSION-1 | note | a new caller-chosen session id (empty history) would lift this forbid (rate or budget caps) or could grant this permit. Treat it as defence in depth only ([ADR-0002](docs/adr/0002-target-gaps-and-ownership.md)) |
+| DW-SESSION-0 | info | a session reset can only remove access |
+| DW-PARSE | error | Dogwood rejects the file, or lint's parser disagrees with Dogwood |
+
+The command exits 1 if there is any error.
+
+### Declare ReBAC inheritance
+
+In the Cedar ReBAC encoding, inheritance (folder viewers can see the
+documents inside) is a `Userset`-in-`Userset` hierarchy edge. Declare it
+as a rewrite instead of writing the edges by hand:
+
+```yaml
+# rebac.yaml
+userset_type: Userset
+relations:
+  Folder:
+    viewer: viewer | parent.viewer   # direct tuples, plus the parent folder's viewers
+    banned: banned                   # a ban is not inherited
+  Document:
+    viewer: viewer | folder.viewer
+```
+
+```bash
+uv run authztools lint rebac --schema schema.cedarschema --declarations rebac.yaml \
+  --entities snapshot.json --materialise snapshot-with-edges.json
+```
+
+Lint rejects:
+
+- `REBAC-REWRITE`: a rewrite with `&` or `!`. Cedar's hierarchy is a
+  union, so "a ban on a folder blocks inheritance below it" cannot be
+  encoded; write the exclusion as a forbid on the object;
+- `REBAC-EDGE-UNDECLARED`: a hand-written edge no rewrite derives;
+- `REBAC-EDGE-MISSING`: a derived edge absent from a materialised snapshot;
+- `REBAC-CYCLE`: cyclic relationship data;
+- `REBAC-USERSET-MISMATCH`: an object whose relation attribute does not
+  name its own userset.
+
+`tests/fixtures/rebac-derived/` is a complete example.
+
+### Translate agent rules to AgentCore Policy
+
+AgentCore Policy accepts a restricted Cedar:
+
+- the principal is `AgentCore::OAuthUser` with no attributes; every JWT
+  claim is a **string tag**;
+- tools are concrete actions, with no custom action groups;
+- the resource is the gateway.
+
+Declare how each user attribute travels as a claim in `agentcore.yaml`
+([example](tests/fixtures/reference/agentcore.yaml)):
+
+```yaml
+gateway_arn: arn:aws:bedrock-agentcore:us-east-1:111122223333:gateway/crm-gw
+principal_type: User
+tool_group: crm          # members of this action group are the gateway's tools
+sentinels: [crm___future_tool]
+claims:
+  role: string           # getTag("role") == "…"
+  employment: enum       # getTag("employment") == "employee"
+  pii_access: bool       # getTag("pii_access") == "true"
+  clearance: {kind: rank, values: [0, 1, 2]}
+  domains: set           # JSON array text: getTag("domains") like "*\"sales\"*"
+```
+
+```bash
+uv run authztools translate agentcore --schema schema.cedarschema \
+  --policies policies.cedar --config agentcore.yaml --out out/agentcore
+```
+
+The translator:
+
+1. selects the agent-plane rules;
+2. expands action groups to the current tools;
+3. makes number bounds rounding-safe;
+4. rewrites attribute tests as tag tests. A test it cannot express is
+   folded fail closed and reported, and a permit that folds to `false`
+   is skipped;
+5. adds fail-closed tag guards: a permit requires every tag it reads, and
+   a forbid fires when one is missing.
+
+It then proves soundness with SymCC: the AgentCore output plus the claim
+encoding assumptions implies the source, for every tool, including
+sentinel tools that do not exist yet. The output is one policy per file,
+plus a reconstructed AgentCore schema. That schema is a reconstruction:
+AgentCore generates its own schema from the tool manifests.
+
+### Translate agent rules to Google Agent Gateway
+
+Google's egress gateway sees only the agent identity and the tool (its
+name and its server-declared annotations). It sees neither the end user
+nor the tool arguments. `authztools translate google` emits an IAM Unified
+Access Policy plan ([example config](tests/fixtures/reference/google.yaml)):
+
+- a tool whose rules read tool arguments gets no ALLOW. It is denied on
+  Google and reported as an acknowledged gap;
+- mode `accept` (the default): the same applies to rules on the end user;
+- mode `role-class` (opt-in, [ADR-0002](docs/adr/0002-target-gaps-and-ownership.md)):
+  each role class gets its own agent identity. An identity is allowed a
+  tool only if every member of the class is allowed by the whole source
+  policy. The routing of users to identities is recorded as a
+  `data-binding` assumption in the trust base;
+- unconditional forbids on annotated groups become DENY rules on the
+  annotation (`destructive_hint`), which also cover tools added later.
+  They are also repeated by name, because annotations are server-declared.
+
+Soundness is checked exhaustively on the snapshot against a model of UAP
+evaluation (every user × every tool, including sentinel tools). A plan
+bound in `DRY_RUN`, or an ALLOW without a tool condition, is refuted.
+
+### AgentCore number bounds
+
+AgentCore rounds a JSON `number` tool argument to 4 places for the policy
+but passes the unrounded value to the tool. So `amount <= 500.0` in a
+permit lets the tool receive up to 500.00005. Bounds on number arguments
+must therefore be emitted rounding-safe: a permit gets `lessThan` instead
+of `lessThanOrEqual`. Exactly 500 is then denied, which is reported as a
+completeness gap. Lint an AgentCore policy set for unsafe bounds (hole
+class 8b.11):
+
+```bash
+uv run authztools lint agentcore-bounds policies.cedar [--exact amount]
+```
+
+`--exact PARAM` declares that a parameter never carries more than 4
+decimal places. Its bounds are then kept exact, and that declaration is
+a trust-base assumption. The behaviour is re-measured weekly on a live
+gateway; see [`tools/probes/`](tools/probes/README.md).
+
+### Verify invariants
+
+Declare invariants as SymCC checks in `invariants.yaml`
+([example](tests/fixtures/reference/invariants.yaml)). Each check gives:
+
+- a query kind (`implies`, `always-denies`, …);
+- an envelope policy, or a TPE-derived one;
+- a `where` filter over the schema's request environments.
+
+```bash
+uv run authztools verify --schema schema.cedarschema --policies policies.cedar \
+  --entities entities.json --invariants invariants.yaml --hygiene --bundle report/
+```
+
+```
+I1: PROVED   (1 SymCC queries, 0.012s) PII confidentiality
+I2: PROVED   (18 SymCC queries, 0.21s) Contractor exclusion
+…
+hygiene P7: redundant
+```
+
+An invariant is proved only if every query is VERIFIED. A refutation's
+counterexample is confirmed and minimised before it is written to the
+bundle. Errors, unknowns and filters that match no environment fail the
+run. `--hygiene` also reports rules that are dead, that may error (an
+erroring forbid fails open), or that are redundant.
+
+### Replay a counterexample
+
+When a proof fails, SymCC returns a counterexample. Before it is
+reported, it is:
+
+- confirmed with the concrete Cedar evaluator;
+- shrunk to a minimal entity slice, with values simplified (SymCC can
+  pick numbers such as `9223372036854775806`);
+- given readable ids.
+
+It is then written to `evidence/counterexamples/<id>.json` in the
+report bundle, together with copies of the schema and policies it was
+evaluated against. Anyone with the bundle can replay it:
+
+```bash
+uv run authztools explain --bundle report/ --counterexample cx-I2-1
+```
+
+The command prints each policy set's decision and determining rules. It
+exits 0 only if the recorded violation still reproduces.
+
+### Write the audit report
+
+`authztools report` runs verification, hygiene and the configured
+translators, then writes the audit report bundle described in
+[docs/design/audit-report.md](docs/design/audit-report.md). It is
+configured by an `authztools.yaml`
+([example](tests/fixtures/reference/authztools.yaml)); paths in it are
+relative to the file.
+
+```bash
+uv run authztools report --config authztools.yaml --out audit/
+```
+
+```
+wrote audit: verdict FAIL (10 properties, 5 findings)
+  insufficient-assurance: I6.gcp-agent-gateway (exhaustive < required proof)
+```
+
+The bundle contains:
+
+- `report.json`: the canonical report, validated against
+  [the schema](docs/design/audit-report.schema.json) before it is written;
+- `report.md` and `report.html`: the same content for people to read;
+- `findings.sarif`: findings for code scanning;
+- `plans/<target>/`: the generated target plans;
+- `evidence/`: input copies, TPE envelopes and replayable counterexamples.
+
+With the same inputs and toolchain, a re-run produces the same report
+apart from the `run` timestamps and solver durations, and the same
+`report_id`. With a `compliance` mapping
+([examples](docs/design/examples/compliance/)), each control gets an
+evidence status: `met`, `failing`, `incomplete` or `absent`. The status
+reflects only this run's evidence; the tool never claims a control is
+met. `effective_access: false` skips the principal × resource × action
+table, which costs one Cedar call per request. The `release` profile
+will sign the report (authztools-hxb); until then it refuses to run.
+
+### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | success |
+| 1 | the soundness proof did not pass; the live diff found a hole, error or unexplained gap; drift fails open; `check-config` has findings; `explain` did not reproduce the counterexample; lint found an error (including `lint agentcore-bounds`); or the `report` verdict is fail |
+| 2 | translation or apply refused as unsafe or unsupported, or an invalid `report` configuration; nothing written |
+| 3 | toolchain missing, or a tool's version or features do not match the pin |
+
+## Development
+
+```bash
+uv run ruff check . && uv run ruff format --check .
+uv run pyright              # strict
+uv run pytest               # tests marked `toolchain` skip if .tools/ is missing
+uv run pytest -m toolchain  # only the tests that run the real binaries
+```
+
+CI sets `AUTHZTOOLS_REQUIRE_TOOLCHAIN=1`, so missing binaries fail instead
+of skipping. Rules for contributors (and agents) are in
+[CLAUDE.md](CLAUDE.md) / [AGENTS.md](AGENTS.md). The main ones:
+
+- Only `authztools.toolchain` runs external tools.
+- Every new tool call gets a golden test case.
+- Every new check gets a seeded defect that proves it catches something.
+
+## Releasing
+
+Releases are automated with
+[release-please](https://github.com/googleapis/release-please)
+(`.github/workflows/release.yml`):
+
+1. Merge to `main` with [Conventional Commits](https://www.conventionalcommits.org/)
+   (`feat:`, `fix:`, `feat!:` …). release-please opens or updates a
+   release PR that bumps the version in `pyproject.toml` and updates
+   `CHANGELOG.md`. Before 1.0, `feat` bumps the minor version.
+2. Merge the release PR. That tags `vX.Y.Z` and creates the GitHub release.
+3. The workflow builds the sdist and wheel once, checks them, attaches
+   them with `SHA256SUMS` to the release, and publishes them to
+   [PyPI](https://pypi.org/project/authztools/) with trusted publishing.
+
+One-time setup: a repository secret `RELEASE_PLEASE_TOKEN` (a fine-grained
+token with contents and pull-requests read/write, so the release PR runs
+CI), a `pypi` environment, and a PyPI trusted publisher for this
+repository, workflow `release.yml` and environment `pypi`.
+
+The version lives only in `pyproject.toml`; `authztools --version` reads
+it from the installed package metadata.
+
+## Repository layout
+
+| Path | What |
+|---|---|
+| [`intent.md`](intent.md) | problem, goals, hole classes, success criteria, open questions |
+| [`docs/adr/`](docs/adr/) | decisions: Cedar as source language, target gaps and ownership, Python implementation |
+| [`docs/research/`](docs/research/) | desk research on candidate languages and on each target platform |
+| [`docs/design/`](docs/design/) | audit report design and JSON schema |
+| [`spikes/`](spikes/) | reproducible evidence: language bake-off, Dogwood, ReBAC/Keto, AgentCore probe |
+| `src/authztools/` | the tool |
+| `tools/install-toolchain` | installs the pinned external tools |
+| `tests/` | unit, golden and live-toolchain tests; fixtures copied from the spikes |
+
+## License
+
+[Apache License 2.0](LICENSE).

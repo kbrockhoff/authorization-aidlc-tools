@@ -1,0 +1,42 @@
+{
+  "case": "symcc_always_denies_refuted",
+  "calls": [
+    {
+      "argv": [
+        "<cedar>",
+        "symcc",
+        "--cvc5-path",
+        "<cvc5>",
+        "--principal-type",
+        "User",
+        "--action",
+        "Action::\"read\"",
+        "--resource-type",
+        "Table",
+        "-s",
+        "tests/fixtures/reference/schema.cedarschema",
+        "--no-counterexample",
+        "always-denies",
+        "-f",
+        "json",
+        "-p",
+        "tests/fixtures/reference/policies.cedar"
+      ],
+      "returncode": 0,
+      "stdout": "✗ Policy set always denies: DOES NOT HOLD\n",
+      "stderr": "",
+      "timed_out": false
+    }
+  ],
+  "result": {
+    "query": "always-denies",
+    "env": [
+      "User",
+      "Action::\"read\"",
+      "Table"
+    ],
+    "status": "refuted",
+    "counterexample": null,
+    "diagnostics": []
+  }
+}

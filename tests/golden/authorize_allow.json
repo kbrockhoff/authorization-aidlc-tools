@@ -1,0 +1,40 @@
+{
+  "case": "authorize_allow",
+  "calls": [
+    {
+      "argv": [
+        "<cedar>",
+        "authorize",
+        "-p",
+        "tests/fixtures/reference/policies.cedar",
+        "--entities",
+        "tests/fixtures/reference/entities.json",
+        "--principal",
+        "User::\"sales_analyst_us\"",
+        "--action",
+        "Action::\"read\"",
+        "--resource",
+        "Table::\"sales.orders\"",
+        "-c",
+        "<tmp>/context.json",
+        "-v",
+        "-f",
+        "json",
+        "-s",
+        "tests/fixtures/reference/schema.cedarschema"
+      ],
+      "returncode": 0,
+      "stdout": "\nALLOW\n\nnote: this decision was due to the following policies:\n  P1.table\n\n",
+      "stderr": "",
+      "timed_out": false
+    }
+  ],
+  "result": {
+    "decision": "allow",
+    "determining_policies": [
+      "P1.table"
+    ],
+    "evaluation_errors": [],
+    "diagnostics": []
+  }
+}

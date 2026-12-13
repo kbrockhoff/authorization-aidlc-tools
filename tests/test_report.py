@@ -1,0 +1,229 @@
+"""Audit report generator (authztools-2gy; docs/design/audit-report.md)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import jsonschema
+import pytest
+
+from authztools.cli import EXIT_REFUSED, EXIT_UNSOUND, main
+from authztools.report.build import compliance_status, load_mapping, load_schema
+from authztools.report.jcs import canonical, digest
+from authztools.report.run import ReportError, generate, load_config
+from authztools.toolchain import Toolchain
+from golden_cases import REPO
+
+R = REPO / "tests" / "fixtures" / "reference"
+EXAMPLE = json.loads((REPO / "docs" / "design" / "examples" / "reference-audit-report.json").read_text())
+MAPPINGS = REPO / "docs" / "design" / "examples" / "compliance"
+
+
+def _config(tmp: Path, extra: str = "", policies: str = "policies.cedar") -> Path:
+    text = (R / "authztools.yaml").read_text().replace("policies: policies.cedar", f"policies: {policies}")
+    cfg = R / f".tmp-{tmp.name}.yaml"
+    cfg.write_text(text + extra)
+    return cfg
+
+
+@pytest.fixture(scope="module")
+def bundle(toolchain: Toolchain, tmp_path_factory: pytest.TempPathFactory) -> tuple[dict[str, Any], Path]:
+    out = tmp_path_factory.mktemp("bundle")
+    cfg = _config(out)
+    try:
+        return generate(toolchain, load_config(cfg), out), out
+    finally:
+        cfg.unlink()
+
+
+# --------------------------------------------------------------------------- JCS (offline)
+
+
+def test_jcs_canonical_form() -> None:
+    assert canonical({"b": 1, "a": [True, None, "é"], "c": 1.5}) == '{"a":[true,null,"é"],"b":1,"c":1.5}'
+    assert canonical(1e21) == "1e+21" and canonical(2.0) == "2" and canonical(0.000001) == "0.000001"
+    assert digest({"a": 1}) == digest({"a": 1})
+
+
+# --------------------------------------------------------------------------- reference report
+
+
+@pytest.mark.toolchain
+def test_reference_report_is_schema_valid_and_has_the_example_structure(
+    bundle: tuple[dict[str, Any], Path],
+) -> None:
+    r, out = bundle
+    on_disk = json.loads((out / "report.json").read_text())
+    jsonschema.Draft202012Validator(load_schema()).validate(on_disk)  # pyright: ignore[reportUnknownMemberType]
+    assert set(EXAMPLE) - {"proof_artifacts", "waivers"} <= set(r)
+    assert {p["id"] for p in r["properties"]} == {
+        "H1",
+        "I1",
+        "I2",
+        "I3",
+        "I4",
+        "I5",
+        "I7",
+        "R1",
+        "I6.aws-agentcore",
+        "I6.gcp-agent-gateway",
+    }
+    # The same verdict as the design example: Google soundness is exhaustive, proof is required.
+    assert r["verdict"] == EXAMPLE["verdict"]
+    for name in (
+        "report.md",
+        "report.html",
+        "findings.sarif",
+        "plans/aws-agentcore/policies/A2.sales.cedar",
+        "plans/gcp-agent-gateway/uap-plan.json",
+    ):
+        assert (out / name).is_file(), name
+    assert all(not i["path"].startswith("/") for i in r["inputs"])
+    assert len(list((out / "evidence" / "inputs").iterdir())) == len(r["inputs"])
+
+
+@pytest.mark.toolchain
+def test_traceability_covers_every_rule_and_target(bundle: tuple[dict[str, Any], Path]) -> None:
+    r, _ = bundle
+    rules = {s["id"] for s in r["traceability"]["source_rules"]}
+    pairs = {(x["rule"], x["target"]) for x in r["traceability"]["links"]}
+    assert pairs == {(rule, t["id"]) for rule in rules for t in r["targets"]}
+    links = {(x["rule"], x["target"]): x["relation"] for x in r["traceability"]["links"]}
+    assert links[("A2.sales", "aws-agentcore")] == "narrowed"  # rounding-safe lessThan
+    assert links[("A2.sales", "gcp-agent-gateway")] == "untranslatable"
+    assert links[("P1.table", "aws-agentcore")] == "not-applicable"
+    a1 = next(s for s in r["traceability"]["source_rules"] if s["id"] == "A1")
+    assert a1["plane"] == "agent" and a1["location"]["start_line"] < a1["location"]["end_line"]
+
+
+@pytest.mark.toolchain
+def test_effective_access(bundle: tuple[dict[str, Any], Path]) -> None:
+    r, _ = bundle
+    grants = {
+        p["principal"]: {g["resource"]: g for g in p["grants"]} for p in r["effective_access"]["principals"]
+    }
+    us = grants['User::"sales_analyst_us"']
+    assert {a["action"] for a in us['Table::"sales.orders"']["actions"]} >= {"read", "describe"}
+    lookup = us['Gateway::"crm"']
+    assert [a["action"] for a in lookup["actions"]] == ["crm___lookup_customer"]
+    assert lookup["enforced_on"] == ["aws-agentcore", "gcp-agent-gateway"]
+    assert 'Gateway::"crm"' not in grants['User::"sales_contractor"']  # P6.agent
+
+
+@pytest.mark.toolchain
+def test_findings_and_sarif(bundle: tuple[dict[str, Any], Path]) -> None:
+    r, out = bundle
+    rules = sorted({f["rule_id"] for f in r["findings"]})
+    assert rules == ["agentcore/bound-narrowed", "hygiene/redundant"]
+    sarif = json.loads((out / "findings.sarif").read_text())
+    assert sarif["version"] == "2.1.0" and len(sarif["runs"][0]["results"]) == len(r["findings"])
+    assert sarif["runs"][0]["automationDetails"]["id"] == f"audit/{r['report_id']}"
+    assert all(
+        x.get("properties", {}).get("hole_class") == "8b.11"
+        for x in sarif["runs"][0]["results"]
+        if x["ruleId"] == "agentcore/bound-narrowed"
+    )
+
+
+@pytest.mark.toolchain
+def test_markdown_and_html(bundle: tuple[dict[str, Any], Path]) -> None:
+    _, out = bundle
+    md, page = (out / "report.md").read_text(), (out / "report.html").read_text()
+    for heading in (
+        "Properties",
+        "Targets",
+        "Assumptions and trust base",
+        "Traceability",
+        "Effective access",
+        "Findings",
+        "Compliance",
+        "What was verified",
+    ):
+        assert f"## {heading}" in md and f"<h2>{heading}</h2>" in page
+    assert "**Verdict: FAIL**" in md and 'class="fail"' in page
+    assert page.startswith("<!doctype html>") and "&lt;" not in page.split("<body>")[0]
+
+
+@pytest.mark.toolchain
+@pytest.mark.parametrize(
+    ("mapping", "expected"),
+    [
+        ("soc2.yaml", {"CC6.1": "failing", "CC6.3": "met"}),
+        ("iso27001-2022.yaml", {"A.5.15": "failing", "A.5.18": "met", "A.8.3": "met"}),
+        ("nist-800-53.yaml", {"AC-3": "failing", "AC-6": "met", "AC-6(10)": "met"}),
+    ],
+)
+def test_compliance_status_for_the_example_mappings(
+    bundle: tuple[dict[str, Any], Path], mapping: str, expected: dict[str, str]
+) -> None:
+    """`failing` where a control relies on Google soundness (exhaustive < required proof)."""
+    r, _ = bundle
+    c = compliance_status({"path": mapping, "mapping": load_mapping(MAPPINGS / mapping)}, r)
+    assert {x["control"]: x["evidence_status"] for x in c["controls"]} == expected
+
+
+@pytest.mark.toolchain
+def test_compliance_incomplete_when_evidence_did_not_run(bundle: tuple[dict[str, Any], Path]) -> None:
+    """With Google's requirement met, CC6.1 still lacks I6.aws-lf (no Lake Formation target yet)."""
+    r, _ = bundle
+    patched = json.loads(json.dumps(r))
+    for p in patched["properties"]:
+        p["meets_requirement"] = True
+    c = compliance_status({"path": "soc2.yaml", "mapping": load_mapping(MAPPINGS / "soc2.yaml")}, patched)
+    assert {x["control"]: x["evidence_status"] for x in c["controls"]}["CC6.1"] == "incomplete"
+
+
+@pytest.mark.toolchain
+def test_deterministic_apart_from_run_fields(toolchain: Toolchain, tmp_path: Path) -> None:
+    cfg = _config(tmp_path, "effective_access: false\n")
+    try:
+        a, b = (generate(toolchain, load_config(cfg), tmp_path / n) for n in ("a", "b"))
+    finally:
+        cfg.unlink()
+
+    def strip(r: dict[str, Any]) -> dict[str, Any]:
+        r = json.loads(json.dumps(r))
+        r.pop("run")
+        for p in r["properties"]:
+            for e in p["evidence"]:
+                e.pop("solver_seconds", None)
+        return r
+
+    assert a["report_id"] == b["report_id"]
+    assert strip(a) == strip(b)
+
+
+@pytest.mark.toolchain
+def test_violated_property_carries_a_replayable_counterexample(toolchain: Toolchain, tmp_path: Path) -> None:
+    cfg = _config(tmp_path, "effective_access: false\n", policies="defects/X7/policies.cedar")
+    try:
+        r = generate(toolchain, load_config(cfg), tmp_path / "out")
+    finally:
+        cfg.unlink()
+    i7 = next(p for p in r["properties"] if p["id"] == "I7")
+    assert i7["result"] == "violated" and i7["counterexamples"]
+    assert {"code": "property-violated", "ref": "I7"} in r["verdict"]["reasons"]
+    cx = i7["counterexamples"][0]["id"]
+    assert any(a["kind"] == "counterexample" and a["id"] == cx for a in r["proof_artifacts"])
+    assert main(["explain", "--bundle", str(tmp_path / "out"), "--counterexample", cx]) == 0
+
+
+def test_release_profile_refuses_until_signing_exists(tmp_path: Path) -> None:
+    with pytest.raises(ReportError, match="authztools-hxb"):
+        generate(None, load_config(R / "authztools.yaml"), tmp_path, profile="release")  # type: ignore[arg-type]  # pyright: ignore[reportArgumentType]
+
+
+@pytest.mark.toolchain
+def test_cli(toolchain: Toolchain, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    del toolchain
+    cfg = _config(tmp_path, "effective_access: false\n")
+    try:
+        assert main(["report", "--config", str(cfg), "--out", str(tmp_path / "out")]) == EXIT_UNSOUND
+        assert "verdict FAIL" in capsys.readouterr().out
+        assert main(
+            ["report", "--config", str(cfg), "--out", str(tmp_path / "rel"), "--profile", "release"]
+        ) == (EXIT_REFUSED)
+    finally:
+        cfg.unlink()

@@ -1,0 +1,44 @@
+{
+  "case": "symcc_equivalent_proved",
+  "calls": [
+    {
+      "argv": [
+        "<cedar>",
+        "symcc",
+        "--cvc5-path",
+        "<cvc5>",
+        "--principal-type",
+        "User",
+        "--action",
+        "Action::\"read\"",
+        "--resource-type",
+        "Column",
+        "-s",
+        "tests/fixtures/reference/schema.cedarschema",
+        "--counterexample",
+        "equivalent",
+        "-f",
+        "json",
+        "--policies1",
+        "tests/fixtures/reference/policies.cedar",
+        "--policies2",
+        "tests/fixtures/reference/policies.cedar"
+      ],
+      "returncode": 0,
+      "stdout": "✓ Policy sets are equivalent: VERIFIED\n",
+      "stderr": "",
+      "timed_out": false
+    }
+  ],
+  "result": {
+    "query": "equivalent",
+    "env": [
+      "User",
+      "Action::\"read\"",
+      "Column"
+    ],
+    "status": "proved",
+    "counterexample": null,
+    "diagnostics": []
+  }
+}

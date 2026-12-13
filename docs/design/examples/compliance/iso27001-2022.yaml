@@ -1,0 +1,12 @@
+# Example only (not a default): ISO/IEC 27001:2022 Annex A.
+framework: ISO/IEC 27001:2022
+controls:
+  - control: A.5.15
+    title: Access control
+    evidence: [I1, I2, I4, I6.aws-lf, I6.aws-agentcore, I6.gcp-agent-gateway]
+  - control: A.5.18
+    title: Access rights
+    evidence: [I3, I5]
+  - control: A.8.3
+    title: Information access restriction
+    evidence: [I1, I2, I7, R1]

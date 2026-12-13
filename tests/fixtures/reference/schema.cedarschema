@@ -1,0 +1,95 @@
+// Source ("rich") Cedar schema for the reference scenario
+// (spikes/policy-language/inputs/scenario.md).
+//
+// Encoding decisions (see findings.md, "Approximations"):
+//  * classification / clearance are Long ranks: public=0, internal=1,
+//    confidential=2. Cedar has no ordered enum. Lint (scripts/lint.py)
+//    enforces that every rank literal in policies and data is 0..2.
+//  * domain, region, employment are enumerated entity types, so a typo
+//    ("Contractor") is a validation error, not a silent bypass.
+//  * Domain is inherited by reference, not copied:
+//    Column.table.database.domain. Cedar dereferences entity-typed
+//    attributes, and SymCC models that.
+//  * Rows are entities (one per region value) so that P4 becomes an
+//    ordinary authorization question; the row filter is the TPE
+//    residual of `read` on an unknown Row.
+//  * Agent plane mirrors AgentCore's shape: one action per tool
+//    (<target>___<tool>), resource = Gateway, tool arguments in
+//    context.input. MCP annotations become action groups.
+
+entity Domain enum ["sales", "finance", "hr"];
+entity Region enum ["US", "EU", "ALL"];
+entity Employment enum ["employee", "contractor"];
+
+// Data principal (an IAM role in Lake Formation; the end user on the
+// agent plane).
+entity User = {
+  role: String,
+  domains: Set<Domain>,
+  clearance: Long,
+  regions: Set<Region>,
+  pii_access: Bool,
+  employment: Employment,
+  can_write: Bool,
+};
+
+entity Database = { domain: Domain };
+entity Table in [Database] = {
+  database: Database,
+  classification: Long,
+  row_region_column?: String,
+};
+entity Column in [Table] = { table: Table, pii: Bool };
+// A row slice: all rows of `table` whose region column equals `region`.
+entity Row in [Table] = { table: Table, region: Region };
+
+// MCP gateway (AgentCore Gateway / Google Agent Gateway).
+entity Gateway;
+
+// ---------------- data plane ----------------
+action read appliesTo { principal: User, resource: [Table, Column, Row] };
+action describe appliesTo { principal: User, resource: [Table, Column] };
+action write appliesTo { principal: User, resource: [Table] };
+action admin;  // group: administrative actions (P7)
+action alter in [admin] appliesTo { principal: User, resource: [Database, Table] };
+action drop in [admin] appliesTo { principal: User, resource: [Database, Table] };
+action manage_tags in [admin] appliesTo { principal: User, resource: [Database, Table, Column] };
+action grant in [admin] appliesTo { principal: User, resource: [Database, Table, Column] };
+
+// ---------------- agent plane ----------------
+// Groups. "crm" = the gateway target; "Destructive" = tools with
+// destructive_hint=true; "ReadOnly" = read_only_hint=true;
+// "TouchesConfidential" = tools whose backing data is confidential
+// (tool -> data dependency map, scenario A1).
+action crm;
+action Destructive;
+action ReadOnly;
+action TouchesConfidential;
+
+action "crm___lookup_customer" in [crm, ReadOnly, TouchesConfidential] appliesTo {
+  principal: User, resource: Gateway,
+  context: { input: { customer_id: String } },
+};
+action "crm___issue_refund" in [crm] appliesTo {
+  principal: User, resource: Gateway,
+  // amount declared optional on purpose: the policy must fail closed
+  // when it is missing (T-015), as AgentCore requires `has` guards.
+  context: { input: { order_id: String, amount?: decimal } },
+};
+action "crm___delete_customer" in [crm, Destructive, TouchesConfidential] appliesTo {
+  principal: User, resource: Gateway,
+  context: { input: { customer_id: String } },
+};
+// Sentinels standing for tools added to `crm` later (I4, open set).
+// Nothing in the source policy names them; they exist only so that
+// SymCC can quantify over "a tool no rule mentions", one per
+// combination of annotation groups.
+action "crm___future_tool" in [crm] appliesTo {
+  principal: User, resource: Gateway, context: { input: {} },
+};
+action "crm___future_readonly_tool" in [crm, ReadOnly] appliesTo {
+  principal: User, resource: Gateway, context: { input: {} },
+};
+action "crm___future_destructive_tool" in [crm, Destructive] appliesTo {
+  principal: User, resource: Gateway, context: { input: {} },
+};

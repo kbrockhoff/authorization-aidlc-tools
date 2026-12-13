@@ -1,0 +1,26 @@
+{
+  "case": "dogwood_lower_syntax_error",
+  "calls": [
+    {
+      "argv": [
+        "<dogwood>",
+        "lower",
+        "--format",
+        "json",
+        "--policy-schema",
+        "tests/fixtures/reference/dogwood.cedarschema",
+        "--emit",
+        "both",
+        "tests/fixtures/symcc/syntax_error.dw"
+      ],
+      "returncode": 2,
+      "stdout": "{\n  \"severity\": \"error\",\n  \"message\": \"unexpected token `;`, expected expression\",\n  \"labels\": [\n    {\n      \"start\": 65,\n      \"len\": 1,\n      \"message\": \"unexpected token `;`, expected expression\"\n    }\n  ],\n  \"spanned\": true\n}\n",
+      "stderr": "",
+      "timed_out": false
+    }
+  ],
+  "result": {
+    "raises": "InputRejectedError",
+    "message": "dogwood lower exited 2: unexpected token `;`, expected expression"
+  }
+}

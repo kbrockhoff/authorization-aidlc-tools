@@ -729,15 +729,16 @@ and diffs), so CI systems and AI agents can act on the results.
      This makes us run a policy decision point, which §5 rules out.
    - (d) Ingress authz policies on client-to-agent gateways for
      end-user checks.
-9. **Audit report format:** Which standards or frameworks should it map
-   to (for example SOC 2 CC6, ISO 27001 A.5.15/A.8.3, NIST 800-53 AC)?
-   Should it be signed (for example with Sigstore/in-toto attestations)?
-   Is it HTML/PDF for humans plus JSON for machines?
-   *Proposal in [docs/design/audit-report.md](docs/design/audit-report.md)
-   §8–§10: JSON plus Markdown/HTML, no PDF in the MVP; in-toto/Sigstore
-   attestation, on by default in the release profile; user-supplied
-   control mappings, with no default framework. The choice of
-   frameworks is still open.*
+9. ~~**Audit report format**~~ **Resolved (2026-12-13; [docs/design/audit-report.md](docs/design/audit-report.md) §8–§10):**
+   - **Formats:** JSON (canonical) and Markdown always, HTML for readers
+     not on Git; no PDF in the MVP (print the HTML).
+   - **Signing:** an in-toto attestation in a DSSE envelope, signed with
+     Sigstore keyless (or a KMS key), on by default in the `release`
+     profile only.
+   - **Frameworks:** no default mapping; example mapping files for SOC 2
+     (CC6.1, CC6.3), ISO/IEC 27001:2022 (A.5.15, A.5.18, A.8.3) and NIST
+     SP 800-53 (AC-3, AC-6, AC-6(10)) in
+     [docs/design/examples/compliance/](docs/design/examples/compliance/README.md).
 10. ~~**AgentCore temporal session IDs**~~ **Resolved (ADR-0002):**
     temporal forbids are defence in depth only. They get no credit
     toward the invariants, and the audit report lists them as a

@@ -60,18 +60,41 @@ This protocol applies when ending a Beads implementation workflow. It is subordi
 
 ## Build & Test
 
-_Add your build and test commands here_
+Python 3.13+, managed with `uv` (ADR-0003). The external analysis tools
+are pinned and installed project-locally into `.tools/` (git-ignored):
 
 ```bash
-# Example:
-# npm install
-# npm test
+tools/install-toolchain      # cedar 4.15.0 (analyze,experimental), cvc5 1.3.1, dogwood 1.2.1, keto 26.2.0; needs cargo
+uv sync                      # Python deps from uv.lock
+uv run ruff check . && uv run ruff format --check .
+uv run pyright               # strict mode
+uv run pytest                # tests marked `toolchain` skip if .tools/ is missing
+uv run pytest -m toolchain   # only the tests that run the real binaries
+uv run authztools toolchain  # check pins; print versions and sha256 digests
 ```
+
+CI sets `AUTHZTOOLS_REQUIRE_TOOLCHAIN=1`, so missing binaries fail instead
+of skipping. After a deliberate pin upgrade, update both
+`tools/install-toolchain` and `src/authztools/toolchain/pins.py`, run
+`uv run python tests/regenerate_golden.py`, and review the `result`/`argv`
+diffs in `tests/golden/`.
 
 ## Architecture Overview
 
-_Add a brief overview of your project architecture_
+`src/authztools/`: `ir` (from Cedar's JSON AST), `lint`, `verify` (SymCC
+invariants), `translate/{lakeformation,agentcore,google,keto}`, `report`
+(audit report), `cli`. `toolchain` is the **only** module that runs
+`cedar`, `cvc5` or `dogwood`. It checks versions at startup, returns
+typed results, and fails closed: unrecognised output is `error`, never a
+pass. `cedar symcc` exits 0 on DOES NOT HOLD, so results are classified
+by output. `spikes/` is evidence only; production code never imports it.
 
 ## Conventions & Patterns
 
-_Add your project-specific conventions here_
+- No subprocess calls outside `authztools.toolchain`. A new tool
+  invocation gets a parser plus a golden case in `tests/golden_cases.py`.
+- Test fixtures live in `tests/fixtures/` (copies of the spike reference
+  policy), not in `spikes/`.
+- Commit messages follow Conventional Commits; release-please derives
+  versions and `CHANGELOG.md` from them. Never edit the version in
+  `pyproject.toml` or `.release-please-manifest.json` by hand.

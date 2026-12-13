@@ -1,0 +1,15 @@
+# ReBAC declarations for the spike snapshot. Folder has no parent attribute,
+# so folder-to-folder inheritance cannot be declared: lint reports the
+# spike's hand-written Folder edges as REBAC-EDGE-UNDECLARED.
+userset_type: Userset
+relations:
+  Folder:
+    viewer: viewer
+    editor: editor
+    owner: owner
+    banned: banned
+  Document:
+    viewer: viewer | folder.viewer
+    editor: editor | folder.editor
+    owner: owner | folder.owner
+    banned: banned

@@ -1,0 +1,13 @@
+# ReBAC declarations for the derived snapshot: inheritance edges are generated.
+userset_type: Userset
+relations:
+  Folder:
+    viewer: viewer | parent.viewer
+    editor: editor | parent.editor
+    owner: owner | parent.owner
+    banned: banned          # a ban is not inherited
+  Document:
+    viewer: viewer | folder.viewer
+    editor: editor | folder.editor
+    owner: owner | folder.owner
+    banned: banned

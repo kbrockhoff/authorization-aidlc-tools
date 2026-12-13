@@ -1,0 +1,31 @@
+{
+  "case": "dogwood_check_parse_ok",
+  "calls": [
+    {
+      "argv": [
+        "<dogwood>",
+        "check-parse",
+        "--format",
+        "json",
+        "tests/fixtures/reference/policies.dw"
+      ],
+      "returncode": 0,
+      "stdout": "{\n  \"policy_count\": 6,\n  \"policies\": [\n    {\n      \"temporal_count\": 0,\n      \"uses_temporal\": false,\n      \"provider_invocations\": [],\n      \"undeclared_providers\": []\n    },\n    {\n      \"temporal_count\": 1,\n      \"uses_temporal\": true,\n      \"provider_invocations\": [],\n      \"undeclared_providers\": []\n    },\n    {\n      \"temporal_count\": 1,\n      \"uses_temporal\": true,\n      \"provider_invocations\": [],\n      \"undeclared_providers\": []\n    },\n    {\n      \"temporal_count\": 0,\n      \"uses_temporal\": false,\n      \"provider_invocations\": [],\n      \"undeclared_providers\": []\n    },\n    {\n      \"temporal_count\": 1,\n      \"uses_temporal\": true,\n      \"provider_invocations\": [],\n      \"undeclared_providers\": []\n    },\n    {\n      \"temporal_count\": 1,\n      \"uses_temporal\": true,\n      \"provider_invocations\": [],\n      \"undeclared_providers\": []\n    }\n  ]\n}\n",
+      "stderr": "",
+      "timed_out": false
+    }
+  ],
+  "result": {
+    "ok": true,
+    "policy_count": 6,
+    "temporal_counts": [
+      0,
+      1,
+      1,
+      0,
+      1,
+      1
+    ],
+    "diagnostics": []
+  }
+}

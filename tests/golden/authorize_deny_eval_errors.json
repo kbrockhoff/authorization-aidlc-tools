@@ -1,0 +1,41 @@
+{
+  "case": "authorize_deny_eval_errors",
+  "calls": [
+    {
+      "argv": [
+        "<cedar>",
+        "authorize",
+        "-p",
+        "tests/fixtures/reference/policies.cedar",
+        "--entities",
+        "tests/fixtures/reference/entities.json",
+        "--principal",
+        "User::\"nobody\"",
+        "--action",
+        "Action::\"read\"",
+        "--resource",
+        "Table::\"sales.orders\"",
+        "-c",
+        "<tmp>/context.json",
+        "-v",
+        "-f",
+        "json",
+        "-s",
+        "tests/fixtures/reference/schema.cedarschema"
+      ],
+      "returncode": 2,
+      "stdout": "\nDENY\n\nerror while evaluating policy `P1.table`: entity `User::\"nobody\"` does not exist\nerror while evaluating policy `P6.table`: entity `User::\"nobody\"` does not exist\n\nnote: no policies applied to this request\n",
+      "stderr": "",
+      "timed_out": false
+    }
+  ],
+  "result": {
+    "decision": "deny",
+    "determining_policies": [],
+    "evaluation_errors": [
+      "error while evaluating policy `P1.table`: entity `User::\"nobody\"` does not exist",
+      "error while evaluating policy `P6.table`: entity `User::\"nobody\"` does not exist"
+    ],
+    "diagnostics": []
+  }
+}

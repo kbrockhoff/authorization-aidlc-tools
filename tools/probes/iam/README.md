@@ -1,0 +1,76 @@
+# IAM for the AgentCore probe workflow
+
+Sample least-privilege IAM for `.github/workflows/agentcore-probe.yml`.
+Replace `ACCOUNT_ID` with the sandbox account before use.
+
+| File | What |
+|---|---|
+| `trust-policy.json` | Trust policy for the CI role: GitHub OIDC, only this repository's `development` environment |
+| `permissions-policy.json` | The CI role's permissions: only `azt-probe-*` roles, function and log group, and AgentCore resources tagged `ephemeral=true` |
+| `permissions-boundary.json` | Boundary the CI role must put on every role it creates (`azt-probe-boundary`). It caps them at the echo function's logs, invoking `azt-probe-*` functions, and policy evaluation |
+
+## Why it is shaped this way
+
+- **Trust.** `sub` is exactly
+  `repo:kbrockhoff/authorization-aidlc-tools:environment:development`, which is
+  what GitHub issues to a job that uses `environment: development`.
+  - Access Analyzer warns that a branch is not pinned. An
+    environment-scoped subject cannot carry the branch, and the workflow must
+    also run on pull-request branches.
+  - Restrict who can use the role with the environment's deployment
+    branch and protection rules on GitHub. Fork pull requests get no OIDC
+    token, so the workflow skips them.
+- **No privilege escalation through created roles.** The CI role can create
+  roles and put inline policies on them, but `iam:CreateRole`,
+  `iam:PutRolePolicy` and `iam:AttachRolePolicy` require the
+  `azt-probe-boundary` permissions boundary. Only the AWS managed
+  `AWSLambdaBasicExecutionRole` may be attached, and `iam:PassRole` is limited
+  to Lambda and AgentCore.
+- **AgentCore resources are found by tag.** Gateway and policy-engine ids are
+  generated, so creation requires the request tags `ephemeral=true` and
+  `project=authorization-aidlc-tools` (the probe sets both). Every other
+  gateway and engine action requires the resource tag `ephemeral=true`.
+  `TagResource` is limited by ARN to probe-named resources (generated ids
+  start with the resource name: `azt-probe-*` gateways, `azt_probe_*`
+  engines). Otherwise the role could tag an unrelated gateway
+  `ephemeral=true` and then delete it.
+  Policies inside an engine have no tag condition key, so their own
+  statement is scoped by ARN only. Their engine is still tag-checked.
+- **Region** is pinned to `us-east-1`, as in the workflow.
+
+All three documents were checked with IAM Access Analyzer `ValidatePolicy`:
+
+- the permissions policy and the boundary have no findings;
+- the trust policy has only the branch warning above, plus a generic
+  suggestion about the audience claim.
+
+## Create or update the role
+
+```bash
+ACCOUNT_ID=111122223333          # the sandbox account
+ROLE=authztools-agentcore-probe-ci
+cd tools/probes/iam
+for f in trust-policy permissions-policy permissions-boundary; do
+  sed "s/ACCOUNT_ID/$ACCOUNT_ID/g" "$f.json" > "/tmp/$f.json"
+done
+
+# The GitHub OIDC provider (skip if the account already has it)
+aws iam create-open-id-connect-provider \
+  --url https://token.actions.githubusercontent.com --client-id-list sts.amazonaws.com
+
+aws iam create-policy --policy-name azt-probe-boundary \
+  --policy-document file:///tmp/permissions-boundary.json
+aws iam create-role --role-name "$ROLE" \
+  --assume-role-policy-document file:///tmp/trust-policy.json --max-session-duration 3600
+aws iam put-role-policy --role-name "$ROLE" --policy-name agentcore-probe \
+  --policy-document file:///tmp/permissions-policy.json
+
+gh secret set AWS_ROLE_ARN --env development \
+  --body "arn:aws:iam::$ACCOUNT_ID:role/$ROLE"
+```
+
+To change an existing role, use these commands:
+
+- `aws iam update-assume-role-policy` for the trust policy;
+- `aws iam put-role-policy` again for the permissions;
+- `aws iam create-policy-version --set-as-default` for the boundary.

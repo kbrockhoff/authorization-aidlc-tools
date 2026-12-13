@@ -1,0 +1,116 @@
+name: Release
+
+# release-please keeps a release PR up to date from the Conventional Commits
+# on main. Merging that PR tags vX.Y.Z and creates the GitHub release; the
+# jobs below then build once, attach the distributions to the release, and
+# publish them to PyPI.
+#
+# Setup (once):
+# - Secret RELEASE_PLEASE_TOKEN: a fine-grained PAT (or GitHub App token)
+#   with contents and pull-requests read/write on this repository. A PAT is
+#   used so the release PR triggers the CI workflow; GITHUB_TOKEN would not.
+# - PyPI trusted publisher for project `authztools`: owner kbrockhoff,
+#   repository authorization-aidlc-tools, workflow release.yml,
+#   environment pypi. No PyPI token is stored.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    runs-on: ubuntu-24.04
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - id: release
+        uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
+        with:
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  build:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Build sdist and wheel
+        run: uv build
+
+      - name: Check the version matches the tag
+        env:
+          VERSION: ${{ needs.release-please.outputs.version }}
+        run: |
+          ls dist
+          test -f "dist/authztools-${VERSION}.tar.gz"
+          test -f "dist/authztools-${VERSION}-py3-none-any.whl"
+
+      - name: Check metadata
+        run: uvx twine check --strict dist/*
+
+      - name: Smoke-test the wheel
+        env:
+          VERSION: ${{ needs.release-please.outputs.version }}
+        run: |
+          out="$(uv run --isolated --no-project --with "dist/authztools-${VERSION}-py3-none-any.whl" authztools --version)"
+          echo "$out"
+          test "$out" = "authztools ${VERSION}"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  github-release:
+    needs: [release-please, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+
+      - name: Attach distributions and checksums to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+        run: |
+          (cd dist && sha256sum -- * > SHA256SUMS)
+          gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+
+  pypi:
+    needs: [release-please, build]
+    runs-on: ubuntu-24.04
+    environment:
+      name: pypi
+      url: https://pypi.org/project/authztools/${{ needs.release-please.outputs.version }}/
+    permissions:
+      id-token: write # trusted publishing (OIDC); also signs PEP 740 attestations
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3

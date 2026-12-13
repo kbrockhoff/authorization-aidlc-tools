@@ -1,0 +1,25 @@
+{
+  "case": "translate_policy_syntax_error",
+  "calls": [
+    {
+      "argv": [
+        "<cedar>",
+        "translate-policy",
+        "--direction",
+        "cedar-to-json",
+        "-p",
+        "tests/fixtures/symcc/syntax_error.cedar",
+        "-f",
+        "json"
+      ],
+      "returncode": 1,
+      "stdout": "",
+      "stderr": "{\"message\": \"failed to parse policy set\",\"severity\": \"error\",\"causes\": [\"unexpected end of input\"],\"filename\": \"\",\"labels\": [{\"label\": \"expected `!=`, `)`, `,`, `:`, `<`, `<=`, `==`, `>`, `>=`, `in`, or `is`\",\"span\": {\"offset\": 34,\"length\": 0}}],\"related\": []}\n",
+      "timed_out": false
+    }
+  ],
+  "result": {
+    "raises": "InputRejectedError",
+    "message": "translate-policy exited 1: failed to parse policy set; unexpected end of input"
+  }
+}

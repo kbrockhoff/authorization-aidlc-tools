@@ -1,0 +1,1 @@
+"""AWS Lake Formation translator."""

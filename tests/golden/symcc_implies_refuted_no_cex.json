@@ -1,0 +1,44 @@
+{
+  "case": "symcc_implies_refuted_no_cex",
+  "calls": [
+    {
+      "argv": [
+        "<cedar>",
+        "symcc",
+        "--cvc5-path",
+        "<cvc5>",
+        "--principal-type",
+        "User",
+        "--action",
+        "Action::\"read\"",
+        "--resource-type",
+        "Column",
+        "-s",
+        "tests/fixtures/reference/schema.cedarschema",
+        "--no-counterexample",
+        "implies",
+        "-f",
+        "json",
+        "--policies1",
+        "tests/fixtures/symcc/clearance_gt0.cedar",
+        "--policies2",
+        "tests/fixtures/symcc/clearance_gt1.cedar"
+      ],
+      "returncode": 0,
+      "stdout": "✗ Policy set 1 implies policy set 2: DOES NOT HOLD\n",
+      "stderr": "",
+      "timed_out": false
+    }
+  ],
+  "result": {
+    "query": "implies",
+    "env": [
+      "User",
+      "Action::\"read\"",
+      "Column"
+    ],
+    "status": "refuted",
+    "counterexample": null,
+    "diagnostics": []
+  }
+}
