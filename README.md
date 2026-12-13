@@ -62,7 +62,8 @@ policy (*.cedar, *.dw) ──► lint ──► verify (SymCC proofs, counterexa
 | Counterexamples: confirmed, minimised, replayable (`authztools explain`) | **Working** | `src/authztools/verify/{counterexample,evidence,values}.py` |
 | Dogwood temporal-profile lint (`authztools lint dogwood`) | **Working** | `src/authztools/lint/dogwood/` |
 | IR: rule conditions with leaf polarity and fail-closed folding; ReBAC userset rewrites and derived edges (`authztools lint rebac`) | **Working** | `src/authztools/ir/` |
-| Cedar lint, `verify` command, audit report | Planned | `src/authztools/{lint,verify,report}/` |
+| `verify`: invariants proved with SymCC, rule hygiene, evidence bundle | **Working** | `src/authztools/verify/` |
+| Cedar lint, audit report generator | Planned | `src/authztools/{lint,report}/` |
 | AgentCore: rounding-safe number bounds (`authztools lint agentcore-bounds`) and a weekly live probe | **Working** | `src/authztools/translate/agentcore/bounds.py`, `tools/probes/` |
 | AgentCore translator: restricted Cedar, claims as tags, soundness proof (`authztools translate agentcore`) | **Working** | `src/authztools/translate/agentcore/` |
 | Google Agent Gateway translator: UAP plan, `accept` and `role-class` modes (`authztools translate google`) | **Working** | `src/authztools/translate/google/` |
@@ -386,6 +387,33 @@ uv run authztools lint agentcore-bounds policies.cedar [--exact amount]
 decimal places. Its bounds are then kept exact, and that declaration is
 a trust-base assumption. The behaviour is re-measured weekly on a live
 gateway; see [`tools/probes/`](tools/probes/README.md).
+
+### Verify invariants
+
+Declare invariants as SymCC checks in `invariants.yaml`
+([example](tests/fixtures/reference/invariants.yaml)). Each check gives:
+
+- a query kind (`implies`, `always-denies`, …);
+- an envelope policy, or a TPE-derived one;
+- a `where` filter over the schema's request environments.
+
+```bash
+uv run authztools verify --schema schema.cedarschema --policies policies.cedar \
+  --entities entities.json --invariants invariants.yaml --hygiene --bundle report/
+```
+
+```
+I1: PROVED   (1 SymCC queries, 0.012s) PII confidentiality
+I2: PROVED   (18 SymCC queries, 0.21s) Contractor exclusion
+…
+hygiene P7: redundant
+```
+
+An invariant is proved only if every query is VERIFIED. A refutation's
+counterexample is confirmed and minimised before it is written to the
+bundle. Errors, unknowns and filters that match no environment fail the
+run. `--hygiene` also reports rules that are dead, that may error (an
+erroring forbid fails open), or that are redundant.
 
 ### Replay a counterexample
 

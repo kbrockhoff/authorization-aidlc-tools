@@ -1,0 +1,53 @@
+# Invariants of the reference policy (spikes/policy-language/inputs/invariants.md), as SymCC checks.
+invariants:
+  - id: I1
+    title: PII confidentiality
+    checks:
+      - query: implies
+        envelope: I1_pii.cedar
+        where: {actions: [read], resources: [Column]}
+  - id: I2
+    title: Contractor exclusion
+    checks:
+      - query: implies
+        envelope: envelopes/I2_table.cedar
+        where: {actions: [read, describe, write, alter, drop, manage_tags, grant], resources: [Table]}
+      - query: implies
+        envelope: envelopes/I2_child.cedar
+        where: {actions: [read, describe, write, alter, drop, manage_tags, grant], resources: [Column, Row]}
+      - query: implies
+        envelope: envelopes/I2_agent.cedar
+        where: {resources: [Gateway]}
+  - id: I3
+    title: Delegation ceiling
+    checks:
+      - query: implies
+        envelope_tpe: {principal_type: User, action: read, resource_type: Table, resource_eid: sales.customers}
+        where: {actions: [crm___lookup_customer]}
+  - id: I4
+    title: No destructive agent actions, including tools added later
+    checks:
+      - query: always-denies
+        where:
+          - {action_groups: [Destructive], resources: [Gateway]}
+          - {actions_matching: "crm___future*", resources: [Gateway]}
+  - id: I5
+    title: Administration is closed
+    checks:
+      - query: always-denies
+        where: {action_groups: [admin]}
+  - id: I7
+    title: Refund authority
+    checks:
+      - query: implies
+        envelope: envelopes/I7_refund.cedar
+        where: {actions: [crm___issue_refund]}
+  - id: R1
+    title: Clearance ceiling (declared property)
+    checks:
+      - query: implies
+        envelope: envelopes/R1_clearance_table.cedar
+        where: {actions: [read, describe], resources: [Table]}
+      - query: implies
+        envelope: envelopes/R1_clearance_child.cedar
+        where: {actions: [read, describe], resources: [Column, Row]}

@@ -316,6 +316,54 @@ def _translate_google(args: argparse.Namespace) -> int:
     return 0 if i6.get("status") == "proved" else EXIT_UNSOUND
 
 
+def _verify(args: argparse.Namespace) -> int:
+    from authztools.verify import evidence  # noqa: PLC0415
+    from authztools.verify.hygiene import hygiene  # noqa: PLC0415
+    from authztools.verify.invariants import InvariantError, load, summary, verify  # noqa: PLC0415
+
+    tc = Toolchain.discover()
+    try:
+        invariants = load(args.invariants)
+        results = verify(tc, args.schema, args.policies, args.entities, invariants)
+    except InvariantError as e:
+        print(f"authztools: {e}", file=sys.stderr)
+        return EXIT_REFUSED
+    ok = True
+    for r in results:
+        stats = f"({r.queries} SymCC queries, {r.seconds}s)"
+        print(f"{r.invariant.id}: {r.status.value.upper():8} {stats} {r.invariant.title}")
+        if r.note:
+            print(f"   {r.note}")
+        for o in r.failing():
+            cx = o.counterexample
+            where = f" counterexample {cx['id']}" if cx else (f" ({o.note})" if o.note else "")
+            print(f"   {o.result.status.value} in {list(o.env)}{where}")
+        ok &= r.status.value == "proved"
+    doc: dict[str, Any] = {"invariants": summary(results)}
+    if args.hygiene:
+        hs = hygiene(tc, args.schema, args.policies)
+        doc["hygiene"] = {
+            h.rule: {"effect": h.effect, "flags": h.flags, "may_error": [list(e) for e in h.may_error],
+                     "errors": h.errors}
+            for h in hs
+        }  # fmt: skip
+        for h in hs:
+            if h.flags:
+                print(f"hygiene {h.rule}: {', '.join(h.flags)}")
+        ok &= not any(h.errors for h in hs)
+    if args.bundle:
+        n = 0
+        for r in results:
+            for o in r.outcomes:
+                if o.counterexample and o.replay:
+                    evidence.write(args.bundle, o.counterexample, o.replay)
+                    n += 1
+        print(f"wrote {n} counterexamples to {args.bundle}/evidence/counterexamples/")
+    if args.json:
+        args.json.write_text(json.dumps(doc, indent=1) + "\n")
+    return 0 if ok else EXIT_UNSOUND
+
+
 def _add_source_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--schema", type=Path, required=True)
     p.add_argument("--policies", type=Path, required=True)
@@ -348,6 +396,13 @@ def build_parser() -> argparse.ArgumentParser:
     go.add_argument("--out", type=Path, required=True, help="plan file to write")
     go.set_defaults(func=_translate_google)
     _add_lint_parsers(sub)
+    v = sub.add_parser("verify", help="prove invariants with SymCC; confirm and minimise counterexamples")
+    _add_source_args(v)
+    v.add_argument("--invariants", type=Path, required=True, help="invariants.yaml")
+    v.add_argument("--hygiene", action="store_true", help="also report dead, erroring and redundant rules")
+    v.add_argument("--bundle", type=Path, help="evidence bundle directory for counterexamples")
+    v.add_argument("--json", type=Path, help="write the results as JSON")
+    v.set_defaults(func=_verify)
     ex = sub.add_parser("explain", help="replay a counterexample from an audit evidence bundle")
     ex.add_argument("--bundle", type=Path, required=True, help="report bundle directory")
     ex.add_argument("--counterexample", required=True, metavar="ID")

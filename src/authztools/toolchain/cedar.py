@@ -372,6 +372,8 @@ class CedarCli:
         ]
         for flag, f in zip(flags, files, strict=True):
             args += [flag, str(f)]
+            if f.suffix == ".json":  # Cedar's JSON policy format
+                args += ["--policy-format" if flag == "-p" else f"{flag}-format", "json"]
         return parse_symcc(query, env, self._call(*args))
 
     def implies(self, env: Env, schema: Path, policies1: Path, policies2: Path) -> ProofResult:
