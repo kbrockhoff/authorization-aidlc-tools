@@ -70,4 +70,5 @@ jobs:
         with:
           name: agentcore-probe-results
           path: .probe-state/
-          if-no-files-found: ignore
+          include-hidden-files: true # .probe-state is a dot-directory, skipped by default
+          if-no-files-found: warn

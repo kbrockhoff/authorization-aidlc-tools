@@ -365,6 +365,41 @@ def record() -> None:
     print("recorded", EXPECTED)
 
 
+def wait_policies_gone(
+    ac: Any,
+    engine_id: str,
+    policies: dict[str, str],
+    timeout: float = 300.0,
+    interval: float = 5.0,
+    clock: Any = time.monotonic,
+    sleep: Any = time.sleep,
+) -> dict[str, str]:
+    """Poll GetPolicy until each policy is gone. Returns {name: why} for those still present."""
+    pending = dict(policies)
+    deadline = clock() + timeout
+    why: dict[str, str] = {}
+    while pending:
+        for name, pid in list(pending.items()):
+            try:
+                status = ac.get_policy(policyEngineId=engine_id, policyId=pid).get("status")
+            except Exception as e:
+                if "ResourceNotFound" in type(e).__name__ or "ResourceNotFound" in str(e):
+                    del pending[name]
+                    why.pop(name, None)
+                    continue
+                why[name] = f"GetPolicy failed: {e}"
+                continue
+            if status in ("DELETE_FAILED", "FAILED"):
+                why[name] = f"status {status}"
+                del pending[name]
+                continue
+            why[name] = f"status {status} after {timeout:.0f}s"
+        if not pending or clock() >= deadline:
+            break
+        sleep(interval)
+    return {n: why.get(n, "still present") for n in policies if n in pending or n in why}
+
+
 def teardown() -> int:
     """Delete what the state file records. Returns 1 (state kept) if anything is left."""
     st = state()
@@ -390,13 +425,23 @@ def teardown() -> int:
         failed.append(what)
         return False
 
-    for name, pid in list((st.get("policies") or {}).items()):
+    policies = dict(st.get("policies") or {})
+    requested = {
+        name: pid
+        for name, pid in policies.items()
         if attempt(
             f"policy {name}", lambda pid=pid: ac.delete_policy(policyEngineId=st["engine_id"], policyId=pid)
-        ):
+        )
+    }
+    # DeletePolicy is asynchronous: the engine can be deleted only once every policy is gone.
+    left = wait_policies_gone(ac, st["engine_id"], requested) if requested else {}
+    for name in requested:
+        if name not in left:
             del st["policies"][name]
             save(st)
-    time.sleep(5)
+    for name, why in left.items():
+        print(f"policy {name} still present: {why}")
+        failed.append(f"policy {name}")
     if "target_id" in st and attempt(
         "target", lambda: ac.delete_gateway_target(gatewayIdentifier=st["gw_id"], targetId=st["target_id"])
     ):

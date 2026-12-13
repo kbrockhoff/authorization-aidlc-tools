@@ -1,5 +1,5 @@
 {
- "source": "decimal cases: spikes/platform-probes/agentcore-decimal/results.json (live run 2026-12-12, us-east-1); integer cases: not yet recorded",
+ "source": "decimal cases: spikes/platform-probes/agentcore-decimal/results.json (live run 2026-12-12, us-east-1), re-confirmed unchanged; integer cases: CI run 49030767362 (2026-12-13, us-east-1), recorded from the job log",
  "region": "us-east-1",
  "decisions": {
   "upper 10000": "allow",
@@ -49,6 +49,16 @@
   "tieeven 0.03125": "allow",
   "tieeven 0.09375": "allow",
   "tieeven -0.03125": "allow",
-  "tieeven 0.0938": "allow"
+  "tieeven 0.0938": "allow",
+  "intupper 10": "allow",
+  "intupper 11": "deny",
+  "intupper -9223372036854775808": "allow",
+  "intupper 9223372036854775808": "deny",
+  "intupper 10.0": "allow",
+  "intupper 10.5": "deny",
+  "intupper 1e1": "allow",
+  "intupper \"10\"": "deny",
+  "intbig 9007199254740992": "allow",
+  "intbig 9007199254740993": "deny"
  }
 }
