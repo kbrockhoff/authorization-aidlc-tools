@@ -68,6 +68,10 @@ class KetoTranslation:
     model_schema: dict[str, Any]
     findings: list[depth.DepthFinding] = field(default_factory=list[depth.DepthFinding])
     i6: I6Result | None = None
+    # (namespace, relation) -> polarities it is read with (True = under `!`)
+    polarity: dict[tuple[str, str], frozenset[bool]] = field(
+        default_factory=dict[tuple[str, str], frozenset[bool]]
+    )
 
     @property
     def required_read_depth(self) -> int:
@@ -133,6 +137,26 @@ def negated_relations(permits: dict[tuple[str, str], Expr]) -> frozenset[str]:
             if neg and isinstance(leaf, Rel | Ttu | Mat):
                 out.add(leaf.name if isinstance(leaf, Mat) else leaf.relation)
     return frozenset(out)
+
+
+def relation_polarity(
+    permits: dict[tuple[str, str], Expr], enc: Encoding
+) -> dict[tuple[str, str], frozenset[bool]]:
+    """Namespace-qualified polarity of every relation the model reads. A traverse reads its
+    `via` relation in the resource namespace and its target relation in the target namespace."""
+    pol: dict[tuple[str, str], set[bool]] = defaultdict(set)
+    for (ns, _), body in permits.items():
+        for leaf, neg in leaves(body):
+            if isinstance(leaf, Rel):
+                pol[(ns, leaf.relation)].add(neg)
+            elif isinstance(leaf, Mat):
+                pol[(ns, leaf.name)].add(neg)
+            elif isinstance(leaf, Ttu):
+                pol[(ns, leaf.via)].add(neg)
+                target = enc.traversals.get(ns, {}).get(leaf.via)
+                if target is not None:
+                    pol[(target, leaf.relation)].add(neg)
+    return {k: frozenset(v) for k, v in pol.items()}
 
 
 def traverse_hops(permits: dict[tuple[str, str], Expr]) -> int:
@@ -262,6 +286,7 @@ def translate(
         traverse_hops=hops,
         max_read_depth=depth.configured_read_depth(chain, hops),
         model_schema=_model_schema(schema_json, enc, mats),
+        polarity=relation_polarity(permits, enc),
     )
     result.findings = depth.check(tuples, negated, result.max_read_depth, hops)
     if result.findings:

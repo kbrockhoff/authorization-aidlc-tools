@@ -313,7 +313,10 @@ def compliance_status(spec: dict[str, Any], report: dict[str, Any]) -> dict[str,
                 )
             elif ref in targets:
                 sp = props.get(targets[ref]["soundness"])
-                states.append("pass" if sp and sp["result"] == "holds" else "fail")
+                if sp is None or sp["result"] == "not-run":
+                    states.append("missing")
+                else:
+                    states.append("pass" if sp["result"] == "holds" and sp["meets_requirement"] else "fail")
             else:
                 states.append("missing")
         if "fail" in states:

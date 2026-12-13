@@ -9,6 +9,10 @@ permissive than both the old and the new state:
 3. insert missing grants;
 4. delete excess exclusions.
 
+A relation read both under `!` and without it has no safe order: inserting
+or deleting its tuples can briefly widen access either way. Such changes
+are refused (`ApplyError`), and nothing is written.
+
 After applying, drift is re-checked and must be empty.
 """
 
@@ -24,6 +28,10 @@ from authztools.translate.keto.translator import KetoTranslation
 ORDER = ("missing-exclusion", "excess-grant", "missing-grant", "excess-exclusion")
 
 
+class ApplyError(ValueError):
+    """The change cannot be applied without a moment more permissive than both states."""
+
+
 @dataclass
 class ApplyPlan:
     steps: list[tuple[str, list[dict[str, Any]]]] = field(
@@ -37,6 +45,10 @@ class ApplyPlan:
 
 def plan(keto: KetoClient, t: KetoTranslation) -> ApplyPlan:
     items = drift(keto, t).items
+    mixed = [i for i in items if i.kind.endswith("-mixed")]
+    if mixed:
+        rels = sorted({f"{i.tuple['namespace']}.{i.tuple['relation']}" for i in mixed})
+        raise ApplyError(f"{len(mixed)} changes to relations read both under `!` and without it ({rels})")
     by_kind: dict[str, list[DriftItem]] = {k: [] for k in ORDER}
     for i in items:
         by_kind[i.kind].append(i)

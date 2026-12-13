@@ -226,7 +226,13 @@ def tpe_envelope(
         msg = "; ".join(m for d in r.diagnostics for m in d.flatten())
         raise InvariantError(f"TPE for envelope {spec} failed: {msg}")
     lines = [f"// GENERATED: TPE residual of the policy for {json.dumps(spec, sort_keys=True)}"]
-    for res in r.live_residuals():
+    if r.decision.value == "allow":
+        # Decided ALLOW: the envelope allows everything in this shape (an empty set would deny all).
+        lines.append("permit (principal, action, resource);")
+    elif r.decision.value == "deny":
+        lines.append("// decided DENY: no residual permits; the empty policy set denies every request")
+    residuals = r.live_residuals() if r.decision.value not in ("allow", "deny") else ()
+    for res in residuals:
         ann = "".join(f"@{k}({json.dumps(v)})\n" for k, v in res.annotations)
         lines.append(f"{ann}{res.effect} (principal, action, resource) when {{ {res.condition} }};")
     out.write_text("\n".join(lines) + "\n")

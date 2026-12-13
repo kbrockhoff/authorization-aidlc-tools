@@ -30,6 +30,10 @@ Replace `ACCOUNT_ID` with the sandbox account before use.
   generated, so creation requires the request tags `ephemeral=true` and
   `project=authorization-aidlc-tools` (the probe sets both). Every other
   gateway and engine action requires the resource tag `ephemeral=true`.
+  `TagResource` is limited by ARN to probe-named resources (generated ids
+  start with the resource name: `azt-probe-*` gateways, `azt_probe_*`
+  engines). Otherwise the role could tag an unrelated gateway
+  `ephemeral=true` and then delete it.
   Policies inside an engine have no tag condition key, so their own
   statement is scoped by ARN only. Their engine is still tag-checked.
 - **Region** is pinned to `us-east-1`, as in the workflow.

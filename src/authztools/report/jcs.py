@@ -8,6 +8,7 @@ number notation.
 
 from __future__ import annotations
 
+import decimal
 import hashlib
 import json
 import math
@@ -19,7 +20,7 @@ def _number(x: float) -> str:
         raise ValueError("JCS has no representation for NaN or infinity")
     if x == 0:
         return "0"
-    if x.is_integer() and abs(x) < 1e21:
+    if x.is_integer() and abs(x) < 2**53:  # exact; larger integers keep only their shortest digits
         return str(int(x))
     r = repr(x)  # shortest round-trip digits
     if "e" not in r:
@@ -27,7 +28,8 @@ def _number(x: float) -> str:
     mant, exp = r.split("e")
     e = int(exp)
     if -7 < e < 21:
-        return format(x, "f").rstrip("0").rstrip(".")
+        # Expand the shortest round-trip digits exactly; format(x, "f") would round to 6 places.
+        return format(decimal.Decimal(r), "f")
     return f"{mant}e{'+' if e > 0 else '-'}{abs(e)}"
 
 

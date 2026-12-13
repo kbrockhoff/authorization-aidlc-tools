@@ -163,27 +163,56 @@ def tools(schema: dict[str, Any], cfg: Config, sentinels: bool = False) -> list[
     return [a for a in out if sentinels or a not in cfg.sentinels]
 
 
-def _agent_tools(rule: Rule, schema: dict[str, Any], cfg: Config, sentinels: bool) -> list[str] | None:
-    """The tools an agent rule applies to, or None if it is not an agent-plane rule."""
+def _applies_to(schema: dict[str, Any], tools_: list[str], key: str) -> set[str]:
     acts = _actions(schema)
-    every = set(tools(schema, cfg, sentinels=True))
-    a, r = rule.action, rule.resource
-    if a.get("op") not in ("==", "in") or r.get("op") != "All":
+    return {str(x) for t in tools_ for x in cast("list[object]", _o(acts[t].get("appliesTo")).get(key, []))}
+
+
+def _scope_type(scope: dict[str, Any]) -> str | None:
+    """The entity type a `==` / `is` scope names (None for `All` or a bare `in`)."""
+    if scope.get("op") == "is":
+        return str(scope["entity_type"])
+    if scope.get("op") == "==":
+        return str(_o(scope.get("entity")).get("type"))
+    return None
+
+
+def _agent_tools(rule: Rule, schema: dict[str, Any], cfg: Config, sentinels: bool) -> list[str] | None:
+    """The tools an agent rule applies to, or None if its scope overlaps no tool request.
+
+    Rules are selected by overlap with tool request environments, not by syntax: an
+    all-action rule or an action list mixing data actions and tools also applies to the
+    tools. A scope that overlaps tools but cannot be represented safely in AgentCore
+    (a specific principal or resource, or `in` a principal/resource group) is refused.
+    """
+    acts = _actions(schema)
+    every = tools(schema, cfg, sentinels=True)
+    a = rule.action
+    if a.get("op") == "All":
+        covered = list(every)
+    elif a.get("op") in ("==", "in"):
+        ids = {str(_o(e)["id"]) for e in cast("list[object]", a.get("entities", []))}
+        if "entity" in a:
+            ids.add(str(_o(a["entity"])["id"]))
+        covered = [t for t in every if t in ids or (a["op"] == "in" and _groups_of(acts, t) & ids)]
+    else:
+        raise AgentCoreError(f"{rule.id}: action scope {a.get('op')} is not supported")
+    if not covered:
         return None
-    ids = [str(_o(e)["id"]) for e in cast("list[object]", a.get("entities", []))]
-    if "entity" in a:
-        ids.append(str(_o(a["entity"])["id"]))
-    out: list[str] = []
-    for i in ids:
-        if i in every:
-            out.append(i)
+    for name, scope, types in (
+        ("principal", rule.principal, _applies_to(schema, covered, "principalTypes")),
+        ("resource", rule.resource, _applies_to(schema, covered, "resourceTypes")),
+    ):
+        op, ty = scope.get("op"), _scope_type(scope)
+        if op == "All" or (op == "is" and "in" not in scope and ty in types):
             continue
-        members = [t for t in every if i in _groups_of(acts, t)]
-        if not members or any(m not in every for m in members):
-            return None
-        out.extend(sorted(members))
-    current = [t for t in dict.fromkeys(out) if sentinels or t not in cfg.sentinels]
-    return current
+        if ty is not None and ty not in types:
+            return None  # e.g. `resource is Table`: no tool request has that type
+        raise AgentCoreError(
+            f"{rule.id}: {name} scope {scope} applies to tools {covered} but cannot be represented "
+            "in AgentCore (only unscoped or `is` scopes are translated)"
+        )
+    return [t for t in covered if sentinels or t not in cfg.sentinels]
 
 
 # --------------------------------------------------------------------------- claims
@@ -522,13 +551,11 @@ def source_in_bridge(rules: list[Rule], agent: dict[str, list[str]]) -> str:
     out: list[str] = []
     prefix = f"{NS}::"
     for r in rules:
-        if r.id not in agent:
+        if r.id not in agent or not agent[r.id]:
             continue
-        ids = [str(_o(x)["id"]) for x in cast("list[object]", r.action.get("entities", []))]
-        if "entity" in r.action:
-            ids.append(str(_o(r.action["entity"])["id"]))
-        acts = [f"{prefix}Action::{json.dumps(i)}" for i in ids]
-        scope = f"action {r.action['op']} " + (f"[{', '.join(acts)}]" if "entities" in r.action else acts[0])
+        # Scoped to the tools the rule covers: within tool request environments this is the rule itself.
+        acts = [f"{prefix}Action::{json.dumps(i)}" for i in agent[r.id]]
+        scope = f"action in [{', '.join(acts)}]"
         cond = _render_source(r.condition, prefix)
         out.append(f'@id("src.{r.id}")\n{r.effect} (principal, {scope}, resource)\nwhen {{ {cond} }};')
     return "\n\n".join(out) + "\n"

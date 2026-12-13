@@ -9,19 +9,35 @@
   of the current snapshot. The tool owns every tuple (ADR-0002), so any
   difference is drift. A missing tuple in a relation read under `!`
   (including a stale materialised forbid) fails open, so it fails the run.
+  Every namespace loaded on the server is scanned, so tuples left behind in
+  a namespace the schema no longer has are drift too. A relation read both
+  under `!` and without it fails open on any difference.
 """
 
 from __future__ import annotations
 
 import itertools
 import json
+import tempfile
 from collections.abc import Iterator
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, cast
 
 from authztools.toolchain import Decision, KetoCheck, KetoClient, Toolchain
-from authztools.translate.keto.model import KetoTuple, SubjectSet, TranslationError
+from authztools.translate.keto.model import (
+    And,
+    Const,
+    Expr,
+    KetoTuple,
+    Mat,
+    Not,
+    Or,
+    Rel,
+    SubjectSet,
+    TranslationError,
+    Ttu,
+)
 from authztools.translate.keto.translator import KetoTranslation
 
 Context = dict[str, bool]
@@ -115,14 +131,56 @@ def _keto_namespaces(t: KetoTranslation) -> list[str]:
     return [t.encoding.principal_type, *sorted(t.encoding.group_types), *t.encoding.namespaces]
 
 
+def source_text(e: Expr) -> str:
+    """A model body in source vocabulary: the fail-closed translation, evaluable by Cedar."""
+    match e:
+        case Rel(relation=r):
+            return f"principal in resource.{r}"
+        case Ttu(via=v, relation=r):
+            return f"principal in resource.{v}.{r}"
+        case Mat(expr=x):
+            return f"({x})"
+        case Const(value=v):
+            return "true" if v else "false"
+        case And(left=a, right=b):
+            return f"({source_text(a)} && {source_text(b)})"
+        case Or(left=a, right=b):
+            return f"({source_text(a)} || {source_text(b)})"
+        case Not(arg=a):
+            return f"!({source_text(a)})"
+        case _:
+            raise TranslationError(f"cannot render {e!r} for the live diff")
+
+
+def _fail_closed_policy(t: KetoTranslation, ns: str, act: str, out: Path) -> Path:
+    body = source_text(t.permits[(ns, act)])
+    out.write_text(
+        f"permit (principal, action == Action::{json.dumps(act)}, resource is {ns})\nwhen {{ {body} }};\n"
+    )
+    return out
+
+
 def diff(tc: Toolchain, t: KetoTranslation, schema: Path, policies: Path, entities: Path) -> DiffResult:
     """Serve `t` on a local Keto and compare every snapshot request with Cedar."""
     ents = cast("list[dict[str, Any]]", json.loads(entities.read_text()))
     files = t.files()
     omitted = set(t.omitted_permits)
-    folded = {f.rule for f in t.foldings}
     res = DiffResult()
-    with tc.keto_server(files["keto.yml"], files["namespaces.keto.ts"], _keto_namespaces(t)) as keto:
+    work = tempfile.TemporaryDirectory(prefix="authztools-keto-diff-")
+    fail_closed: dict[tuple[str, str], Path] = {}
+
+    def explained(u: str, act: str, ns: str, obj: str, ctx: Context) -> bool:
+        """A gap is explained only if the fail-closed translation itself denies this request."""
+        if (ns, act) not in fail_closed:
+            fail_closed[(ns, act)] = _fail_closed_policy(t, ns, act, Path(work.name) / f"{ns}.{act}.cedar")
+        enc = t.encoding
+        r = tc.cedar.authorize(
+            fail_closed[(ns, act)], entities, f"{enc.principal_type}::{json.dumps(u)}",
+            f"Action::{json.dumps(act)}", f"{ns}::{json.dumps(obj)}", ctx, schema=schema,
+        )  # fmt: skip
+        return r.decision is Decision.DENY and not r.evaluation_errors
+
+    with work, tc.keto_server(files["keto.yml"], files["namespaces.keto.ts"], _keto_namespaces(t)) as keto:
         keto.write(x.to_json() for x in t.tuples)
         for u, act, ns, obj, ctx in requests(t, ents):
             enc = t.encoding
@@ -137,13 +195,15 @@ def diff(tc: Toolchain, t: KetoTranslation, schema: Path, policies: Path, entiti
                 kd = "deny" if f"{ns}.{act}" in omitted else f"error: permit {act} missing from OPL"
             row = DiffRow(u, act, f"{ns}:{obj}", ctx, c.decision.value, kd)
             res.requests += 1
-            if c.decision is Decision.ERROR or kd.startswith("error"):
+            if c.evaluation_errors and c.decision is not Decision.ERROR:
+                row = DiffRow(u, act, f"{ns}:{obj}", ctx, "error: " + "; ".join(c.evaluation_errors), kd)
+            if c.decision is Decision.ERROR or c.evaluation_errors or kd.startswith("error"):
                 res.errors.append(row)
             elif kd == "allow" and c.decision is not Decision.ALLOW:
                 res.holes.append(row)
             elif c.decision is Decision.ALLOW and kd != "allow":
-                explained = any(r in folded for r in t.sources[(ns, act)])
-                (res.gaps if explained else res.unexplained_gaps).append(row)
+                ok = explained(u, act, ns, obj, ctx)
+                (res.gaps if ok else res.unexplained_gaps).append(row)
     return res
 
 
@@ -152,13 +212,14 @@ def diff(tc: Toolchain, t: KetoTranslation, schema: Path, policies: Path, entiti
 
 @dataclass(frozen=True)
 class DriftItem:
-    kind: str  # excess-grant | missing-exclusion | missing-grant | excess-exclusion
+    # excess-grant | missing-exclusion | missing-grant | excess-exclusion | excess-mixed | missing-mixed
+    kind: str
     tuple: dict[str, Any]
     materialised: bool = False
 
     @property
     def fails_open(self) -> bool:
-        return self.kind in ("excess-grant", "missing-exclusion")
+        return self.kind in ("excess-grant", "missing-exclusion", "excess-mixed", "missing-mixed")
 
 
 @dataclass
@@ -191,16 +252,18 @@ def _from_keto_json(d: dict[str, Any]) -> KetoTuple:
 def drift(keto: KetoClient, expected: KetoTranslation) -> DriftResult:
     """Live tuples vs a fresh translation of the current snapshot."""
     live: set[KetoTuple] = set()
-    for ns in _keto_namespaces(expected):
+    for ns in sorted(set(_keto_namespaces(expected)) | keto.namespaces()):
         live |= {_from_keto_json(d) for d in keto.list_tuples(ns)}
     want = set(expected.tuples)
     mats = {m.name for m in expected.materialised}
-    negated = expected.negated_relations
+
+    def role(t: KetoTuple) -> str:
+        pol = expected.polarity.get((t.namespace, t.relation), frozenset({False}))
+        return "mixed" if len(pol) > 1 else ("exclusion" if True in pol else "grant")
+
     out: list[DriftItem] = []
     for t in sorted(live - want, key=KetoTuple.sort_key):
-        kind = "excess-exclusion" if t.relation in negated else "excess-grant"
-        out.append(DriftItem(kind, t.to_json(), t.relation in mats))
+        out.append(DriftItem(f"excess-{role(t)}", t.to_json(), t.relation in mats))
     for t in sorted(want - live, key=KetoTuple.sort_key):
-        kind = "missing-exclusion" if t.relation in negated else "missing-grant"
-        out.append(DriftItem(kind, t.to_json(), t.relation in mats))
+        out.append(DriftItem(f"missing-{role(t)}", t.to_json(), t.relation in mats))
     return DriftResult(out)

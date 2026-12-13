@@ -96,6 +96,9 @@ class _Reader:
             return Untranslatable(json.dumps(e, sort_keys=True), "unsupported expression")
         if _reads_var(e, "context"):
             return Untranslatable(text, "reads request context")
+        if _reads_var(e, "action"):
+            # Materialised relations are per namespace, not per action: fold fail closed.
+            return Untranslatable(text, "reads the action")
         name = f"m_{_slug(self.rule)}_{len(self.mats)}"
         m = Mat(name=name, expr=text, rule=self.rule)
         self.mats.append(m)

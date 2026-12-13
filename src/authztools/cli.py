@@ -145,7 +145,7 @@ def _keto_check_config(args: argparse.Namespace) -> int:
 def _keto_apply(args: argparse.Namespace) -> int:
     from authztools.toolchain import KetoClient, ProofStatus  # noqa: PLC0415
     from authztools.translate.keto import TranslationError, translate  # noqa: PLC0415
-    from authztools.translate.keto.apply import execute, plan  # noqa: PLC0415
+    from authztools.translate.keto.apply import ApplyError, execute, plan  # noqa: PLC0415
     from authztools.translate.keto.live import drift  # noqa: PLC0415
     from authztools.translate.keto.safety import check_config, preflight  # noqa: PLC0415
 
@@ -168,7 +168,11 @@ def _keto_apply(args: argparse.Namespace) -> int:
     if _print_findings(findings, accepted):
         print("authztools: refusing to apply; nothing written", file=sys.stderr)
         return EXIT_REFUSED
-    p = plan(keto, t)
+    try:
+        p = plan(keto, t)
+    except ApplyError as e:
+        print(f"authztools: refusing to apply: {e}; nothing written", file=sys.stderr)
+        return EXIT_REFUSED
     print(f"plan: {p.changes} tuple changes")
     for kind, tuples in p.steps:
         print(f"  {kind}: {len(tuples)}")
@@ -324,7 +328,9 @@ def _verify(args: argparse.Namespace) -> int:
     tc = Toolchain.discover()
     try:
         invariants = load(args.invariants)
-        results = verify(tc, args.schema, args.policies, args.entities, invariants)
+        # With a bundle, derived (TPE) envelopes are kept in it, so replays can still read them.
+        workdir = args.bundle / "evidence" / "proofs" if args.bundle else None
+        results = verify(tc, args.schema, args.policies, args.entities, invariants, workdir=workdir)
     except InvariantError as e:
         print(f"authztools: {e}", file=sys.stderr)
         return EXIT_REFUSED
