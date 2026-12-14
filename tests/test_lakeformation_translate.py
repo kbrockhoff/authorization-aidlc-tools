@@ -88,6 +88,29 @@ def test_config_refuses_what_lf_cannot_express(edit: tuple[str, str], message: s
         load_config(CONFIG.replace(*edit), SCHEMA_JSON)
 
 
+@pytest.mark.parametrize(
+    ("old", "new", "why"),
+    [
+        ("role/{id}", "role/shared", "must contain \\{id\\}"),
+        ("  describe: [DESCRIBE]\n", "  describe: [DESCRIBE, SELECT]\n", "both map to LF permission SELECT"),
+    ],
+)  # fmt: skip
+def test_config_refuses_principal_collapse_and_permission_overlap(old: str, new: str, why: str) -> None:
+    """Review fixes (PR #5)."""
+    assert old in CONFIG
+    with pytest.raises(LakeFormationError, match=why):
+        load_config(CONFIG.replace(old, new), SCHEMA_JSON)
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["iam_allowed_principals: sales\n", "s3_access: {data_engineer: hr}\n", "- sales\n", "s3_access: [x]\n"],
+)
+def test_malformed_account_state_is_an_error_not_absent(text: str) -> None:
+    with pytest.raises(LakeFormationError):
+        AccountState.load(text)
+
+
 def test_account_state() -> None:
     a = AccountState.load((R / "defects" / "Y2" / "account.yaml").read_text())
     assert a.s3_access == {"data_engineer": ("hr",)} and a.iam_allowed_principals == ()

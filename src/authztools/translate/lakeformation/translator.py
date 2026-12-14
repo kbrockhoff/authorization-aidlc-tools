@@ -65,6 +65,13 @@ def _uid(t: str, i: str) -> str:
 # --------------------------------------------------------------------------- account state
 
 
+def _str_list(v: object, where: str) -> tuple[str, ...]:
+    """A list of strings; anything else is an error, never an empty (absent) fact."""
+    if not isinstance(v, list) or not all(isinstance(x, str) for x in cast("list[object]", v)):
+        raise LakeFormationError(f"{where} must be a list of strings")
+    return tuple(cast("list[str]", v))
+
+
 @dataclass(frozen=True)
 class AccountState:
     """Account facts outside the plan that grant access LF-Tags do not show."""
@@ -74,14 +81,21 @@ class AccountState:
 
     @classmethod
     def load(cls, text: str) -> AccountState:
-        d = _o(yaml.safe_load(text))
+        raw: object = yaml.safe_load(text)
+        if raw is None:
+            return cls()
+        if not isinstance(raw, dict):
+            raise LakeFormationError("account state must be a mapping")
+        d = cast("dict[str, Any]", raw)
         unknown = set(d) - {"iam_allowed_principals", "s3_access"}
         if unknown:
             raise LakeFormationError(f"unknown account state keys {sorted(unknown)}")
-        return cls(
-            tuple(_strs(d.get("iam_allowed_principals"))),
-            {str(k): tuple(_strs(v)) for k, v in _o(d.get("s3_access")).items()},
-        )
+        iap = _str_list(d.get("iam_allowed_principals", []), "iam_allowed_principals")
+        s3: object = d.get("s3_access", {})
+        if not isinstance(s3, dict):
+            raise LakeFormationError("s3_access must map principal ids to lists of databases")
+        access = {str(k): _str_list(v, f"s3_access.{k}") for k, v in cast("dict[object, object]", s3).items()}
+        return cls(iap, access)
 
 
 # --------------------------------------------------------------------------- plan
@@ -247,8 +261,15 @@ class LakeFormationPlan:
         (out / "lf_model.cedar").write_text(self.model)
         (out / "lf_bindings.cedar").write_text(self.bindings)
         (out / MODEL_AND_BINDINGS).write_text(self.model + "\n" + self.bindings)
-        from authztools.translate.lakeformation.emit import files  # noqa: PLC0415 - emit imports this module
+        from authztools.translate.lakeformation.emit import PATHS, files  # noqa: PLC0415 - emit imports this module
 
+        for rel in PATHS:  # never leave stale deployable output behind
+            f = out / rel
+            f.unlink(missing_ok=True)
+            if f.parent != out and f.parent.is_dir() and not any(f.parent.iterdir()):
+                f.parent.rmdir()
+        if self.i6 is not ProofStatus.PROVED:
+            return  # deployable output only for a proved plan
         for rel, text in files(self):
             (out / rel).parent.mkdir(parents=True, exist_ok=True)
             (out / rel).write_text(text)
@@ -321,6 +342,9 @@ def _load(tc: Toolchain, schema_path: Path, policies: Path, entities: Path, cfg_
         raise LakeFormationError(f"row_filter needs a `has: {cfg.row_column}` tag (row-filtered tables)")
     ents = cast("list[dict[str, Any]]", json.loads(entities.read_text()))
     principals = sorted(str(e["uid"]["id"]) for e in ents if e["uid"]["type"] == cfg.principal_type)
+    arns = [cfg.arn(p) for p in principals]
+    if len(set(arns)) != len(arns):
+        raise LakeFormationError("role_arn maps distinct source principals to the same IAM role")
     return _Source(cfg, schema, read_policies(est), ents, principals)
 
 

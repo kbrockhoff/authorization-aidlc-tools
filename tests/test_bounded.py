@@ -27,9 +27,10 @@ from authztools.verify.bounded import (
     load_rules,
     prove,
     replay,
+    to_log,
     window_seconds,
 )
-from dogwood_traces import LOOKUP, REFUND, scenarios
+from dogwood_traces import DELETE, LOOKUP, REFUND, scenarios
 from golden_cases import REPO
 
 D = REPO / "tests" / "fixtures" / "dogwood"
@@ -43,7 +44,11 @@ def setup(
 ) -> ReplaySetup:
     attrs: dict[str, str | int] = {"id": user, "role": role}
     principal = ("AgentCore::OAuthUser", user, attrs)
-    inputs: dict[str, dict[str, str | int]] = {LOOKUP: {"customer_id": "c1"}, REFUND: {"order_id": "o1"}}
+    inputs: dict[str, dict[str, str | int]] = {
+        LOOKUP: {"customer_id": "c1"},
+        REFUND: {"order_id": "o1"},
+        DELETE: {"customer_id": "c1"},  # replay rejects a nonconforming request (now an error, not a deny)
+    }
     return ReplaySetup(
         policies, D / "replay" / "schema.cedarschema", principal, ("AgentCore::Gateway", "gw"), inputs
     )
@@ -149,7 +154,7 @@ def test_a_false_bound_is_refuted_and_confirmed_by_replay(toolchain: Toolchain) 
     p = Property("rate2", "rate", REFUND, 300, 2)
     r = prove(toolchain, rules, p, 8)
     assert r.status == "refuted" and sum(1 for e in r.trace if e.allowed) >= 3
-    assert confirm(toolchain, rules, setup(), p, r.trace)
+    assert confirm(toolchain, REF.read_text(), setup(), p, r.trace)
 
 
 @pytest.mark.toolchain
@@ -159,7 +164,7 @@ def test_a_weakened_rate_limit_is_refuted_and_confirmed(toolchain: Toolchain, tm
     rules = load(weak)
     r = prove(toolchain, rules, RATE3, 10)
     assert r.status == "refuted"
-    assert confirm(toolchain, rules, setup(policies=weak), RATE3, r.trace)
+    assert confirm(toolchain, weak.read_text(), setup(policies=weak), RATE3, r.trace)
 
 
 # --------------------------------------------------------------------------- agreement with dogwood replay
@@ -224,8 +229,72 @@ def test_cli(toolchain: Toolchain, tmp_path: Path, capsys: pytest.CaptureFixture
     assert main([*cfg, str(weak)]) == EXIT_UNSOUND
     out = capsys.readouterr().out
     assert "TP-RATE: refuted" in out and "confirmed by dogwood replay" in out and "NOT" not in out
-    # a replay policy whose temporal rules differ is refused, not reported as unconfirmed
-    assert main([*args, str(weak)]) == EXIT_REFUSED
+    # a replay policy that is not the proved one (with tags as attributes) gives no confirmation
+    assert main([*args, str(weak)]) == EXIT_UNSOUND
+    assert "NOT confirmed: the replay policy is not these policies" in capsys.readouterr().out
     prev = tmp_path / "prev.dw"
     prev.write_text(TEXT.replace("formerly within 1h", "previous within 1h", 1))
     assert main([*args, str(prev)]) == EXIT_REFUSED
+
+
+def test_replay_verdicts_with_errors_are_refused() -> None:
+    """Review fix (PR #5): a failed-closed denial is not a decision of the policy."""
+    from authztools.toolchain import ReplayVerdict  # noqa: PLC0415
+
+    class FakeDogwood:
+        def replay(self, *_: object) -> tuple[ReplayVerdict, ...]:
+            return (ReplayVerdict(0, 0, "deny", (), ("does not conform",)),)
+
+    class FakeTc:
+        dogwood = FakeDogwood()
+
+    ev = [Event(0, "request", REFUND, {"input.amountCents": 1}, None)]
+    with pytest.raises(BoundedError, match="evaluation errors"):
+        replay(FakeTc(), setup(), ev, {})  # type: ignore[arg-type]  # pyright: ignore[reportArgumentType]
+
+
+@pytest.mark.parametrize(
+    ("scope", "actions", "cedar"),
+    [
+        ("permit (principal, action, resource)", None, False),
+        (f"permit (principal, action == {REFUND}, resource)", {REFUND}, False),
+        (f"permit (principal is AgentCore::OAuthUser, action == {REFUND}, resource)", {REFUND}, True),
+        (
+            f"permit (principal, action in [{REFUND}], resource)",
+            None,
+            True,
+        ),  # widened: the hierarchy is not modeled
+        (f"forbid (principal, action in [{REFUND}, {LOOKUP}], resource)", {REFUND, LOOKUP}, False),
+        (f'forbid (principal == AgentCore::OAuthUser::"x", action == {REFUND}, resource)', {REFUND}, True),
+    ],
+)
+def test_scopes(scope: str, actions: set[str] | None, cedar: bool) -> None:
+    """Review fix (PR #5): principal/resource restrictions and `action in` are not ignored."""
+    (r,) = load_rules(f'@id("x")\n{scope};')
+    assert (None if r.actions is None else set(r.actions), r.cedar) == (actions, cedar)
+
+
+CLAUSES = [
+    ("when { true }", True),
+    ("unless { false }", True),
+    ("unless { true }", False),
+    ("when { false }", False),
+]
+
+
+@pytest.mark.parametrize(("clause", "kept"), CLAUSES)
+def test_constant_clauses(clause: str, kept: bool) -> None:
+    """Review fix (PR #5): `unless { true }` never applies; it is not an unconditional rule."""
+    rules = load_rules(f'@id("x")\nforbid (principal, action == {REFUND}, resource) {clause};')
+    assert bool(rules) == kept and all(not r.cedar for r in rules)
+
+
+def test_a_response_answers_the_latest_allowed_request() -> None:
+    """Review fix (PR #5): the log pairs a response with the request the encoding matched."""
+    trace = [
+        Event(0, "request", REFUND, {"input.amountCents": 1}, True),
+        Event(1, "request", REFUND, {"input.amountCents": 2}, False),
+        Event(2, "response", REFUND, {"input.amountCents": 1}, None),
+    ]
+    log = to_log(trace, setup(), {REFUND: {"input.amountCents"}}).splitlines()
+    assert 'requestId: "r0"' in log[2] and 'requestId: "r1"' in log[1]

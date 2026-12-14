@@ -310,8 +310,11 @@ def _translate_lakeformation(args: argparse.Namespace) -> int:
         return EXIT_REFUSED
     t.write(args.out)
     print(f"wrote {args.out}: {len(t.grants)} tag-expression grants, {len(t.filters)} data cells filters")
-    print("  deploy with terraform/main.tf.json or cloudformation/lakeformation.template.json,")
-    print("  then run revoke-iam-allowed-principals.sh once (IaC cannot revoke existing grants)")
+    if t.i6 is not None and t.i6.value == "proved":
+        print("  deploy with terraform/main.tf.json or cloudformation/lakeformation.template.json,")
+        print("  then run revoke-iam-allowed-principals.sh once (IaC cannot revoke existing grants)")
+    else:
+        print("  no Terraform, CloudFormation or revoke script: they are written only for a proved plan")
     for r in t.report:
         if r["status"] != "translated":
             print(f"  {r['status']} {r['rule']}: {r['via']}")
@@ -565,19 +568,27 @@ def _temporal_prove(args: argparse.Namespace) -> int:
     failed = 0
     for p in cfg.properties:
         try:
-            r = unbounded.check_property(tc, rules, p, k, cfg.replay, timeout_ms=args.timeout * 1000)
+            r = unbounded.check_property(
+                tc,
+                rules,
+                p,
+                k,
+                cfg.replay,
+                timeout_ms=args.timeout * 1000,
+                proved_text=args.policies.read_text(),
+            )
         except bounded.BoundedError as e:
             print(f"authztools: {e}", file=sys.stderr)
             return EXIT_REFUSED
         scope = "every trace" if r.scope == "unbounded" else f"every trace of at most {r.k} events"
         line = f"{p.id}: {r.status} for {scope} ({r.seconds:.2f}s)"
         if r.status == "refuted":
-            if r.confirmed is not None:
-                line += (
-                    "; confirmed by dogwood replay"
-                    if r.confirmed
-                    else "; NOT confirmed by replay (abstraction only)"
-                )
+            if cfg.replay is not None:
+                line += {
+                    True: "; confirmed by dogwood replay",
+                    False: "; NOT confirmed by replay (abstraction only)",
+                    None: "; NOT confirmed: the replay policy is not these policies with tags as attributes",
+                }[r.confirmed]
             for e in r.trace:
                 verdict = "" if e.allowed is None else (" ALLOW" if e.allowed else " deny")
                 line += f"\n    @{e.time} {e.action} {e.kind} {e.fields or ''}{verdict}"
@@ -596,7 +607,7 @@ def _add_temporal_parsers(sub: Any) -> None:
     tpp.add_argument("--policies", type=Path, required=True, help="Cedar + Dogwood policies (.dw)")
     tpp.add_argument("--properties", type=Path, required=True, help="bounded.yaml: k, properties, replay")
     tpp.add_argument("--k", type=int, help="trace length bound (default: the file's k)")
-    tpp.add_argument("--timeout", type=int, default=110, help="solver seconds per property")
+    tpp.add_argument("--timeout", type=int, default=110, help="solver seconds per property (all its queries)")
     tpp.set_defaults(func=_temporal_prove)
 
 

@@ -39,7 +39,7 @@ import tempfile
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from authztools.lint.dogwood.source import parse_source
 from authztools.lint.dogwood.temporal import (
@@ -62,8 +62,6 @@ from authztools.toolchain import Toolchain
 UNITS = {"s": 1, "m": 60, "h": 3600, "d": 86400}
 KINDS = {"request": 0, "response": 1}
 PAST = "<inside a past operator>"  # environment flag: tp() is scoped by a past operator
-_SCOPE = re.compile(r"action\s*==\s*([A-Za-z_][\w:]*::\"[^\"]*\")")
-_SCOPE_IN = re.compile(r"action\s+in\s+\[([^\]]*)\]")
 _ACTION = re.compile(r"[A-Za-z_][\w:]*::\"[^\"]*\"")
 
 
@@ -84,6 +82,57 @@ class Rule:
     temporal: tuple[tuple[str, Any], ...]  # (when | unless, condition)
 
 
+def _scope_parts(head: str, pid: str) -> list[str]:
+    """The three comma-separated parts of `permit (principal, action, resource)`."""
+    m = re.search(r"\b(?:permit|forbid)\s*\(", head)  # after the annotations, which have parentheses too
+    i = m.end() - 1 if m else -1
+    depth, j = 0, i
+    for j in range(i, len(head)):
+        depth += {"(": 1, ")": -1, "[": 1, "]": -1}.get(head[j], 0)
+        if depth == 0:
+            break
+    parts: list[str] = []
+    cur, d = "", 0
+    for ch in head[i + 1 : j]:
+        d += {"(": 1, ")": -1, "[": 1, "]": -1}.get(ch, 0)
+        if ch == "," and d == 0:
+            parts.append(cur.strip())
+            cur = ""
+        else:
+            cur += ch
+    parts.append(cur.strip())
+    if i < 0 or len(parts) != 3:
+        raise BoundedError(f"{pid}: cannot read the policy scope")
+    return parts
+
+
+def _scope(head: str, pid: str, effect: str) -> tuple[frozenset[str] | None, bool]:
+    """(actions the rule can match, whether its scope adds a condition the encoding leaves free).
+
+    A constrained principal or resource becomes a free Cedar condition (sound both ways: a
+    permit may apply, a forbid may not). `action in [...]` needs the action hierarchy, which
+    the encoding does not model: a permit is widened to every action, a forbid is narrowed to
+    the names listed (its members may then be allowed) - both over-approximate access.
+    """
+    principal, action, resource = (" ".join(x.split()) for x in _scope_parts(head, pid))
+    free = principal != "principal" or resource != "resource"
+    for part, var in ((principal, "principal"), (resource, "resource")):
+        if not part.startswith(var):
+            raise BoundedError(f"{pid}: unrecognised {var} scope {part!r}")
+    if action == "action":
+        return None, free
+    m = re.fullmatch(r"action\s*==\s*(" + _ACTION.pattern + r")", action)
+    if m:
+        return frozenset([m.group(1)]), free
+    m = re.fullmatch(r"action\s+in\s+(\[.*\]|" + _ACTION.pattern + r")", action)
+    if m:
+        names = frozenset(_ACTION.findall(m.group(1)))
+        if not names:
+            raise BoundedError(f"{pid}: unrecognised action scope {action!r}")
+        return (None, True) if effect == "permit" else (names, free)
+    raise BoundedError(f"{pid}: unrecognised action scope {action!r}")
+
+
 def load_rules(text: str) -> list[Rule]:
     src = parse_source(text)
     if src.macros:
@@ -91,19 +140,22 @@ def load_rules(text: str) -> list[Rule]:
     rules: list[Rule] = []
     for n, p in enumerate(src.policies):
         head_end = p.clauses[0].offset if p.clauses else text.index(";", p.offset)
-        head = text[p.offset : head_end]
-        m, mi = _SCOPE.search(head), _SCOPE_IN.search(head)
-        actions = frozenset([m.group(1)]) if m else frozenset(_ACTION.findall(mi.group(1))) if mi else None
+        actions, cedar = _scope(text[p.offset : head_end], p.id, p.effect)
         temporal: list[tuple[str, Any]] = []
-        cedar = False
+        never = False
         for c in p.clauses:
             if c.tag == "guardrails":
                 raise BoundedError(f"{p.id}: guardrails are outside the bounded-trace profile")
             if c.tag == "temporal":
                 temporal.append((c.keyword, parse_condition(c.body)))
-            elif c.body.strip() != "true":
+                continue
+            body = " ".join(c.body.split())
+            if body in ("true", "false"):  # `when {true}`/`unless {false}` hold; the others never do
+                never |= (body == "true") == (c.keyword == "unless")
+            else:
                 cedar = True
-        rules.append(Rule(p.id, n, p.effect, actions, cedar, tuple(temporal)))
+        if not never:  # a rule that can never apply decides nothing
+            rules.append(Rule(p.id, n, p.effect, actions, cedar, tuple(temporal)))
     return rules
 
 
@@ -270,10 +322,16 @@ class Encoding:
                     raise BoundedError("window parameters are outside the profile")
                 ws = w.amount * UNITS[w.unit]
                 inner = {**env, PAST: True}
+                candidates = range(i + 1)
+                tps = [t.var for t in (b.parts if isinstance(b, And) else (b,)) if isinstance(t, Tp)]
+                bound: Any = env.get(tps[0]) if tps else None
+                if isinstance(bound, tuple) and cast("tuple[str, int]", bound)[0] == "pos":
+                    j = cast("tuple[str, int]", bound)[1]  # `tp(t)` is a conjunct: only that event can match
+                    candidates = range(j, j + 1) if j <= i else range(0)
                 return _or(
                     [
                         _and([self.active(j), self.within(i, j, ws), self.cond(b, j, inner)])
-                        for j in range(i + 1)
+                        for j in candidates
                     ]
                 )
             case Tp(var=v):
@@ -586,7 +644,9 @@ def to_log(trace: Sequence[Event], setup: ReplaySetup, fields: dict[str, set[str
         now = dt.datetime.fromtimestamp(e.time, dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
         scope = f"@{e.time} scope(principal: {puid}, resource: {g})"
         if e.kind == "request":
-            rid = last[e.action] = f"r{i}"
+            rid = f"r{i}"
+            if e.allowed is not False:  # a response answers an allowed request (as the encoding requires)
+                last[e.action] = rid
             lines.append(
                 f"{scope} entities({puid}: {pattrs}) request_context(input: {inp}, "
                 f'system: {{ now: datetime("{now}") }}) {e.action}::request(input: {inp}, '
@@ -612,6 +672,11 @@ def replay(
     n = sum(1 for e in trace if e.kind == "request")
     if len(verdicts) != n:
         raise BoundedError(f"replay returned {len(verdicts)} verdicts for {n} requests")
+    bad = [v for v in verdicts if v.errors]
+    if bad:  # a failed-closed denial is not a decision of the policy
+        raise BoundedError(
+            f"dogwood replay reported evaluation errors at request {bad[0].index}: {bad[0].errors}"
+        )
     return [v.verdict == "allow" for v in verdicts]
 
 
@@ -644,18 +709,29 @@ def holds_on(prop: Property, trace: Sequence[Event], allowed: Sequence[bool]) ->
     return True
 
 
-def confirm(
-    tc: Toolchain, rules: Sequence[Rule], setup: ReplaySetup, prop: Property, trace: Sequence[Event]
-) -> bool:
-    """A refutation is confirmed when the reference evaluator's own decisions violate the property.
+def tags_to_attributes(text: str) -> str:
+    """The one rewrite replay needs: traces carry entity attributes, not tags."""
+    text = re.sub(r'principal\.hasTag\("(\w+)"\)', r"principal has \1", text)
+    return re.sub(r'principal\.getTag\("(\w+)"\)', r"principal.\1", text)
 
-    The replay policy must have the same rules (ids, effects, scopes, temporal conditions) as
-    the proved one; only the Cedar text may differ (attributes instead of tags)."""
-    shape = [(r.id, r.effect, r.actions, r.temporal) for r in rules]
-    if [(r.id, r.effect, r.actions, r.temporal) for r in load(setup.policies)] != shape:
-        raise BoundedError(
-            f"replay policies {setup.policies} differ from the proved policies in their temporal rules"
-        )
+
+def _normal(text: str) -> str:
+    return " ".join(re.sub(r"//[^\n]*", "", text).split())
+
+
+def replay_equivalent(proved_text: str, replay_policies: Path) -> bool:
+    """The replay policy is exactly the proved policy after `tags_to_attributes`."""
+    return _normal(tags_to_attributes(proved_text)) == _normal(replay_policies.read_text())
+
+
+def confirm(
+    tc: Toolchain, proved_text: str, setup: ReplaySetup, prop: Property, trace: Sequence[Event]
+) -> bool | None:
+    """True when the reference evaluator's own decisions violate the property; None when the
+    replay policy is not the tag-to-attribute rewrite of the proved one (no evidence)."""
+    if not replay_equivalent(proved_text, setup.policies):
+        return None
+    rules = load_rules(proved_text)
     return not holds_on(prop, trace, replay(tc, setup, trace, action_fields(rules, [prop])))
 
 

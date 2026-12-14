@@ -10,7 +10,7 @@ import pytest
 
 from authztools.report.run import generate, load_config
 from authztools.toolchain import Toolchain
-from authztools.verify.bounded import ReplaySetup, load_rules, prove
+from authztools.verify.bounded import Property, ReplaySetup, load_rules, prove
 from authztools.verify.bounded import load_config as load_bounded
 from authztools.verify.unbounded import check_property, prove_unbounded
 from golden_cases import REPO
@@ -61,7 +61,9 @@ def test_fallback_refutes_and_replay_confirms(toolchain: Toolchain, tmp_path: Pa
     setup = ReplaySetup(
         weak, D / "replay" / "schema.cedarschema", principal, ("AgentCore::Gateway", "gw"), inputs
     )
-    r = check_property(toolchain, load_rules(weak.read_text()), PROPS["TP-RATE"], 10, setup)
+    r = check_property(
+        toolchain, load_rules(weak.read_text()), PROPS["TP-RATE"], 10, setup, proved_text=weak.read_text()
+    )
     assert (r.status, r.scope, r.k, r.confirmed) == ("refuted", "bounded", 10, True)
     ok = check_property(toolchain, load_rules(TEXT), PROPS["TP-RATE"], 10, setup)
     assert (ok.status, ok.scope) == ("proved", "unbounded")
@@ -99,3 +101,32 @@ def test_report_shows_a_violated_trace_property_with_a_replayable_trace(
     budget = next(p for p in r["properties"] if p["id"] == "TP.TP-BUDGET")
     assert (budget["result"], budget["assurance"]["level"]) == ("holds", "proof")
     assert json.dumps(r)  # serialisable
+
+
+@pytest.mark.toolchain
+def test_prerequisite_on_the_same_action_excludes_the_current_event(toolchain: Toolchain) -> None:
+    """Review fix (PR #5): an unconditional permit has no earlier request on its first call."""
+    text = '@id("p")\npermit (principal, action == AgentCore::Action::"a", resource);\n'
+    prop = Property(
+        "pre", "prerequisite", 'AgentCore::Action::"a"', 60, requires=('AgentCore::Action::"a"', "request")
+    )
+    rules = load_rules(text)
+    assert prove_unbounded(toolchain, rules, prop).status == "unknown"
+    assert check_property(toolchain, rules, prop, 3).status == "refuted"
+
+
+@pytest.mark.toolchain
+def test_the_timeout_covers_every_query(toolchain: Toolchain) -> None:
+    """Review fix (PR #5): a spent budget gives unknown, without starting more solver calls."""
+    r = check_property(toolchain, load_rules(TEXT), PROPS["TP-BUDGET"], 10, timeout_ms=1)
+    assert r.status == "unknown"
+
+
+@pytest.mark.toolchain
+def test_abstraction_gaps_fall_back_to_the_bounded_encoding(toolchain: Toolchain) -> None:
+    """Review fix (PR #5): a condition only the abstraction cannot express is not refused."""
+    old = 'formerly within 1h AgentCore::Action::"crm___lookup_customer"::response{}'
+    assert old in TEXT
+    text = TEXT.replace(old, f"formerly within 1h ({old.split(' 1h ')[1]} && !(1 == 2))")
+    r = check_property(toolchain, load_rules(text), PROPS["TP-PREREQ"], 6)
+    assert (r.status, r.scope) == ("proved", "bounded")

@@ -53,7 +53,7 @@ from authztools.translate.agentcore.translator import tools as agentcore_tools
 from authztools.translate.agentcore.translator import translate as translate_agentcore
 from authztools.translate.google.translator import GooglePlan, uap_allows
 from authztools.translate.google.translator import translate as translate_google
-from authztools.translate.lakeformation.emit import files as lf_files
+from authztools.translate.lakeformation.emit import PATHS as LF_PATHS
 from authztools.translate.lakeformation.translator import MODEL_AND_BINDINGS, AccountState, LakeFormationPlan
 from authztools.translate.lakeformation.translator import translate as translate_lakeformation
 from authztools.verify import bounded, evidence, unbounded
@@ -315,8 +315,11 @@ def _temporal(tc: Toolchain, b: ReportBuilder, spec: TemporalSpec, out: Path) ->
     """Dogwood trace properties: unbounded proof (window abstraction), else bounded with replay."""
     b.add_input(spec.policies, "source-temporal-policy")
     b.add_input(spec.properties, "invariants")
-    tcfg = bounded.load_config(spec.properties)
-    rules = bounded.load(spec.policies)
+    try:
+        tcfg = bounded.load_config(spec.properties)
+        rules = bounded.load(spec.policies)
+    except bounded.BoundedError as e:
+        raise ReportError(f"temporal: outside the bounded-trace profile: {e}") from e
     if tcfg.replay is not None:
         b.add_input(tcfg.replay.policies, "source-temporal-policy")
     b.add_assumption(
@@ -342,7 +345,12 @@ def _temporal(tc: Toolchain, b: ReportBuilder, spec: TemporalSpec, out: Path) ->
         method="agreement with dogwood replay on the spike traces and seeded random boundary traces (tests)",
     )
     for p in tcfg.properties:
-        r = unbounded.check_property(tc, rules, p, tcfg.k, tcfg.replay)
+        try:
+            r = unbounded.check_property(
+                tc, rules, p, tcfg.k, tcfg.replay, proved_text=spec.policies.read_text()
+            )
+        except bounded.BoundedError as e:
+            raise ReportError(f"temporal property {p.id}: {e}") from e
         cxs: list[dict[str, Any]] = []
         result = {"proved": "holds", "refuted": "violated"}.get(r.status, "unknown")
         if r.status == "refuted" and not r.confirmed:
@@ -778,7 +786,8 @@ def _lakeformation(
     )
     emitted = [
         b.add_input(plan_dir / rel, "target-plan", target=t.id, derived_from=[cfg.policies])
-        for rel, _ in lf_files(lf)
+        for rel in LF_PATHS
+        if (plan_dir / rel).is_file()  # written only for a proved plan
     ]
     b.add_proof_artifact(f"pa-{t.id}-lf-model", "derived-policy", plan_dir / "lf_model.cedar", f"I6.{t.id}")
     b.add_proof_artifact(

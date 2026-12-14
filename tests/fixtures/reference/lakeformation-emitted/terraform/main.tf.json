@@ -513,7 +513,7 @@
       }
     },
     "aws_lakeformation_permissions": {
-      "grant_1_data_engineer": {
+      "grant_data_engineer_1": {
         "catalog_id": "111122223333",
         "principal": "arn:aws:iam::111122223333:role/data_engineer",
         "permissions": [
@@ -560,10 +560,24 @@
           "aws_lakeformation_lf_tag.tag_classification",
           "aws_lakeformation_lf_tag.tag_domain",
           "aws_lakeformation_lf_tag.tag_pii",
-          "aws_lakeformation_lf_tag.tag_row_filtered"
+          "aws_lakeformation_lf_tag.tag_row_filtered",
+          "aws_lakeformation_resource_lf_tags.tags_finance",
+          "aws_lakeformation_resource_lf_tags.tags_finance_ledger",
+          "aws_lakeformation_resource_lf_tags.tags_finance_revenue_summary",
+          "aws_lakeformation_resource_lf_tags.tags_hr",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_full_name",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_national_id",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_salary",
+          "aws_lakeformation_resource_lf_tags.tags_hr_org_chart",
+          "aws_lakeformation_resource_lf_tags.tags_sales",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers_email",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers_full_name",
+          "aws_lakeformation_resource_lf_tags.tags_sales_orders"
         ]
       },
-      "grant_2_data_engineer": {
+      "grant_data_engineer_2": {
         "catalog_id": "111122223333",
         "principal": "arn:aws:iam::111122223333:role/data_engineer",
         "permissions": [
@@ -611,10 +625,24 @@
           "aws_lakeformation_lf_tag.tag_classification",
           "aws_lakeformation_lf_tag.tag_domain",
           "aws_lakeformation_lf_tag.tag_pii",
-          "aws_lakeformation_lf_tag.tag_row_filtered"
+          "aws_lakeformation_lf_tag.tag_row_filtered",
+          "aws_lakeformation_resource_lf_tags.tags_finance",
+          "aws_lakeformation_resource_lf_tags.tags_finance_ledger",
+          "aws_lakeformation_resource_lf_tags.tags_finance_revenue_summary",
+          "aws_lakeformation_resource_lf_tags.tags_hr",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_full_name",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_national_id",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_salary",
+          "aws_lakeformation_resource_lf_tags.tags_hr_org_chart",
+          "aws_lakeformation_resource_lf_tags.tags_sales",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers_email",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers_full_name",
+          "aws_lakeformation_resource_lf_tags.tags_sales_orders"
         ]
       },
-      "grant_3_data_engineer": {
+      "grant_data_engineer_3": {
         "catalog_id": "111122223333",
         "principal": "arn:aws:iam::111122223333:role/data_engineer",
         "permissions": [
@@ -655,10 +683,25 @@
         "depends_on": [
           "aws_lakeformation_lf_tag.tag_classification",
           "aws_lakeformation_lf_tag.tag_domain",
-          "aws_lakeformation_lf_tag.tag_row_filtered"
+          "aws_lakeformation_lf_tag.tag_pii",
+          "aws_lakeformation_lf_tag.tag_row_filtered",
+          "aws_lakeformation_resource_lf_tags.tags_finance",
+          "aws_lakeformation_resource_lf_tags.tags_finance_ledger",
+          "aws_lakeformation_resource_lf_tags.tags_finance_revenue_summary",
+          "aws_lakeformation_resource_lf_tags.tags_hr",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_full_name",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_national_id",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_salary",
+          "aws_lakeformation_resource_lf_tags.tags_hr_org_chart",
+          "aws_lakeformation_resource_lf_tags.tags_sales",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers_email",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers_full_name",
+          "aws_lakeformation_resource_lf_tags.tags_sales_orders"
         ]
       },
-      "grant_4_employee_viewer": {
+      "grant_employee_viewer_4": {
         "catalog_id": "111122223333",
         "principal": "arn:aws:iam::111122223333:role/employee_viewer",
         "permissions": [
@@ -704,10 +747,24 @@
           "aws_lakeformation_lf_tag.tag_classification",
           "aws_lakeformation_lf_tag.tag_domain",
           "aws_lakeformation_lf_tag.tag_pii",
-          "aws_lakeformation_lf_tag.tag_row_filtered"
+          "aws_lakeformation_lf_tag.tag_row_filtered",
+          "aws_lakeformation_resource_lf_tags.tags_finance",
+          "aws_lakeformation_resource_lf_tags.tags_finance_ledger",
+          "aws_lakeformation_resource_lf_tags.tags_finance_revenue_summary",
+          "aws_lakeformation_resource_lf_tags.tags_hr",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_full_name",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_national_id",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_salary",
+          "aws_lakeformation_resource_lf_tags.tags_hr_org_chart",
+          "aws_lakeformation_resource_lf_tags.tags_sales",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers_email",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers_full_name",
+          "aws_lakeformation_resource_lf_tags.tags_sales_orders"
         ]
       },
-      "grant_5_employee_viewer": {
+      "grant_employee_viewer_5": {
         "catalog_id": "111122223333",
         "principal": "arn:aws:iam::111122223333:role/employee_viewer",
         "permissions": [
@@ -754,10 +811,24 @@
           "aws_lakeformation_lf_tag.tag_classification",
           "aws_lakeformation_lf_tag.tag_domain",
           "aws_lakeformation_lf_tag.tag_pii",
-          "aws_lakeformation_lf_tag.tag_row_filtered"
+          "aws_lakeformation_lf_tag.tag_row_filtered",
+          "aws_lakeformation_resource_lf_tags.tags_finance",
+          "aws_lakeformation_resource_lf_tags.tags_finance_ledger",
+          "aws_lakeformation_resource_lf_tags.tags_finance_revenue_summary",
+          "aws_lakeformation_resource_lf_tags.tags_hr",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_full_name",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_national_id",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_salary",
+          "aws_lakeformation_resource_lf_tags.tags_hr_org_chart",
+          "aws_lakeformation_resource_lf_tags.tags_sales",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers_email",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers_full_name",
+          "aws_lakeformation_resource_lf_tags.tags_sales_orders"
         ]
       },
-      "grant_6_finance_analyst": {
+      "grant_finance_analyst_6": {
         "catalog_id": "111122223333",
         "principal": "arn:aws:iam::111122223333:role/finance_analyst",
         "permissions": [
@@ -803,10 +874,24 @@
           "aws_lakeformation_lf_tag.tag_classification",
           "aws_lakeformation_lf_tag.tag_domain",
           "aws_lakeformation_lf_tag.tag_pii",
-          "aws_lakeformation_lf_tag.tag_row_filtered"
+          "aws_lakeformation_lf_tag.tag_row_filtered",
+          "aws_lakeformation_resource_lf_tags.tags_finance",
+          "aws_lakeformation_resource_lf_tags.tags_finance_ledger",
+          "aws_lakeformation_resource_lf_tags.tags_finance_revenue_summary",
+          "aws_lakeformation_resource_lf_tags.tags_hr",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_full_name",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_national_id",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_salary",
+          "aws_lakeformation_resource_lf_tags.tags_hr_org_chart",
+          "aws_lakeformation_resource_lf_tags.tags_sales",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers_email",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers_full_name",
+          "aws_lakeformation_resource_lf_tags.tags_sales_orders"
         ]
       },
-      "grant_7_finance_analyst": {
+      "grant_finance_analyst_7": {
         "catalog_id": "111122223333",
         "principal": "arn:aws:iam::111122223333:role/finance_analyst",
         "permissions": [
@@ -851,10 +936,24 @@
           "aws_lakeformation_lf_tag.tag_classification",
           "aws_lakeformation_lf_tag.tag_domain",
           "aws_lakeformation_lf_tag.tag_pii",
-          "aws_lakeformation_lf_tag.tag_row_filtered"
+          "aws_lakeformation_lf_tag.tag_row_filtered",
+          "aws_lakeformation_resource_lf_tags.tags_finance",
+          "aws_lakeformation_resource_lf_tags.tags_finance_ledger",
+          "aws_lakeformation_resource_lf_tags.tags_finance_revenue_summary",
+          "aws_lakeformation_resource_lf_tags.tags_hr",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_full_name",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_national_id",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_salary",
+          "aws_lakeformation_resource_lf_tags.tags_hr_org_chart",
+          "aws_lakeformation_resource_lf_tags.tags_sales",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers_email",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers_full_name",
+          "aws_lakeformation_resource_lf_tags.tags_sales_orders"
         ]
       },
-      "grant_8_finance_analyst": {
+      "grant_finance_analyst_8": {
         "catalog_id": "111122223333",
         "principal": "arn:aws:iam::111122223333:role/finance_analyst",
         "permissions": [
@@ -901,10 +1000,24 @@
           "aws_lakeformation_lf_tag.tag_classification",
           "aws_lakeformation_lf_tag.tag_domain",
           "aws_lakeformation_lf_tag.tag_pii",
-          "aws_lakeformation_lf_tag.tag_row_filtered"
+          "aws_lakeformation_lf_tag.tag_row_filtered",
+          "aws_lakeformation_resource_lf_tags.tags_finance",
+          "aws_lakeformation_resource_lf_tags.tags_finance_ledger",
+          "aws_lakeformation_resource_lf_tags.tags_finance_revenue_summary",
+          "aws_lakeformation_resource_lf_tags.tags_hr",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_full_name",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_national_id",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_salary",
+          "aws_lakeformation_resource_lf_tags.tags_hr_org_chart",
+          "aws_lakeformation_resource_lf_tags.tags_sales",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers_email",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers_full_name",
+          "aws_lakeformation_resource_lf_tags.tags_sales_orders"
         ]
       },
-      "grant_9_finance_analyst": {
+      "grant_finance_analyst_9": {
         "catalog_id": "111122223333",
         "principal": "arn:aws:iam::111122223333:role/finance_analyst",
         "permissions": [
@@ -950,112 +1063,28 @@
           "aws_lakeformation_lf_tag.tag_classification",
           "aws_lakeformation_lf_tag.tag_domain",
           "aws_lakeformation_lf_tag.tag_pii",
-          "aws_lakeformation_lf_tag.tag_row_filtered"
+          "aws_lakeformation_lf_tag.tag_row_filtered",
+          "aws_lakeformation_resource_lf_tags.tags_finance",
+          "aws_lakeformation_resource_lf_tags.tags_finance_ledger",
+          "aws_lakeformation_resource_lf_tags.tags_finance_revenue_summary",
+          "aws_lakeformation_resource_lf_tags.tags_hr",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_full_name",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_national_id",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_salary",
+          "aws_lakeformation_resource_lf_tags.tags_hr_org_chart",
+          "aws_lakeformation_resource_lf_tags.tags_sales",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers_email",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers_full_name",
+          "aws_lakeformation_resource_lf_tags.tags_sales_orders"
         ]
       },
-      "grant_10_hr_partner": {
+      "grant_hr_partner_10": {
         "catalog_id": "111122223333",
         "principal": "arn:aws:iam::111122223333:role/hr_partner",
         "permissions": [
-          "SELECT"
-        ],
-        "permissions_with_grant_option": [],
-        "lf_tag_policy": [
-          {
-            "catalog_id": "111122223333",
-            "resource_type": "TABLE",
-            "expression": [
-              {
-                "key": "domain",
-                "values": [
-                  "sales",
-                  "finance"
-                ]
-              },
-              {
-                "key": "classification",
-                "values": [
-                  "public"
-                ]
-              },
-              {
-                "key": "row_filtered",
-                "values": [
-                  "true",
-                  "false"
-                ]
-              },
-              {
-                "key": "pii",
-                "values": [
-                  "true",
-                  "false"
-                ]
-              }
-            ]
-          }
-        ],
-        "depends_on": [
-          "aws_lakeformation_lf_tag.tag_classification",
-          "aws_lakeformation_lf_tag.tag_domain",
-          "aws_lakeformation_lf_tag.tag_pii",
-          "aws_lakeformation_lf_tag.tag_row_filtered"
-        ]
-      },
-      "grant_11_hr_partner": {
-        "catalog_id": "111122223333",
-        "principal": "arn:aws:iam::111122223333:role/hr_partner",
-        "permissions": [
-          "SELECT"
-        ],
-        "permissions_with_grant_option": [],
-        "lf_tag_policy": [
-          {
-            "catalog_id": "111122223333",
-            "resource_type": "TABLE",
-            "expression": [
-              {
-                "key": "domain",
-                "values": [
-                  "hr"
-                ]
-              },
-              {
-                "key": "classification",
-                "values": [
-                  "public",
-                  "internal",
-                  "confidential"
-                ]
-              },
-              {
-                "key": "row_filtered",
-                "values": [
-                  "true",
-                  "false"
-                ]
-              },
-              {
-                "key": "pii",
-                "values": [
-                  "true",
-                  "false"
-                ]
-              }
-            ]
-          }
-        ],
-        "depends_on": [
-          "aws_lakeformation_lf_tag.tag_classification",
-          "aws_lakeformation_lf_tag.tag_domain",
-          "aws_lakeformation_lf_tag.tag_pii",
-          "aws_lakeformation_lf_tag.tag_row_filtered"
-        ]
-      },
-      "grant_12_hr_partner": {
-        "catalog_id": "111122223333",
-        "principal": "arn:aws:iam::111122223333:role/hr_partner",
-        "permissions": [
+          "SELECT",
           "DESCRIBE"
         ],
         "permissions_with_grant_option": [],
@@ -1098,13 +1127,28 @@
           "aws_lakeformation_lf_tag.tag_classification",
           "aws_lakeformation_lf_tag.tag_domain",
           "aws_lakeformation_lf_tag.tag_pii",
-          "aws_lakeformation_lf_tag.tag_row_filtered"
+          "aws_lakeformation_lf_tag.tag_row_filtered",
+          "aws_lakeformation_resource_lf_tags.tags_finance",
+          "aws_lakeformation_resource_lf_tags.tags_finance_ledger",
+          "aws_lakeformation_resource_lf_tags.tags_finance_revenue_summary",
+          "aws_lakeformation_resource_lf_tags.tags_hr",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_full_name",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_national_id",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_salary",
+          "aws_lakeformation_resource_lf_tags.tags_hr_org_chart",
+          "aws_lakeformation_resource_lf_tags.tags_sales",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers_email",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers_full_name",
+          "aws_lakeformation_resource_lf_tags.tags_sales_orders"
         ]
       },
-      "grant_13_hr_partner": {
+      "grant_hr_partner_11": {
         "catalog_id": "111122223333",
         "principal": "arn:aws:iam::111122223333:role/hr_partner",
         "permissions": [
+          "SELECT",
           "DESCRIBE"
         ],
         "permissions_with_grant_option": [],
@@ -1148,10 +1192,24 @@
           "aws_lakeformation_lf_tag.tag_classification",
           "aws_lakeformation_lf_tag.tag_domain",
           "aws_lakeformation_lf_tag.tag_pii",
-          "aws_lakeformation_lf_tag.tag_row_filtered"
+          "aws_lakeformation_lf_tag.tag_row_filtered",
+          "aws_lakeformation_resource_lf_tags.tags_finance",
+          "aws_lakeformation_resource_lf_tags.tags_finance_ledger",
+          "aws_lakeformation_resource_lf_tags.tags_finance_revenue_summary",
+          "aws_lakeformation_resource_lf_tags.tags_hr",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_full_name",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_national_id",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_salary",
+          "aws_lakeformation_resource_lf_tags.tags_hr_org_chart",
+          "aws_lakeformation_resource_lf_tags.tags_sales",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers_email",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers_full_name",
+          "aws_lakeformation_resource_lf_tags.tags_sales_orders"
         ]
       },
-      "grant_14_sales_analyst_eu": {
+      "grant_sales_analyst_eu_12": {
         "catalog_id": "111122223333",
         "principal": "arn:aws:iam::111122223333:role/sales_analyst_eu",
         "permissions": [
@@ -1195,10 +1253,24 @@
           "aws_lakeformation_lf_tag.tag_classification",
           "aws_lakeformation_lf_tag.tag_domain",
           "aws_lakeformation_lf_tag.tag_pii",
-          "aws_lakeformation_lf_tag.tag_row_filtered"
+          "aws_lakeformation_lf_tag.tag_row_filtered",
+          "aws_lakeformation_resource_lf_tags.tags_finance",
+          "aws_lakeformation_resource_lf_tags.tags_finance_ledger",
+          "aws_lakeformation_resource_lf_tags.tags_finance_revenue_summary",
+          "aws_lakeformation_resource_lf_tags.tags_hr",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_full_name",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_national_id",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_salary",
+          "aws_lakeformation_resource_lf_tags.tags_hr_org_chart",
+          "aws_lakeformation_resource_lf_tags.tags_sales",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers_email",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers_full_name",
+          "aws_lakeformation_resource_lf_tags.tags_sales_orders"
         ]
       },
-      "grant_15_sales_analyst_eu": {
+      "grant_sales_analyst_eu_13": {
         "catalog_id": "111122223333",
         "principal": "arn:aws:iam::111122223333:role/sales_analyst_eu",
         "permissions": [
@@ -1243,10 +1315,24 @@
           "aws_lakeformation_lf_tag.tag_classification",
           "aws_lakeformation_lf_tag.tag_domain",
           "aws_lakeformation_lf_tag.tag_pii",
-          "aws_lakeformation_lf_tag.tag_row_filtered"
+          "aws_lakeformation_lf_tag.tag_row_filtered",
+          "aws_lakeformation_resource_lf_tags.tags_finance",
+          "aws_lakeformation_resource_lf_tags.tags_finance_ledger",
+          "aws_lakeformation_resource_lf_tags.tags_finance_revenue_summary",
+          "aws_lakeformation_resource_lf_tags.tags_hr",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_full_name",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_national_id",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_salary",
+          "aws_lakeformation_resource_lf_tags.tags_hr_org_chart",
+          "aws_lakeformation_resource_lf_tags.tags_sales",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers_email",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers_full_name",
+          "aws_lakeformation_resource_lf_tags.tags_sales_orders"
         ]
       },
-      "grant_16_sales_analyst_eu": {
+      "grant_sales_analyst_eu_14": {
         "catalog_id": "111122223333",
         "principal": "arn:aws:iam::111122223333:role/sales_analyst_eu",
         "permissions": [
@@ -1292,10 +1378,24 @@
           "aws_lakeformation_lf_tag.tag_classification",
           "aws_lakeformation_lf_tag.tag_domain",
           "aws_lakeformation_lf_tag.tag_pii",
-          "aws_lakeformation_lf_tag.tag_row_filtered"
+          "aws_lakeformation_lf_tag.tag_row_filtered",
+          "aws_lakeformation_resource_lf_tags.tags_finance",
+          "aws_lakeformation_resource_lf_tags.tags_finance_ledger",
+          "aws_lakeformation_resource_lf_tags.tags_finance_revenue_summary",
+          "aws_lakeformation_resource_lf_tags.tags_hr",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_full_name",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_national_id",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_salary",
+          "aws_lakeformation_resource_lf_tags.tags_hr_org_chart",
+          "aws_lakeformation_resource_lf_tags.tags_sales",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers_email",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers_full_name",
+          "aws_lakeformation_resource_lf_tags.tags_sales_orders"
         ]
       },
-      "grant_17_sales_analyst_eu": {
+      "grant_sales_analyst_eu_15": {
         "catalog_id": "111122223333",
         "principal": "arn:aws:iam::111122223333:role/sales_analyst_eu",
         "permissions": [
@@ -1342,10 +1442,24 @@
           "aws_lakeformation_lf_tag.tag_classification",
           "aws_lakeformation_lf_tag.tag_domain",
           "aws_lakeformation_lf_tag.tag_pii",
-          "aws_lakeformation_lf_tag.tag_row_filtered"
+          "aws_lakeformation_lf_tag.tag_row_filtered",
+          "aws_lakeformation_resource_lf_tags.tags_finance",
+          "aws_lakeformation_resource_lf_tags.tags_finance_ledger",
+          "aws_lakeformation_resource_lf_tags.tags_finance_revenue_summary",
+          "aws_lakeformation_resource_lf_tags.tags_hr",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_full_name",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_national_id",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_salary",
+          "aws_lakeformation_resource_lf_tags.tags_hr_org_chart",
+          "aws_lakeformation_resource_lf_tags.tags_sales",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers_email",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers_full_name",
+          "aws_lakeformation_resource_lf_tags.tags_sales_orders"
         ]
       },
-      "grant_18_sales_analyst_us": {
+      "grant_sales_analyst_us_16": {
         "catalog_id": "111122223333",
         "principal": "arn:aws:iam::111122223333:role/sales_analyst_us",
         "permissions": [
@@ -1389,10 +1503,24 @@
           "aws_lakeformation_lf_tag.tag_classification",
           "aws_lakeformation_lf_tag.tag_domain",
           "aws_lakeformation_lf_tag.tag_pii",
-          "aws_lakeformation_lf_tag.tag_row_filtered"
+          "aws_lakeformation_lf_tag.tag_row_filtered",
+          "aws_lakeformation_resource_lf_tags.tags_finance",
+          "aws_lakeformation_resource_lf_tags.tags_finance_ledger",
+          "aws_lakeformation_resource_lf_tags.tags_finance_revenue_summary",
+          "aws_lakeformation_resource_lf_tags.tags_hr",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_full_name",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_national_id",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_salary",
+          "aws_lakeformation_resource_lf_tags.tags_hr_org_chart",
+          "aws_lakeformation_resource_lf_tags.tags_sales",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers_email",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers_full_name",
+          "aws_lakeformation_resource_lf_tags.tags_sales_orders"
         ]
       },
-      "grant_19_sales_analyst_us": {
+      "grant_sales_analyst_us_17": {
         "catalog_id": "111122223333",
         "principal": "arn:aws:iam::111122223333:role/sales_analyst_us",
         "permissions": [
@@ -1437,10 +1565,24 @@
           "aws_lakeformation_lf_tag.tag_classification",
           "aws_lakeformation_lf_tag.tag_domain",
           "aws_lakeformation_lf_tag.tag_pii",
-          "aws_lakeformation_lf_tag.tag_row_filtered"
+          "aws_lakeformation_lf_tag.tag_row_filtered",
+          "aws_lakeformation_resource_lf_tags.tags_finance",
+          "aws_lakeformation_resource_lf_tags.tags_finance_ledger",
+          "aws_lakeformation_resource_lf_tags.tags_finance_revenue_summary",
+          "aws_lakeformation_resource_lf_tags.tags_hr",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_full_name",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_national_id",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_salary",
+          "aws_lakeformation_resource_lf_tags.tags_hr_org_chart",
+          "aws_lakeformation_resource_lf_tags.tags_sales",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers_email",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers_full_name",
+          "aws_lakeformation_resource_lf_tags.tags_sales_orders"
         ]
       },
-      "grant_20_sales_analyst_us": {
+      "grant_sales_analyst_us_18": {
         "catalog_id": "111122223333",
         "principal": "arn:aws:iam::111122223333:role/sales_analyst_us",
         "permissions": [
@@ -1486,10 +1628,24 @@
           "aws_lakeformation_lf_tag.tag_classification",
           "aws_lakeformation_lf_tag.tag_domain",
           "aws_lakeformation_lf_tag.tag_pii",
-          "aws_lakeformation_lf_tag.tag_row_filtered"
+          "aws_lakeformation_lf_tag.tag_row_filtered",
+          "aws_lakeformation_resource_lf_tags.tags_finance",
+          "aws_lakeformation_resource_lf_tags.tags_finance_ledger",
+          "aws_lakeformation_resource_lf_tags.tags_finance_revenue_summary",
+          "aws_lakeformation_resource_lf_tags.tags_hr",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_full_name",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_national_id",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_salary",
+          "aws_lakeformation_resource_lf_tags.tags_hr_org_chart",
+          "aws_lakeformation_resource_lf_tags.tags_sales",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers_email",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers_full_name",
+          "aws_lakeformation_resource_lf_tags.tags_sales_orders"
         ]
       },
-      "grant_21_sales_analyst_us": {
+      "grant_sales_analyst_us_19": {
         "catalog_id": "111122223333",
         "principal": "arn:aws:iam::111122223333:role/sales_analyst_us",
         "permissions": [
@@ -1536,10 +1692,24 @@
           "aws_lakeformation_lf_tag.tag_classification",
           "aws_lakeformation_lf_tag.tag_domain",
           "aws_lakeformation_lf_tag.tag_pii",
-          "aws_lakeformation_lf_tag.tag_row_filtered"
+          "aws_lakeformation_lf_tag.tag_row_filtered",
+          "aws_lakeformation_resource_lf_tags.tags_finance",
+          "aws_lakeformation_resource_lf_tags.tags_finance_ledger",
+          "aws_lakeformation_resource_lf_tags.tags_finance_revenue_summary",
+          "aws_lakeformation_resource_lf_tags.tags_hr",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_full_name",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_national_id",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_salary",
+          "aws_lakeformation_resource_lf_tags.tags_hr_org_chart",
+          "aws_lakeformation_resource_lf_tags.tags_sales",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers_email",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers_full_name",
+          "aws_lakeformation_resource_lf_tags.tags_sales_orders"
         ]
       },
-      "grant_22_sales_contractor": {
+      "grant_sales_contractor_20": {
         "catalog_id": "111122223333",
         "principal": "arn:aws:iam::111122223333:role/sales_contractor",
         "permissions": [
@@ -1583,10 +1753,24 @@
           "aws_lakeformation_lf_tag.tag_classification",
           "aws_lakeformation_lf_tag.tag_domain",
           "aws_lakeformation_lf_tag.tag_pii",
-          "aws_lakeformation_lf_tag.tag_row_filtered"
+          "aws_lakeformation_lf_tag.tag_row_filtered",
+          "aws_lakeformation_resource_lf_tags.tags_finance",
+          "aws_lakeformation_resource_lf_tags.tags_finance_ledger",
+          "aws_lakeformation_resource_lf_tags.tags_finance_revenue_summary",
+          "aws_lakeformation_resource_lf_tags.tags_hr",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_full_name",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_national_id",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_salary",
+          "aws_lakeformation_resource_lf_tags.tags_hr_org_chart",
+          "aws_lakeformation_resource_lf_tags.tags_sales",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers_email",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers_full_name",
+          "aws_lakeformation_resource_lf_tags.tags_sales_orders"
         ]
       },
-      "grant_23_sales_contractor": {
+      "grant_sales_contractor_21": {
         "catalog_id": "111122223333",
         "principal": "arn:aws:iam::111122223333:role/sales_contractor",
         "permissions": [
@@ -1630,10 +1814,24 @@
           "aws_lakeformation_lf_tag.tag_classification",
           "aws_lakeformation_lf_tag.tag_domain",
           "aws_lakeformation_lf_tag.tag_pii",
-          "aws_lakeformation_lf_tag.tag_row_filtered"
+          "aws_lakeformation_lf_tag.tag_row_filtered",
+          "aws_lakeformation_resource_lf_tags.tags_finance",
+          "aws_lakeformation_resource_lf_tags.tags_finance_ledger",
+          "aws_lakeformation_resource_lf_tags.tags_finance_revenue_summary",
+          "aws_lakeformation_resource_lf_tags.tags_hr",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_full_name",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_national_id",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_salary",
+          "aws_lakeformation_resource_lf_tags.tags_hr_org_chart",
+          "aws_lakeformation_resource_lf_tags.tags_sales",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers_email",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers_full_name",
+          "aws_lakeformation_resource_lf_tags.tags_sales_orders"
         ]
       },
-      "grant_24_sales_contractor": {
+      "grant_sales_contractor_22": {
         "catalog_id": "111122223333",
         "principal": "arn:aws:iam::111122223333:role/sales_contractor",
         "permissions": [
@@ -1679,10 +1877,24 @@
           "aws_lakeformation_lf_tag.tag_classification",
           "aws_lakeformation_lf_tag.tag_domain",
           "aws_lakeformation_lf_tag.tag_pii",
-          "aws_lakeformation_lf_tag.tag_row_filtered"
+          "aws_lakeformation_lf_tag.tag_row_filtered",
+          "aws_lakeformation_resource_lf_tags.tags_finance",
+          "aws_lakeformation_resource_lf_tags.tags_finance_ledger",
+          "aws_lakeformation_resource_lf_tags.tags_finance_revenue_summary",
+          "aws_lakeformation_resource_lf_tags.tags_hr",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_full_name",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_national_id",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_salary",
+          "aws_lakeformation_resource_lf_tags.tags_hr_org_chart",
+          "aws_lakeformation_resource_lf_tags.tags_sales",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers_email",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers_full_name",
+          "aws_lakeformation_resource_lf_tags.tags_sales_orders"
         ]
       },
-      "grant_25_sales_contractor": {
+      "grant_sales_contractor_23": {
         "catalog_id": "111122223333",
         "principal": "arn:aws:iam::111122223333:role/sales_contractor",
         "permissions": [
@@ -1728,7 +1940,21 @@
           "aws_lakeformation_lf_tag.tag_classification",
           "aws_lakeformation_lf_tag.tag_domain",
           "aws_lakeformation_lf_tag.tag_pii",
-          "aws_lakeformation_lf_tag.tag_row_filtered"
+          "aws_lakeformation_lf_tag.tag_row_filtered",
+          "aws_lakeformation_resource_lf_tags.tags_finance",
+          "aws_lakeformation_resource_lf_tags.tags_finance_ledger",
+          "aws_lakeformation_resource_lf_tags.tags_finance_revenue_summary",
+          "aws_lakeformation_resource_lf_tags.tags_hr",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_full_name",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_national_id",
+          "aws_lakeformation_resource_lf_tags.tags_hr_employees_salary",
+          "aws_lakeformation_resource_lf_tags.tags_hr_org_chart",
+          "aws_lakeformation_resource_lf_tags.tags_sales",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers_email",
+          "aws_lakeformation_resource_lf_tags.tags_sales_customers_full_name",
+          "aws_lakeformation_resource_lf_tags.tags_sales_orders"
         ]
       },
       "grant_orders_sales_analyst_eu": {

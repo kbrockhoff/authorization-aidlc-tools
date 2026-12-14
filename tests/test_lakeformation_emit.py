@@ -12,13 +12,22 @@ import json
 import os
 import shutil
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from authztools.toolchain import Toolchain
-from authztools.translate.lakeformation.emit import Names, cloudformation, files, revoke_script, terraform
+from authztools.toolchain import ProofStatus, Toolchain
+from authztools.translate.lakeformation.emit import (
+    PATHS,
+    Names,
+    cloudformation,
+    files,
+    merged_grants,
+    revoke_script,
+    terraform,
+)
 from authztools.translate.lakeformation.translator import LakeFormationPlan, translate
 from golden_cases import REPO
 
@@ -49,13 +58,9 @@ def _expected(plan: LakeFormationPlan) -> dict[str, Any]:
         "assignments": sorted(
             (a.database, a.table or "", a.column or "", tuple(sorted(a.tags))) for a in plan.assignments
         ),
-        "grants": sorted(
-            (
-                cfg.arn(g.principal),
-                tuple(sorted(g.permissions)),
-                tuple(sorted((k, tuple(sorted(v))) for k, v in g.expression)),
-            )
-            for g in plan.grants
+        "grants": sorted(  # one resource per principal and tag policy: SELECT and DESCRIBE merged
+            (cfg.arn(p), tuple(sorted(perms)), tuple(sorted((k, tuple(sorted(v))) for k, v in expr)))
+            for p, expr, perms in merged_grants(plan)
         ),
         "filters": sorted(
             (
@@ -223,15 +228,51 @@ def test_cloudformation_round_trips_to_the_plan(plan: LakeFormationPlan) -> None
     assert _from_cloudformation(cloudformation(plan)) == _expected(plan)
 
 
+STUB = r"""#!/bin/sh
+echo "$*" >> "$LOG"
+case "$1 $2" in
+  "lakeformation get-data-lake-settings") echo '{"DataLakeSettings":{"DataLakeAdmins":[],"CreateDatabaseDefaultPermissions":[1],"CreateTableDefaultPermissions":[1]}}' ;;
+  "glue get-database") echo '{"Database":{"Name":"d","CatalogId":"c","CreateTime":"t","Parameters":{"k":"v"},"CreateTableDefaultPermissions":[1]}}' ;;
+  "glue update-database") for a in "$@"; do case "$a" in file://*) cat "${a#file://}" >> "$LOG.db";; esac; done ;;
+  "glue get-tables") printf 'orders\tcustomers\n' ;;
+  "lakeformation revoke-permissions") [ "$MODE" = ok ] && exit 0; echo "InvalidInputException" >&2; exit 254 ;;
+  "lakeformation list-permissions") [ "$MODE" = absent ] && echo 0 || echo 1 ;;
+esac
+"""  # noqa: E501
+
+
 @pytest.mark.toolchain
-def test_revoke_script_covers_every_database(plan: LakeFormationPlan) -> None:
-    script = revoke_script(plan)
+@pytest.mark.parametrize(("mode", "code"), [("ok", 0), ("absent", 0), ("stuck", 1)])
+def test_revoke_script(plan: LakeFormationPlan, tmp_path: Path, mode: str, code: int) -> None:
+    """Every database and each of its tables (listed at run time) is revoked; a failure counts
+    unless the grant is confirmed absent; database defaults are cleared keeping other fields."""
+    (tmp_path / "aws").write_text(STUB)
+    (tmp_path / "aws").chmod(0o755)
+    (tmp_path / "run.sh").write_text(revoke_script(plan))
+    env = {"PATH": f"{tmp_path}:/usr/bin:/bin", "LOG": str(tmp_path / "log"), "MODE": mode}
+    r = subprocess.run(
+        ["/bin/sh", str(tmp_path / "run.sh")], env=env, capture_output=True, text=True, check=False
+    )
+    assert r.returncode == code, r.stdout + r.stderr
+    log = (tmp_path / "log").read_text()
     for db in ("finance", "hr", "sales"):
-        assert f'"Database":{{"CatalogId":"111122223333","Name":"{db}"}}' in script
-        assert f'"DatabaseName":"{db}","TableWildcard":{{}}' in script
-    assert "DataLakePrincipalIdentifier=IAM_ALLOWED_PRINCIPALS" in script
-    assert "clear_defaults 111122223333 ||" in script  # CloudFormation cannot clear them (authztools-cw1)
-    assert script.index("clear_defaults 111122223333") < script.index("revoke 111122223333")
+        assert f'"Database":{{"CatalogId":"111122223333","Name":"{db}"}}' in log
+        assert f'"DatabaseName":"{db}","Name":"orders"' in log  # named tables, not a wildcard
+    assert "TableWildcard" not in log and "DataLakePrincipalIdentifier=IAM_ALLOWED_PRINCIPALS" in log
+    db_input, _ = json.JSONDecoder().raw_decode((tmp_path / "log.db").read_text())
+    assert db_input == {"Name": "d", "Parameters": {"k": "v"}, "CreateTableDefaultPermissions": []}
+
+
+@pytest.mark.toolchain
+def test_refuted_plan_gets_no_deployable_output(plan: LakeFormationPlan, tmp_path: Path) -> None:
+    """Review fix (PR #5): IaC only for a proved plan; stale files are removed."""
+    plan.write(tmp_path)
+    assert all((tmp_path / rel).is_file() for rel in PATHS)
+    replace(plan, i6=ProofStatus.REFUTED).write(tmp_path)
+    assert not any((tmp_path / rel).exists() for rel in PATHS) and not (tmp_path / "terraform").exists()
+    assert (tmp_path / "lf-plan.json").is_file()  # the diagnostics stay
+    replace(plan, i6=None).write(tmp_path)  # --no-proof
+    assert not (tmp_path / PATHS[0]).exists()
 
 
 @pytest.mark.toolchain
@@ -240,6 +281,17 @@ def test_dependencies_name_existing_resources(plan: LakeFormationPlan) -> None:
     defined = {f"{t}.{n}" for t, rs in tf["resource"].items() for n in rs}
     deps = {d for rs in tf["resource"].values() for body in rs.values() for d in body.get("depends_on", [])}
     assert deps and deps <= defined
+    # review fix (PR #5): no tag-policy grant before every assignment, column overrides included
+    assoc = {
+        f"aws_lakeformation_resource_lf_tags.{n}"
+        for n in tf["resource"]["aws_lakeformation_resource_lf_tags"]
+    }
+    for g in tf["resource"]["aws_lakeformation_permissions"].values():
+        if "lf_tag_policy" in g:
+            assert assoc <= set(g["depends_on"])
+    grants = [g for g in tf["resource"]["aws_lakeformation_permissions"].values() if "lf_tag_policy" in g]
+    keys = [(g["principal"], json.dumps(g["lf_tag_policy"], sort_keys=True)) for g in grants]
+    assert len(keys) == len(set(keys))  # one resource per principal and LF-Tag policy
     cfn = cloudformation(plan)["Resources"]
     assert {d for r in cfn.values() for d in r.get("DependsOn", [])} <= set(cfn)
 

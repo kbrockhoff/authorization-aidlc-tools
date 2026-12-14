@@ -493,7 +493,7 @@
         "LFTagPii"
       ]
     },
-    "Grant1DataEngineer": {
+    "GrantDataEngineer19": {
       "Type": "AWS::LakeFormation::PrincipalPermissions",
       "Properties": {
         "Catalog": "111122223333",
@@ -545,10 +545,24 @@
         "LFTagClassification",
         "LFTagDomain",
         "LFTagPii",
-        "LFTagRowFiltered"
+        "LFTagRowFiltered",
+        "TagsFinance",
+        "TagsFinanceLedger",
+        "TagsFinanceRevenueSummary",
+        "TagsHr",
+        "TagsHrEmployees",
+        "TagsHrEmployeesFullName",
+        "TagsHrEmployeesNationalId",
+        "TagsHrEmployeesSalary",
+        "TagsHrOrgChart",
+        "TagsSales",
+        "TagsSalesCustomers",
+        "TagsSalesCustomersEmail",
+        "TagsSalesCustomersFullName",
+        "TagsSalesOrders"
       ]
     },
-    "Grant2DataEngineer": {
+    "GrantDataEngineer20": {
       "Type": "AWS::LakeFormation::PrincipalPermissions",
       "Properties": {
         "Catalog": "111122223333",
@@ -601,10 +615,24 @@
         "LFTagClassification",
         "LFTagDomain",
         "LFTagPii",
-        "LFTagRowFiltered"
+        "LFTagRowFiltered",
+        "TagsFinance",
+        "TagsFinanceLedger",
+        "TagsFinanceRevenueSummary",
+        "TagsHr",
+        "TagsHrEmployees",
+        "TagsHrEmployeesFullName",
+        "TagsHrEmployeesNationalId",
+        "TagsHrEmployeesSalary",
+        "TagsHrOrgChart",
+        "TagsSales",
+        "TagsSalesCustomers",
+        "TagsSalesCustomersEmail",
+        "TagsSalesCustomersFullName",
+        "TagsSalesOrders"
       ]
     },
-    "Grant3DataEngineer": {
+    "GrantDataEngineer21": {
       "Type": "AWS::LakeFormation::PrincipalPermissions",
       "Properties": {
         "Catalog": "111122223333",
@@ -650,10 +678,25 @@
       "DependsOn": [
         "LFTagClassification",
         "LFTagDomain",
-        "LFTagRowFiltered"
+        "LFTagPii",
+        "LFTagRowFiltered",
+        "TagsFinance",
+        "TagsFinanceLedger",
+        "TagsFinanceRevenueSummary",
+        "TagsHr",
+        "TagsHrEmployees",
+        "TagsHrEmployeesFullName",
+        "TagsHrEmployeesNationalId",
+        "TagsHrEmployeesSalary",
+        "TagsHrOrgChart",
+        "TagsSales",
+        "TagsSalesCustomers",
+        "TagsSalesCustomersEmail",
+        "TagsSalesCustomersFullName",
+        "TagsSalesOrders"
       ]
     },
-    "Grant4EmployeeViewer": {
+    "GrantEmployeeViewer22": {
       "Type": "AWS::LakeFormation::PrincipalPermissions",
       "Properties": {
         "Catalog": "111122223333",
@@ -704,10 +747,24 @@
         "LFTagClassification",
         "LFTagDomain",
         "LFTagPii",
-        "LFTagRowFiltered"
+        "LFTagRowFiltered",
+        "TagsFinance",
+        "TagsFinanceLedger",
+        "TagsFinanceRevenueSummary",
+        "TagsHr",
+        "TagsHrEmployees",
+        "TagsHrEmployeesFullName",
+        "TagsHrEmployeesNationalId",
+        "TagsHrEmployeesSalary",
+        "TagsHrOrgChart",
+        "TagsSales",
+        "TagsSalesCustomers",
+        "TagsSalesCustomersEmail",
+        "TagsSalesCustomersFullName",
+        "TagsSalesOrders"
       ]
     },
-    "Grant5EmployeeViewer": {
+    "GrantEmployeeViewer23": {
       "Type": "AWS::LakeFormation::PrincipalPermissions",
       "Properties": {
         "Catalog": "111122223333",
@@ -759,10 +816,24 @@
         "LFTagClassification",
         "LFTagDomain",
         "LFTagPii",
-        "LFTagRowFiltered"
+        "LFTagRowFiltered",
+        "TagsFinance",
+        "TagsFinanceLedger",
+        "TagsFinanceRevenueSummary",
+        "TagsHr",
+        "TagsHrEmployees",
+        "TagsHrEmployeesFullName",
+        "TagsHrEmployeesNationalId",
+        "TagsHrEmployeesSalary",
+        "TagsHrOrgChart",
+        "TagsSales",
+        "TagsSalesCustomers",
+        "TagsSalesCustomersEmail",
+        "TagsSalesCustomersFullName",
+        "TagsSalesOrders"
       ]
     },
-    "Grant6FinanceAnalyst": {
+    "GrantFinanceAnalyst24": {
       "Type": "AWS::LakeFormation::PrincipalPermissions",
       "Properties": {
         "Catalog": "111122223333",
@@ -813,10 +884,24 @@
         "LFTagClassification",
         "LFTagDomain",
         "LFTagPii",
-        "LFTagRowFiltered"
+        "LFTagRowFiltered",
+        "TagsFinance",
+        "TagsFinanceLedger",
+        "TagsFinanceRevenueSummary",
+        "TagsHr",
+        "TagsHrEmployees",
+        "TagsHrEmployeesFullName",
+        "TagsHrEmployeesNationalId",
+        "TagsHrEmployeesSalary",
+        "TagsHrOrgChart",
+        "TagsSales",
+        "TagsSalesCustomers",
+        "TagsSalesCustomersEmail",
+        "TagsSalesCustomersFullName",
+        "TagsSalesOrders"
       ]
     },
-    "Grant7FinanceAnalyst": {
+    "GrantFinanceAnalyst25": {
       "Type": "AWS::LakeFormation::PrincipalPermissions",
       "Properties": {
         "Catalog": "111122223333",
@@ -866,10 +951,24 @@
         "LFTagClassification",
         "LFTagDomain",
         "LFTagPii",
-        "LFTagRowFiltered"
+        "LFTagRowFiltered",
+        "TagsFinance",
+        "TagsFinanceLedger",
+        "TagsFinanceRevenueSummary",
+        "TagsHr",
+        "TagsHrEmployees",
+        "TagsHrEmployeesFullName",
+        "TagsHrEmployeesNationalId",
+        "TagsHrEmployeesSalary",
+        "TagsHrOrgChart",
+        "TagsSales",
+        "TagsSalesCustomers",
+        "TagsSalesCustomersEmail",
+        "TagsSalesCustomersFullName",
+        "TagsSalesOrders"
       ]
     },
-    "Grant8FinanceAnalyst": {
+    "GrantFinanceAnalyst26": {
       "Type": "AWS::LakeFormation::PrincipalPermissions",
       "Properties": {
         "Catalog": "111122223333",
@@ -921,10 +1020,24 @@
         "LFTagClassification",
         "LFTagDomain",
         "LFTagPii",
-        "LFTagRowFiltered"
+        "LFTagRowFiltered",
+        "TagsFinance",
+        "TagsFinanceLedger",
+        "TagsFinanceRevenueSummary",
+        "TagsHr",
+        "TagsHrEmployees",
+        "TagsHrEmployeesFullName",
+        "TagsHrEmployeesNationalId",
+        "TagsHrEmployeesSalary",
+        "TagsHrOrgChart",
+        "TagsSales",
+        "TagsSalesCustomers",
+        "TagsSalesCustomersEmail",
+        "TagsSalesCustomersFullName",
+        "TagsSalesOrders"
       ]
     },
-    "Grant9FinanceAnalyst": {
+    "GrantFinanceAnalyst27": {
       "Type": "AWS::LakeFormation::PrincipalPermissions",
       "Properties": {
         "Catalog": "111122223333",
@@ -975,10 +1088,24 @@
         "LFTagClassification",
         "LFTagDomain",
         "LFTagPii",
-        "LFTagRowFiltered"
+        "LFTagRowFiltered",
+        "TagsFinance",
+        "TagsFinanceLedger",
+        "TagsFinanceRevenueSummary",
+        "TagsHr",
+        "TagsHrEmployees",
+        "TagsHrEmployeesFullName",
+        "TagsHrEmployeesNationalId",
+        "TagsHrEmployeesSalary",
+        "TagsHrOrgChart",
+        "TagsSales",
+        "TagsSalesCustomers",
+        "TagsSalesCustomersEmail",
+        "TagsSalesCustomersFullName",
+        "TagsSalesOrders"
       ]
     },
-    "Grant10HrPartner": {
+    "GrantHrPartner28": {
       "Type": "AWS::LakeFormation::PrincipalPermissions",
       "Properties": {
         "Catalog": "111122223333",
@@ -1021,7 +1148,8 @@
           }
         },
         "Permissions": [
-          "SELECT"
+          "SELECT",
+          "DESCRIBE"
         ],
         "PermissionsWithGrantOption": []
       },
@@ -1029,10 +1157,24 @@
         "LFTagClassification",
         "LFTagDomain",
         "LFTagPii",
-        "LFTagRowFiltered"
+        "LFTagRowFiltered",
+        "TagsFinance",
+        "TagsFinanceLedger",
+        "TagsFinanceRevenueSummary",
+        "TagsHr",
+        "TagsHrEmployees",
+        "TagsHrEmployeesFullName",
+        "TagsHrEmployeesNationalId",
+        "TagsHrEmployeesSalary",
+        "TagsHrOrgChart",
+        "TagsSales",
+        "TagsSalesCustomers",
+        "TagsSalesCustomersEmail",
+        "TagsSalesCustomersFullName",
+        "TagsSalesOrders"
       ]
     },
-    "Grant11HrPartner": {
+    "GrantHrPartner29": {
       "Type": "AWS::LakeFormation::PrincipalPermissions",
       "Properties": {
         "Catalog": "111122223333",
@@ -1076,60 +1218,7 @@
           }
         },
         "Permissions": [
-          "SELECT"
-        ],
-        "PermissionsWithGrantOption": []
-      },
-      "DependsOn": [
-        "LFTagClassification",
-        "LFTagDomain",
-        "LFTagPii",
-        "LFTagRowFiltered"
-      ]
-    },
-    "Grant12HrPartner": {
-      "Type": "AWS::LakeFormation::PrincipalPermissions",
-      "Properties": {
-        "Catalog": "111122223333",
-        "Principal": {
-          "DataLakePrincipalIdentifier": "arn:aws:iam::111122223333:role/hr_partner"
-        },
-        "Resource": {
-          "LFTagPolicy": {
-            "CatalogId": "111122223333",
-            "ResourceType": "TABLE",
-            "Expression": [
-              {
-                "TagKey": "domain",
-                "TagValues": [
-                  "sales",
-                  "finance"
-                ]
-              },
-              {
-                "TagKey": "classification",
-                "TagValues": [
-                  "public"
-                ]
-              },
-              {
-                "TagKey": "row_filtered",
-                "TagValues": [
-                  "true",
-                  "false"
-                ]
-              },
-              {
-                "TagKey": "pii",
-                "TagValues": [
-                  "true",
-                  "false"
-                ]
-              }
-            ]
-          }
-        },
-        "Permissions": [
+          "SELECT",
           "DESCRIBE"
         ],
         "PermissionsWithGrantOption": []
@@ -1138,65 +1227,24 @@
         "LFTagClassification",
         "LFTagDomain",
         "LFTagPii",
-        "LFTagRowFiltered"
+        "LFTagRowFiltered",
+        "TagsFinance",
+        "TagsFinanceLedger",
+        "TagsFinanceRevenueSummary",
+        "TagsHr",
+        "TagsHrEmployees",
+        "TagsHrEmployeesFullName",
+        "TagsHrEmployeesNationalId",
+        "TagsHrEmployeesSalary",
+        "TagsHrOrgChart",
+        "TagsSales",
+        "TagsSalesCustomers",
+        "TagsSalesCustomersEmail",
+        "TagsSalesCustomersFullName",
+        "TagsSalesOrders"
       ]
     },
-    "Grant13HrPartner": {
-      "Type": "AWS::LakeFormation::PrincipalPermissions",
-      "Properties": {
-        "Catalog": "111122223333",
-        "Principal": {
-          "DataLakePrincipalIdentifier": "arn:aws:iam::111122223333:role/hr_partner"
-        },
-        "Resource": {
-          "LFTagPolicy": {
-            "CatalogId": "111122223333",
-            "ResourceType": "TABLE",
-            "Expression": [
-              {
-                "TagKey": "domain",
-                "TagValues": [
-                  "hr"
-                ]
-              },
-              {
-                "TagKey": "classification",
-                "TagValues": [
-                  "public",
-                  "internal",
-                  "confidential"
-                ]
-              },
-              {
-                "TagKey": "row_filtered",
-                "TagValues": [
-                  "true",
-                  "false"
-                ]
-              },
-              {
-                "TagKey": "pii",
-                "TagValues": [
-                  "true",
-                  "false"
-                ]
-              }
-            ]
-          }
-        },
-        "Permissions": [
-          "DESCRIBE"
-        ],
-        "PermissionsWithGrantOption": []
-      },
-      "DependsOn": [
-        "LFTagClassification",
-        "LFTagDomain",
-        "LFTagPii",
-        "LFTagRowFiltered"
-      ]
-    },
-    "Grant14SalesAnalystEu": {
+    "GrantSalesAnalystEu30": {
       "Type": "AWS::LakeFormation::PrincipalPermissions",
       "Properties": {
         "Catalog": "111122223333",
@@ -1245,10 +1293,24 @@
         "LFTagClassification",
         "LFTagDomain",
         "LFTagPii",
-        "LFTagRowFiltered"
+        "LFTagRowFiltered",
+        "TagsFinance",
+        "TagsFinanceLedger",
+        "TagsFinanceRevenueSummary",
+        "TagsHr",
+        "TagsHrEmployees",
+        "TagsHrEmployeesFullName",
+        "TagsHrEmployeesNationalId",
+        "TagsHrEmployeesSalary",
+        "TagsHrOrgChart",
+        "TagsSales",
+        "TagsSalesCustomers",
+        "TagsSalesCustomersEmail",
+        "TagsSalesCustomersFullName",
+        "TagsSalesOrders"
       ]
     },
-    "Grant15SalesAnalystEu": {
+    "GrantSalesAnalystEu31": {
       "Type": "AWS::LakeFormation::PrincipalPermissions",
       "Properties": {
         "Catalog": "111122223333",
@@ -1298,10 +1360,24 @@
         "LFTagClassification",
         "LFTagDomain",
         "LFTagPii",
-        "LFTagRowFiltered"
+        "LFTagRowFiltered",
+        "TagsFinance",
+        "TagsFinanceLedger",
+        "TagsFinanceRevenueSummary",
+        "TagsHr",
+        "TagsHrEmployees",
+        "TagsHrEmployeesFullName",
+        "TagsHrEmployeesNationalId",
+        "TagsHrEmployeesSalary",
+        "TagsHrOrgChart",
+        "TagsSales",
+        "TagsSalesCustomers",
+        "TagsSalesCustomersEmail",
+        "TagsSalesCustomersFullName",
+        "TagsSalesOrders"
       ]
     },
-    "Grant16SalesAnalystEu": {
+    "GrantSalesAnalystEu32": {
       "Type": "AWS::LakeFormation::PrincipalPermissions",
       "Properties": {
         "Catalog": "111122223333",
@@ -1352,10 +1428,24 @@
         "LFTagClassification",
         "LFTagDomain",
         "LFTagPii",
-        "LFTagRowFiltered"
+        "LFTagRowFiltered",
+        "TagsFinance",
+        "TagsFinanceLedger",
+        "TagsFinanceRevenueSummary",
+        "TagsHr",
+        "TagsHrEmployees",
+        "TagsHrEmployeesFullName",
+        "TagsHrEmployeesNationalId",
+        "TagsHrEmployeesSalary",
+        "TagsHrOrgChart",
+        "TagsSales",
+        "TagsSalesCustomers",
+        "TagsSalesCustomersEmail",
+        "TagsSalesCustomersFullName",
+        "TagsSalesOrders"
       ]
     },
-    "Grant17SalesAnalystEu": {
+    "GrantSalesAnalystEu33": {
       "Type": "AWS::LakeFormation::PrincipalPermissions",
       "Properties": {
         "Catalog": "111122223333",
@@ -1407,10 +1497,24 @@
         "LFTagClassification",
         "LFTagDomain",
         "LFTagPii",
-        "LFTagRowFiltered"
+        "LFTagRowFiltered",
+        "TagsFinance",
+        "TagsFinanceLedger",
+        "TagsFinanceRevenueSummary",
+        "TagsHr",
+        "TagsHrEmployees",
+        "TagsHrEmployeesFullName",
+        "TagsHrEmployeesNationalId",
+        "TagsHrEmployeesSalary",
+        "TagsHrOrgChart",
+        "TagsSales",
+        "TagsSalesCustomers",
+        "TagsSalesCustomersEmail",
+        "TagsSalesCustomersFullName",
+        "TagsSalesOrders"
       ]
     },
-    "Grant18SalesAnalystUs": {
+    "GrantSalesAnalystUs34": {
       "Type": "AWS::LakeFormation::PrincipalPermissions",
       "Properties": {
         "Catalog": "111122223333",
@@ -1459,10 +1563,24 @@
         "LFTagClassification",
         "LFTagDomain",
         "LFTagPii",
-        "LFTagRowFiltered"
+        "LFTagRowFiltered",
+        "TagsFinance",
+        "TagsFinanceLedger",
+        "TagsFinanceRevenueSummary",
+        "TagsHr",
+        "TagsHrEmployees",
+        "TagsHrEmployeesFullName",
+        "TagsHrEmployeesNationalId",
+        "TagsHrEmployeesSalary",
+        "TagsHrOrgChart",
+        "TagsSales",
+        "TagsSalesCustomers",
+        "TagsSalesCustomersEmail",
+        "TagsSalesCustomersFullName",
+        "TagsSalesOrders"
       ]
     },
-    "Grant19SalesAnalystUs": {
+    "GrantSalesAnalystUs35": {
       "Type": "AWS::LakeFormation::PrincipalPermissions",
       "Properties": {
         "Catalog": "111122223333",
@@ -1512,10 +1630,24 @@
         "LFTagClassification",
         "LFTagDomain",
         "LFTagPii",
-        "LFTagRowFiltered"
+        "LFTagRowFiltered",
+        "TagsFinance",
+        "TagsFinanceLedger",
+        "TagsFinanceRevenueSummary",
+        "TagsHr",
+        "TagsHrEmployees",
+        "TagsHrEmployeesFullName",
+        "TagsHrEmployeesNationalId",
+        "TagsHrEmployeesSalary",
+        "TagsHrOrgChart",
+        "TagsSales",
+        "TagsSalesCustomers",
+        "TagsSalesCustomersEmail",
+        "TagsSalesCustomersFullName",
+        "TagsSalesOrders"
       ]
     },
-    "Grant20SalesAnalystUs": {
+    "GrantSalesAnalystUs36": {
       "Type": "AWS::LakeFormation::PrincipalPermissions",
       "Properties": {
         "Catalog": "111122223333",
@@ -1566,10 +1698,24 @@
         "LFTagClassification",
         "LFTagDomain",
         "LFTagPii",
-        "LFTagRowFiltered"
+        "LFTagRowFiltered",
+        "TagsFinance",
+        "TagsFinanceLedger",
+        "TagsFinanceRevenueSummary",
+        "TagsHr",
+        "TagsHrEmployees",
+        "TagsHrEmployeesFullName",
+        "TagsHrEmployeesNationalId",
+        "TagsHrEmployeesSalary",
+        "TagsHrOrgChart",
+        "TagsSales",
+        "TagsSalesCustomers",
+        "TagsSalesCustomersEmail",
+        "TagsSalesCustomersFullName",
+        "TagsSalesOrders"
       ]
     },
-    "Grant21SalesAnalystUs": {
+    "GrantSalesAnalystUs37": {
       "Type": "AWS::LakeFormation::PrincipalPermissions",
       "Properties": {
         "Catalog": "111122223333",
@@ -1621,10 +1767,24 @@
         "LFTagClassification",
         "LFTagDomain",
         "LFTagPii",
-        "LFTagRowFiltered"
+        "LFTagRowFiltered",
+        "TagsFinance",
+        "TagsFinanceLedger",
+        "TagsFinanceRevenueSummary",
+        "TagsHr",
+        "TagsHrEmployees",
+        "TagsHrEmployeesFullName",
+        "TagsHrEmployeesNationalId",
+        "TagsHrEmployeesSalary",
+        "TagsHrOrgChart",
+        "TagsSales",
+        "TagsSalesCustomers",
+        "TagsSalesCustomersEmail",
+        "TagsSalesCustomersFullName",
+        "TagsSalesOrders"
       ]
     },
-    "Grant22SalesContractor": {
+    "GrantSalesContractor38": {
       "Type": "AWS::LakeFormation::PrincipalPermissions",
       "Properties": {
         "Catalog": "111122223333",
@@ -1673,10 +1833,24 @@
         "LFTagClassification",
         "LFTagDomain",
         "LFTagPii",
-        "LFTagRowFiltered"
+        "LFTagRowFiltered",
+        "TagsFinance",
+        "TagsFinanceLedger",
+        "TagsFinanceRevenueSummary",
+        "TagsHr",
+        "TagsHrEmployees",
+        "TagsHrEmployeesFullName",
+        "TagsHrEmployeesNationalId",
+        "TagsHrEmployeesSalary",
+        "TagsHrOrgChart",
+        "TagsSales",
+        "TagsSalesCustomers",
+        "TagsSalesCustomersEmail",
+        "TagsSalesCustomersFullName",
+        "TagsSalesOrders"
       ]
     },
-    "Grant23SalesContractor": {
+    "GrantSalesContractor39": {
       "Type": "AWS::LakeFormation::PrincipalPermissions",
       "Properties": {
         "Catalog": "111122223333",
@@ -1725,10 +1899,24 @@
         "LFTagClassification",
         "LFTagDomain",
         "LFTagPii",
-        "LFTagRowFiltered"
+        "LFTagRowFiltered",
+        "TagsFinance",
+        "TagsFinanceLedger",
+        "TagsFinanceRevenueSummary",
+        "TagsHr",
+        "TagsHrEmployees",
+        "TagsHrEmployeesFullName",
+        "TagsHrEmployeesNationalId",
+        "TagsHrEmployeesSalary",
+        "TagsHrOrgChart",
+        "TagsSales",
+        "TagsSalesCustomers",
+        "TagsSalesCustomersEmail",
+        "TagsSalesCustomersFullName",
+        "TagsSalesOrders"
       ]
     },
-    "Grant24SalesContractor": {
+    "GrantSalesContractor40": {
       "Type": "AWS::LakeFormation::PrincipalPermissions",
       "Properties": {
         "Catalog": "111122223333",
@@ -1779,10 +1967,24 @@
         "LFTagClassification",
         "LFTagDomain",
         "LFTagPii",
-        "LFTagRowFiltered"
+        "LFTagRowFiltered",
+        "TagsFinance",
+        "TagsFinanceLedger",
+        "TagsFinanceRevenueSummary",
+        "TagsHr",
+        "TagsHrEmployees",
+        "TagsHrEmployeesFullName",
+        "TagsHrEmployeesNationalId",
+        "TagsHrEmployeesSalary",
+        "TagsHrOrgChart",
+        "TagsSales",
+        "TagsSalesCustomers",
+        "TagsSalesCustomersEmail",
+        "TagsSalesCustomersFullName",
+        "TagsSalesOrders"
       ]
     },
-    "Grant25SalesContractor": {
+    "GrantSalesContractor41": {
       "Type": "AWS::LakeFormation::PrincipalPermissions",
       "Properties": {
         "Catalog": "111122223333",
@@ -1833,7 +2035,21 @@
         "LFTagClassification",
         "LFTagDomain",
         "LFTagPii",
-        "LFTagRowFiltered"
+        "LFTagRowFiltered",
+        "TagsFinance",
+        "TagsFinanceLedger",
+        "TagsFinanceRevenueSummary",
+        "TagsHr",
+        "TagsHrEmployees",
+        "TagsHrEmployeesFullName",
+        "TagsHrEmployeesNationalId",
+        "TagsHrEmployeesSalary",
+        "TagsHrOrgChart",
+        "TagsSales",
+        "TagsSalesCustomers",
+        "TagsSalesCustomersEmail",
+        "TagsSalesCustomersFullName",
+        "TagsSalesOrders"
       ]
     },
     "FilterOrdersSalesAnalystEu": {

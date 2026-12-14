@@ -24,6 +24,7 @@ bounded check is the fallback.
 
 from __future__ import annotations
 
+import time
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
@@ -227,10 +228,31 @@ def _event_decls(ab: Abstraction, prefix: str) -> tuple[list[str], dict[str, str
     return decls, fld
 
 
-def _valid(tc: Toolchain, ab: Abstraction, hyp: str, concl: str) -> bool:
+class OutOfTime(Exception):
+    """The property's solver budget is spent."""
+
+
+@dataclass(frozen=True)
+class Deadline:
+    at: float  # time.monotonic() seconds
+
+    @classmethod
+    def after(cls, ms: int) -> Deadline:
+        return cls(time.monotonic() + ms / 1000)
+
+    def remaining_ms(self) -> int:
+        """Milliseconds left for the next solver call; OutOfTime when none are."""
+        left = int((self.at - time.monotonic()) * 1000)
+        if left <= 0:
+            raise OutOfTime
+        return left
+
+
+def _valid(tc: Toolchain, ab: Abstraction, hyp: str, concl: str, deadline: Deadline) -> bool:
     """`hyp => concl` for every single event (one cvc5 call)."""
     decls, _ = _event_decls(ab, EV)
-    r = tc.cvc5.check("\n".join(["(set-logic ALL)", *decls, f"(assert (and {hyp} (not {concl})))"]))
+    query = "\n".join(["(set-logic ALL)", *decls, f"(assert (and {hyp} (not {concl})))"])
+    r = tc.cvc5.check(query, timeout_ms=deadline.remaining_ms())
     if r.status == "unknown":
         return False
     return r.status == "unsat"
@@ -241,16 +263,30 @@ def _ev(ab: Abstraction, f: Filter) -> str:
     return ab.at(f, f"{EV}_kind", f"{EV}_act", fld, f"{EV}_allowed")
 
 
-def _nonneg(tc: Toolchain, ab: Abstraction, a: Agg) -> bool:
+def _nonneg(tc: Toolchain, ab: Abstraction, a: Agg, deadline: Deadline) -> bool:
     if a.op == "count":
         return True
     _, fld = _event_decls(ab, EV)
-    return _valid(tc, ab, _ev(ab, a.filter), f"(>= {fld[str(a.weight)]} 0)")
+    return _valid(tc, ab, _ev(ab, a.filter), f"(>= {fld[str(a.weight)]} 0)", deadline)
 
 
 def prove_unbounded(
-    tc: Toolchain, rules: list[Rule], prop: Property, timeout_ms: int = 60_000
+    tc: Toolchain,
+    rules: list[Rule],
+    prop: Property,
+    timeout_ms: int = 60_000,
+    deadline: Deadline | None = None,
 ) -> UnboundedResult:
+    """Proved for every trace, or unknown (the abstraction is too coarse, or time ran out)."""
+    deadline = deadline or Deadline.after(timeout_ms)
+    start = time.monotonic()
+    try:
+        return _prove_unbounded(tc, rules, prop, deadline)
+    except OutOfTime:
+        return UnboundedResult(prop.id, "unknown", time.monotonic() - start, 0)
+
+
+def _prove_unbounded(tc: Toolchain, rules: list[Rule], prop: Property, deadline: Deadline) -> UnboundedResult:
     enc = build(rules, 1, [prop])
     ab = Abstraction(list(rules), enc.actions, enc.fields)
     cur_fld = {f: f"cur_f{n}" for n, f in enumerate(ab.fields)}
@@ -284,7 +320,10 @@ def prove_unbounded(
         violation = f"(and (>= {cur_fld[prop.field]} 0) (> {total} {prop.max}))"
     elif prop.kind == "prerequisite" and prop.requires:
         ra, rk = prop.requires
-        violation = f"(< {ab.agg(Agg('count', Filter(ra, rk, ()), prop.window))} 1)"
+        req = Filter(ra, rk, ())
+        # strictly earlier events: the current one is not its own prerequisite (as in bounded.py)
+        cur_req = ab.at(req, "cur_kind", "cur_act", cur_fld, "true")
+        violation = f"(< (- {ab.agg(Agg('count', req, prop.window))} (ite {cur_req} 1 0)) 1)"
     else:
         raise BoundedError(f"property {prop.id}: incomplete {prop.kind} property")
 
@@ -292,7 +331,7 @@ def prove_unbounded(
     lines += [f"(declare-const agg_{n} Int)" for n in range(len(ab.aggs))]
     lines += [*decision, f"(define-fun allowed () Bool {allowed})"]
     axioms: list[str] = []
-    nonneg = [_nonneg(tc, ab, a) for a in ab.aggs]
+    nonneg = [_nonneg(tc, ab, a, deadline) for a in ab.aggs]
     for n, a in enumerate(ab.aggs):
         cur_in = ab.at(a.filter, "cur_kind", "cur_act", cur_fld, "allowed")
         if a.op == "count":
@@ -305,11 +344,11 @@ def prove_unbounded(
                 continue
             if a.op == "sum" and not (nonneg[n] and nonneg[m]):
                 continue
-            if _valid(tc, ab, _ev(ab, a.filter), _ev(ab, b.filter)):
+            if _valid(tc, ab, _ev(ab, a.filter), _ev(ab, b.filter), deadline):
                 axioms.append(f"(<= agg_{n} agg_{m})")
     lines += [f"(assert {x})" for x in axioms]
     lines.append(f"(assert (and allowed {violation}))")
-    r = tc.cvc5.check("\n".join(lines), timeout_ms=timeout_ms)
+    r = tc.cvc5.check("\n".join(lines), timeout_ms=deadline.remaining_ms())
     return UnboundedResult(prop.id, "proved" if r.status == "unsat" else "unknown", r.seconds, len(axioms))
 
 
@@ -338,13 +377,24 @@ def check_property(
     k: int,
     replay_setup: ReplaySetup | None = None,
     timeout_ms: int = 110_000,
+    proved_text: str | None = None,
 ) -> TraceResult:
-    """The window abstraction first (any trace length); if it cannot decide, the bounded encoding."""
-    u = prove_unbounded(tc, rules, prop, timeout_ms=timeout_ms)
+    """The window abstraction first (any trace length); if it cannot decide, the bounded
+    encoding. `timeout_ms` is the whole property's solver budget. Refutations are confirmed by
+    replay only when `proved_text` is given and the replay policy is its tag-to-attribute rewrite."""
+    deadline = Deadline.after(timeout_ms)
+    start = time.monotonic()
+    try:
+        u = prove_unbounded(tc, rules, prop, deadline=deadline)
+    except BoundedError:  # outside the abstraction's profile: the bounded encoding may still model it
+        u = UnboundedResult(prop.id, "unknown", 0.0, 0)
     if u.status == "proved":
         return TraceResult(prop, "proved", "unbounded", 0, u.seconds, 1)
-    b = prove(tc, rules, prop, k, timeout_ms=timeout_ms)
+    try:
+        b = prove(tc, rules, prop, k, timeout_ms=deadline.remaining_ms())
+    except OutOfTime:
+        return TraceResult(prop, "unknown", "bounded", k, time.monotonic() - start, 1)
     confirmed = None
-    if b.status == "refuted" and replay_setup is not None:
-        confirmed = confirm(tc, rules, replay_setup, prop, b.trace)
+    if b.status == "refuted" and replay_setup is not None and proved_text is not None:
+        confirmed = confirm(tc, proved_text, replay_setup, prop, b.trace)
     return TraceResult(prop, b.status, "bounded", k, u.seconds + b.seconds, 2, b.trace, confirmed)

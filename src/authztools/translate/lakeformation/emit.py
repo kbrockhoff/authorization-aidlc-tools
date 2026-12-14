@@ -14,8 +14,11 @@ by re-reading `lf-plan.json`, so what is deployed is what was proved.
   `DataLakeSettings`, checked against the resource schemas bundled with
   cfn-lint 1.62.
 - `revoke-iam-allowed-principals.sh`: AWS CLI calls that clear the
-  IAMAllowedPrincipals default permissions for new databases and tables and
-  revoke the existing grants on the plan's databases (hole class 8a.1).
+  IAMAllowedPrincipals default permissions (catalog and each database) and
+  revoke the existing grants on the plan's databases and each of their
+  tables (hole class 8a.1). It exits 1 unless everything is removed.
+
+Only a plan whose I6 proof passed is emitted (`LakeFormationPlan.write`).
 
 Data lake settings, as measured on a live account (authztools-cw1,
 spikes/platform-probes/lakeformation-settings):
@@ -73,6 +76,19 @@ class Names:
         return name
 
 
+def merged_grants(
+    plan: LakeFormationPlan,
+) -> list[tuple[str, tuple[tuple[str, tuple[str, ...]], ...], list[str]]]:
+    """(principal, expression, permissions): one per principal and LF-Tag policy. Both IaC tools
+    map a permission resource to one principal/resource pair, so SELECT and DESCRIBE grants with
+    the same expression must be one resource, not two that fight over the same remote grant."""
+    out: dict[tuple[str, tuple[tuple[str, tuple[str, ...]], ...]], list[str]] = {}
+    for g in plan.grants:
+        perms = out.setdefault((g.principal, g.expression), [])
+        perms += [p for p in g.permissions if p not in perms]
+    return [(p, e, perms) for (p, e), perms in out.items()]
+
+
 def _filter_ref(plan: LakeFormationPlan, f_name: str, db: str, table: str) -> dict[str, str]:
     return {
         "table_catalog_id": plan.config.catalog_id,
@@ -108,21 +124,23 @@ def terraform(plan: LakeFormationPlan) -> dict[str, Any]:
         body["lf_tag"] = [{"catalog_id": cat, "key": k, "value": v} for k, v in a.tags]
         body["depends_on"] = sorted({tag_ref[k] for k, _ in a.tags})
         assoc[name("tags", a.source)] = body
+    # a grant may only take effect once every tag, column override included, is in place
+    after_tags = sorted({*tag_ref.values(), *(f"aws_lakeformation_resource_lf_tags.{n}" for n in assoc)})
     perms: dict[str, Any] = {}
-    for n, g in enumerate(plan.grants, start=1):
-        perms[name("grant", str(n), g.principal)] = {
+    for principal, expr, permissions in merged_grants(plan):
+        perms[name("grant", principal, str(len(perms) + 1))] = {
             "catalog_id": cat,
-            "principal": cfg.arn(g.principal),
-            "permissions": list(g.permissions),
+            "principal": cfg.arn(principal),
+            "permissions": permissions,
             "permissions_with_grant_option": [],
             "lf_tag_policy": [
                 {
                     "catalog_id": cat,
                     "resource_type": "TABLE",
-                    "expression": [{"key": k, "values": list(v)} for k, v in g.expression],
+                    "expression": [{"key": k, "values": list(v)} for k, v in expr],
                 }
             ],
-            "depends_on": sorted({tag_ref[k] for k, _ in g.expression}),
+            "depends_on": after_tags,
         }
     filters: dict[str, Any] = {}
     for f in plan.filters:
@@ -210,8 +228,10 @@ def cloudformation(plan: LakeFormationPlan) -> dict[str, Any]:
             "DependsOn": [settings],
         }
         tag_ref[t.key] = n
+    assoc: list[str] = []
     for a in plan.assignments:
-        res[name("Tags", a.source)] = {
+        assoc.append(name("Tags", a.source))
+        res[assoc[-1]] = {
             "Type": "AWS::LakeFormation::TagAssociation",
             "Properties": {
                 "Resource": _cfn_resource(a, cat),
@@ -219,23 +239,24 @@ def cloudformation(plan: LakeFormationPlan) -> dict[str, Any]:
             },
             "DependsOn": sorted({tag_ref[k] for k, _ in a.tags}),
         }
-    for n, g in enumerate(plan.grants, start=1):
-        res[name("Grant", str(n), g.principal)] = {
+    after_tags = sorted({*tag_ref.values(), *assoc})  # every tag and assignment, column overrides included
+    for principal, expr, permissions in merged_grants(plan):
+        res[name("Grant", principal, str(len(res)))] = {
             "Type": "AWS::LakeFormation::PrincipalPermissions",
             "Properties": {
                 "Catalog": cat,
-                "Principal": _principal(cfg.arn(g.principal)),
+                "Principal": _principal(cfg.arn(principal)),
                 "Resource": {
                     "LFTagPolicy": {
                         "CatalogId": cat,
                         "ResourceType": "TABLE",
-                        "Expression": [{"TagKey": k, "TagValues": list(v)} for k, v in g.expression],
+                        "Expression": [{"TagKey": k, "TagValues": list(v)} for k, v in expr],
                     }
                 },
-                "Permissions": list(g.permissions),
+                "Permissions": permissions,
                 "PermissionsWithGrantOption": [],
             },
-            "DependsOn": sorted({tag_ref[k] for k, _ in g.expression}),
+            "DependsOn": after_tags,
         }
     for f in plan.filters:
         ref = {"TableCatalogId": cat, "DatabaseName": f.database, "TableName": f.table_name, "Name": f.name}
@@ -273,55 +294,97 @@ def _databases(plan: LakeFormationPlan) -> list[str]:
     return sorted({a.database for a in plan.assignments})
 
 
+_SCRIPT = r"""#!/bin/sh
+# {header}
+# Removes IAMAllowedPrincipals (hole class 8a.1), which Terraform and CloudFormation
+# cannot do: they cannot revoke grants they did not create, and CloudFormation cannot
+# clear the defaults on an account whose settings have changed. For the catalog and for
+# each of the plan's databases it
+#   1. clears the default permissions for new databases and tables (catalog settings,
+#      then each database's own default for new tables), keeping every other setting;
+#   2. revokes the IAMAllowedPrincipals grant on the database and on each of its tables,
+#      listed when the script runs (one call per table; a wildcard does not reach them).
+# A revoke that fails is a failure unless the grant is confirmed absent. Exits 1 if
+# anything remains. Run with Lake Formation admin credentials. Needs aws and python3.
+set -u
+CATALOG={catalog}
+failed=0
+fail() {{ echo "FAILED: $*" >&2; failed=1; }}
+
+clear_catalog_defaults() {{
+  tmp="$(mktemp)" || return 1
+  aws lakeformation get-data-lake-settings --catalog-id "$CATALOG" --output json \
+    | python3 -c 'import json,sys; s=json.load(sys.stdin)["DataLakeSettings"]; s["CreateDatabaseDefaultPermissions"]=[]; s["CreateTableDefaultPermissions"]=[]; print(json.dumps(s))' > "$tmp" \
+    && aws lakeformation put-data-lake-settings --catalog-id "$CATALOG" --data-lake-settings "file://$tmp"
+  rc=$?; rm -f "$tmp"; return $rc
+}}
+
+clear_database_defaults() {{  # $1: database
+  tmp="$(mktemp)" || return 1
+  aws glue get-database --catalog-id "$CATALOG" --name "$1" --output json \
+    | python3 -c 'import json,sys; d=json.load(sys.stdin)["Database"]; i={{k: d[k] for k in ("Name","Description","LocationUri","Parameters","TargetDatabase","FederatedDatabase") if k in d}}; i["CreateTableDefaultPermissions"]=[]; print(json.dumps(i))' > "$tmp" \
+    && aws glue update-database --catalog-id "$CATALOG" --name "$1" --database-input "file://$tmp"
+  rc=$?; rm -f "$tmp"; return $rc
+}}
+
+still_granted() {{  # $1: resource JSON. True when the grant is present, or presence is unknown.
+  n="$(aws lakeformation list-permissions --catalog-id "$CATALOG" \
+        --principal DataLakePrincipalIdentifier={principal} --resource "$1" \
+        --query 'length(PrincipalResourcePermissions)' --output text 2>/dev/null)" || return 0
+  [ "$n" != "0" ]
+}}
+
+revoke() {{  # $1: resource JSON
+  err="$(aws lakeformation revoke-permissions --catalog-id "$CATALOG" \
+           --principal DataLakePrincipalIdentifier={principal} --permissions ALL --resource "$1" 2>&1 >/dev/null)" \
+    && {{ echo "revoked: $1"; return 0; }}
+  if still_granted "$1"; then fail "revoke $1: $err"; else echo "already absent: $1"; fi
+}}
+
+revoke_database() {{  # $1: database
+  revoke "{{\"Database\":{{\"CatalogId\":\"$CATALOG\",\"Name\":\"$1\"}}}}"
+  tables="$(aws glue get-tables --catalog-id "$CATALOG" --database-name "$1" \
+              --query 'TableList[].Name' --output text)" || {{ fail "list the tables of $1"; return; }}
+  for t in $tables; do
+    [ "$t" = "None" ] && continue
+    revoke "{{\"Table\":{{\"CatalogId\":\"$CATALOG\",\"DatabaseName\":\"$1\",\"Name\":\"$t\"}}}}"
+  done
+}}
+
+clear_catalog_defaults || fail "clear the catalog default permissions"
+for db in {databases}; do
+  clear_database_defaults "$db" || fail "clear the default permissions of database $db"
+  revoke_database "$db"
+done
+if [ "$failed" != 0 ]; then
+  echo "IAMAllowedPrincipals is not fully removed; see FAILED above" >&2
+  exit 1
+fi
+echo "IAMAllowedPrincipals defaults cleared and grants revoked"
+"""  # noqa: E501 - shell and inline python lines
+
+
 def revoke_script(plan: LakeFormationPlan) -> str:
-    cat = plan.config.catalog_id
-    lines = [
-        "#!/bin/sh",
-        f"# {HEADER}",
-        "# Clears the IAMAllowedPrincipals default permissions for new databases and tables,",
-        "# and revokes the existing IAMAllowedPrincipals grants on the plan's databases and",
-        "# their tables (hole class 8a.1). Terraform and CloudFormation cannot revoke grants",
-        "# they did not create, and CloudFormation cannot clear the defaults on an account",
-        "# whose settings have changed. Run once with Lake Formation admin credentials; a",
-        "# grant that is already gone is reported and skipped. Needs aws and python3.",
-        "set -u",
-        "clear_defaults() {  # read-modify-write: every other setting is kept",
-        '  tmp="$(mktemp)" || return 1',
-        '  aws lakeformation get-data-lake-settings --catalog-id "$1" --output json \\',
-        '    | python3 -c \'import json,sys; s=json.load(sys.stdin)["DataLakeSettings"]; '
-        's["CreateDatabaseDefaultPermissions"]=[]; s["CreateTableDefaultPermissions"]=[]; '
-        'print(json.dumps(s))\' > "$tmp" \\',
-        '    && aws lakeformation put-data-lake-settings --catalog-id "$1" --data-lake-settings "file://$tmp"',
-        '  rc=$?; rm -f "$tmp"; return $rc',
-        "}",
-        "revoke() {",
-        '  aws lakeformation revoke-permissions --catalog-id "$1" \\',
-        f"    --principal DataLakePrincipalIdentifier={IAM_ALLOWED_PRINCIPALS} \\",
-        '    --permissions ALL --resource "$2" \\',
-        '    || echo "not revoked (already absent?): $2" >&2',
-        "}",
-    ]
-    lines.append(
-        f"clear_defaults {shlex.quote(cat)} "
-        "|| { echo 'could not clear the default permissions' >&2; exit 1; }"
+    return _SCRIPT.format(
+        header=HEADER,
+        catalog=shlex.quote(plan.config.catalog_id),
+        principal=IAM_ALLOWED_PRINCIPALS,
+        databases=" ".join(shlex.quote(d) for d in _databases(plan)),
     )
-    for db in _databases(plan):
-        resources: list[dict[str, Any]] = [
-            {"Database": {"CatalogId": cat, "Name": db}},
-            {"Table": {"CatalogId": cat, "DatabaseName": db, "TableWildcard": {}}},
-        ]
-        for resource in resources:
-            lines.append(
-                f"revoke {shlex.quote(cat)} {shlex.quote(json.dumps(resource, separators=(',', ':')))}"
-            )
-    return "\n".join(lines) + "\n"
 
 
 # --------------------------------------------------------------------------- files
 
 
+PATHS = (
+    "terraform/main.tf.json",
+    "cloudformation/lakeformation.template.json",
+    "revoke-iam-allowed-principals.sh",
+)
+
+
 def files(plan: LakeFormationPlan) -> Iterable[tuple[str, str]]:
-    """(relative path, content) of every emitted file."""
-    yield "terraform/main.tf.json", json.dumps(terraform(plan), indent=2) + "\n"
-    yield "cloudformation/lakeformation.template.json", json.dumps(cloudformation(plan), indent=2) + "\n"
-    yield "revoke-iam-allowed-principals.sh", revoke_script(plan)
+    """(relative path, content) of every emitted file, in PATHS order."""
+    yield PATHS[0], json.dumps(terraform(plan), indent=2) + "\n"
+    yield PATHS[1], json.dumps(cloudformation(plan), indent=2) + "\n"
+    yield PATHS[2], revoke_script(plan)

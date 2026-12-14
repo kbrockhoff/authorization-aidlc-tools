@@ -72,6 +72,26 @@ def _qualify(ns: str, name: str) -> str:
 # --------------------------------------------------------------------------- schema view
 
 
+def _record(
+    schema: Mapping[str, Any], ns: str, shape: dict[str, Any], seen: frozenset[str] = frozenset()
+) -> dict[str, Any]:
+    """An entity shape with common-type references resolved: `{"type": "R"}`,
+    `{"type": "EntityOrCommon", "name": "R"}`, or a qualified `NS::R`."""
+    t = str(shape.get("type", ""))
+    if t == "Record" or "attributes" in shape:
+        return shape
+    name = str(shape.get("name", "")) if t == "EntityOrCommon" else t
+    if not name:
+        return shape
+    tns, _, local = name.rpartition("::")
+    tns = tns if "::" in name else ns
+    key = f"{tns}::{local}"
+    target = _o(_o(_o(schema.get(tns)).get("commonTypes")).get(local))
+    if not target or key in seen:
+        return shape
+    return _record(schema, tns, target, seen | {key})
+
+
 @dataclass
 class SchemaView:
     """The parts of a Cedar JSON schema the rules need."""
@@ -101,7 +121,7 @@ class SchemaView:
                     _qualify(ns, str(t)) for t in _l(_o(a.get("appliesTo")).get("resourceTypes"))
                 }
             for tname, traw in _o(body.get("entityTypes")).items():
-                attrs = _o(_o(_o(traw).get("shape")).get("attributes"))
+                attrs = _o(_record(schema, ns, _o(_o(traw).get("shape"))).get("attributes"))
                 v.attributes[_qualify(ns, str(tname))] = {
                     str(k): bool(_o(a).get("required", True)) for k, a in attrs.items()
                 }

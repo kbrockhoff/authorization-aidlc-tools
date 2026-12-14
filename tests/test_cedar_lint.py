@@ -274,3 +274,23 @@ def test_cli(toolchain: Toolchain, capsys: pytest.CaptureFixture[str]) -> None:
     x3 = REF / "defects" / "X3" / "policies.cedar"
     assert main([*base, *rank, "--policies", str(x3)]) == EXIT_UNSOUND
     assert "error L3 [X3]" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "shape",
+    [{"type": "R"}, {"type": "EntityOrCommon", "name": "R"}, {"type": "EntityOrCommon", "name": "NS::R"}],
+)
+def test_entity_shapes_from_common_types(shape: dict[str, Any]) -> None:
+    """Review fix (PR #5): rank attributes behind a common type are still linted."""
+    view = SchemaView.from_json(
+        {
+            "NS": {
+                "commonTypes": {"R": {"type": "Record", "attributes": {"classification": {"type": "Long"}}}},
+                "entityTypes": {"Table": {"shape": shape}},
+                "actions": {},
+            }
+        }
+    )
+    assert view.attributes["NS::Table"] == {"classification": True}
+    ents: list[dict[str, Any]] = [{"uid": {"type": "NS::Table", "id": "t"}, "attrs": {"classification": 3}}]
+    assert [f.code for f in lint_entities(ents, view, CFG)] == ["L4"]

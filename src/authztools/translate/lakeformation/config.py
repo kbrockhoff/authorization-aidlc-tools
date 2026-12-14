@@ -169,6 +169,13 @@ def _tag(key: str, spec: dict[str, Any], body: dict[str, Any], types: dict[str, 
     )
 
 
+def _role_arn(d: dict[str, Any]) -> str:
+    arn = str(d.get("role_arn", "role/{id}"))
+    if "{id}" not in arn:  # a constant would give every source principal the same IAM role
+        raise LakeFormationError("role_arn must contain {id}: each source principal needs its own IAM role")
+    return arn
+
+
 def load_config(text: str, schema: Mapping[str, Any]) -> Config:
     d = _o(yaml.safe_load(text))
     body = _body(schema)
@@ -198,6 +205,15 @@ def load_config(text: str, schema: Mapping[str, Any]) -> Config:
         rt = _strs(_o(_o(actions.get(a)).get("appliesTo")).get("resourceTypes"))
         if types["table"] not in rt:
             raise LakeFormationError(f"action {a} must apply to {types['table']} to become an LF table grant")
+    owner: dict[str, str] = {}
+    for a, perms in permissions.items():
+        for perm in perms:
+            if perm in owner:  # one LF grant would then stand for both source actions
+                raise LakeFormationError(
+                    f"actions {owner[perm]} and {a} both map to LF permission {perm}: "
+                    "a grant for one would also grant the other"
+                )
+            owner[perm] = a
     tags = tuple(_tag(str(k), _o(v), body, types) for k, v in _o(d.get("tags")).items())
     for t in tags:
         if t.default is not None and t.default not in t.values:
@@ -229,7 +245,7 @@ def load_config(text: str, schema: Mapping[str, Any]) -> Config:
     cfg = Config(
         catalog_id=str(d.get("catalog_id", "")),
         principal_type=str(d.get("principal_type", "User")),
-        role_arn=str(d.get("role_arn", "role/{id}")),
+        role_arn=_role_arn(d),
         types=types,
         links=links,
         permissions=permissions,

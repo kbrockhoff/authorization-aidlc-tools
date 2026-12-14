@@ -343,9 +343,14 @@ negative amounts, a wider T1 window. The bounded encoding then refutes it.
   around the window edges. In each, the encoding's slot values decide
   Dogwood's own lowered Cedar, and the result is compared with replay.
 - **Abstraction of Cedar.** A rule's Cedar condition is a free boolean per
-  event, so a proved upper bound holds for the real policy. A bounded
-  refutation is reported as confirmed only when replay (the config's
-  `replay` section) reproduces it.
+  event, so a proved upper bound holds for the real policy. So is a
+  constrained principal or resource scope. A permit with `action in [...]`
+  is widened to every action, and a forbid's is narrowed to the actions
+  listed. A bounded refutation is reported as confirmed only when replay
+  (the config's `replay` section) reproduces it. The replay policy must be
+  the proved policy with `hasTag`/`getTag` rewritten as attributes, and
+  replay must report no evaluation errors.
+- **Time budget.** `--timeout` covers all of a property's solver queries.
 - **Profile.** Only lint-clean temporal rules are encoded (`formerly`,
   `count`/`sum` with `tp(t)` inside the past operator, `exists n. agg == n`).
   `since`, `previous`, macros, guardrails and DW-TP-1 shapes are refused
@@ -437,7 +442,7 @@ forms of the same proved plan:
 |---|---|
 | `terraform/main.tf.json` | Terraform (JSON syntax, `hashicorp/aws` >= 6.0): LF-Tags, tag assignments, non-grantable tag-policy grants, data cells filters and their grants, data lake admins |
 | `cloudformation/lakeformation.template.json` | The same as `AWS::LakeFormation::*` resources. `DataLakeSettings` APPENDs the plan's admins and is retained on stack delete |
-| `revoke-iam-allowed-principals.sh` | AWS CLI: clears the IAMAllowedPrincipals default permissions for new databases and tables, then revokes the existing grants on the plan's databases (8a.1). Run it once |
+| `revoke-iam-allowed-principals.sh` | AWS CLI (8a.1): clears the IAMAllowedPrincipals default permissions, for the catalog and for each database's new tables. Then it revokes the grant on each database and on each of its tables, which are listed when the script runs. A failed revoke counts unless the grant is confirmed absent, and the script exits 1 if anything remains. Run it once |
 
 Data lake settings behave differently in the two tools (measured on a live
 account; see [the probe](spikes/platform-probes/lakeformation-settings/README.md)):
@@ -450,7 +455,13 @@ account; see [the probe](spikes/platform-probes/lakeformation-settings/README.md
   have changed, and `APPEND` cannot clear the defaults, so the template
   only adds admins and the script clears the defaults.
 
-The Glue databases and tables must already exist.
+The Glue databases and tables must already exist. These files are written
+only for a plan whose I6 proof passed; with `--no-proof` or a refuted proof
+you get the plan and the Cedar model for diagnosis, but nothing to deploy.
+Each tag-policy grant waits for every tag assignment, column overrides
+included, and SELECT and DESCRIBE on the same expression are one resource.
+`role_arn` must contain `{id}`: two source principals may not share an IAM
+role. Two source actions may not map to the same LF permission.
 
 The command exits 1 if I6 is not proved, and 2 if the translation is
 refused.
