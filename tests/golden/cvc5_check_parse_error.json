@@ -1,0 +1,23 @@
+{
+  "case": "cvc5_check_parse_error",
+  "calls": [
+    {
+      "argv": [
+        "<cvc5>",
+        "--lang=smt2",
+        "--produce-models",
+        "--dump-models",
+        "--tlimit=60000",
+        "<tmp>/query.smt2"
+      ],
+      "returncode": 1,
+      "stdout": "(error \"Parse Error: /var/folders/q4/q6l4913s3c9d75rt2w5b9p700000gn/T/authztools-7bkmgt16/query.smt2:2.25: Symbol 'undeclared' not declared as a variable\")\n",
+      "stderr": "",
+      "timed_out": false
+    }
+  ],
+  "result": {
+    "raises": "InputRejectedError",
+    "message": "cvc5 exited 1: (error \"Parse Error: query.smt2:2.25: Symbol 'undeclared' not declared as a variable\")"
+  }
+}

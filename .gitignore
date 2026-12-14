@@ -60,6 +60,8 @@ cover/
 
 # Django stuff:
 *.log
+# ...but Dogwood replay traces under tests/fixtures are fixtures, not logs
+!tests/fixtures/**/*.log
 local_settings.py
 db.sqlite3
 db.sqlite3-journal

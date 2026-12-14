@@ -61,14 +61,15 @@ policy (*.cedar, *.dw) ──► lint ──► verify (SymCC proofs, counterexa
 | Keto deployment safety checks and tuple apply | **Working** | `src/authztools/translate/keto/{safety,apply}.py` |
 | Counterexamples: confirmed, minimised, replayable (`authztools explain`) | **Working** | `src/authztools/verify/{counterexample,evidence,values}.py` |
 | Dogwood temporal-profile lint (`authztools lint dogwood`) | **Working** | `src/authztools/lint/dogwood/` |
+| Proofs of temporal rate, budget and prerequisite properties (`authztools temporal prove`; also in `authztools report`) | **Working** | `src/authztools/verify/unbounded.py`, `bounded.py` |
 | IR: rule conditions with leaf polarity and fail-closed folding; ReBAC userset rewrites and derived edges (`authztools lint rebac`) | **Working** | `src/authztools/ir/` |
 | `verify`: invariants proved with SymCC, rule hygiene, evidence bundle | **Working** | `src/authztools/verify/` |
 | Audit report: JSON (schema-valid, deterministic), Markdown, HTML, SARIF, compliance evidence status (`authztools report`) | **Working** (signing planned) | `src/authztools/report/` |
-| Cedar lint | Planned | `src/authztools/lint/` |
+| Cedar source lint (`authztools lint cedar`; also run by `authztools report`) | **Working** | `src/authztools/lint/cedar/` |
 | AgentCore: rounding-safe number bounds (`authztools lint agentcore-bounds`) and a weekly live probe | **Working** | `src/authztools/translate/agentcore/bounds.py`, `tools/probes/` |
 | AgentCore translator: restricted Cedar, claims as tags, soundness proof (`authztools translate agentcore`) | **Working** | `src/authztools/translate/agentcore/` |
 | Google Agent Gateway translator: UAP plan, `accept` and `role-class` modes (`authztools translate google`) | **Working** | `src/authztools/translate/google/` |
-| Lake Formation translator | Planned (spike prototype exists) | `spikes/policy-language/cedar/targets/lakeformation/` |
+| Lake Formation translator: LF-Tags, tag-expression grants, data cells filters, I6 proof (`authztools translate lakeformation`) | **Working** | `src/authztools/translate/lakeformation/` |
 
 Work is tracked with [beads](https://github.com/gastownhall/beads):
 `bd ready` lists what is available.
@@ -82,7 +83,8 @@ arm64 or x86_64.
 ```bash
 git clone https://github.com/kbrockhoff/authorization-aidlc-tools.git
 cd authorization-aidlc-tools
-tools/install-toolchain   # cedar 4.15.0, cvc5 1.3.1, dogwood 1.2.1, Ory Keto 26.2.0 into .tools/ (builds from crates.io; takes minutes)
+tools/install-toolchain   # cedar 4.15.0, cvc5 1.3.1, dogwood 1.2.1, Ory Keto 26.2.0, cosign 3.1.6 into .tools/ (builds from crates.io; takes minutes)
+tools/install-iac         # terraform 1.16.5 for validating emitted IaC (optional; cfn-lint comes with uv sync)
 uv sync                   # Python 3.13 environment and locked dependencies
 uv run authztools toolchain
 ```
@@ -241,6 +243,32 @@ print the plan without changing anything.
 `authztools keto check-config --config keto.yml` runs only the config
 checks.
 
+### Lint Cedar source policies
+
+```bash
+uv run authztools lint cedar --schema schema.cedarschema --policies policies.cedar \
+  --entities entities.json --rank classification=0..2 --rank clearance=0..2 --tool-group crm
+```
+
+Lint runs on Cedar's own JSON AST (`cedar translate-policy`) and reports
+located findings:
+
+| Code | Severity | What |
+|---|---|---|
+| L0 | error | Cedar cannot parse the policies, or strict validation fails |
+| L1 | error | a policy has no `@id` (traceability) |
+| L2 | error | a literal compared with a `--rank` attribute is outside its range |
+| L3 | error / warning | a permit can match actions added later: unconstrained `action`, or `action in G` for an action group. Error (hole 8b.2) when it can cover `--tool-group` tools |
+| L4 | error | entity data: a `--rank` attribute is missing (untagged resource, hole 8a.5) or out of range |
+| L6 | error | outside the analyzable fragment: templates, the empty set literal `[]` |
+| L7 | warning | a wildcard `like` over a principal attribute that widens access (hole 8b.4) |
+
+`authztools report` runs the same lint. Configure it in `authztools.yaml`
+under `lint: {ranks: {classification: [0, 2]}, tool_group: crm}`; the tool
+group defaults to the AgentCore target's. The findings go into the report
+and SARIF, and back the `T-RANK` and `T-OPENSET` assumptions. The command
+exits 1 if there is any error.
+
 ### Lint Dogwood temporal rules
 
 Agent-plane rules may use a restricted profile of Dogwood temporal
@@ -264,6 +292,81 @@ port of Dogwood's own grammar and reports:
 | DW-PARSE | error | Dogwood rejects the file, or lint's parser disagrees with Dogwood |
 
 The command exits 1 if there is any error.
+
+### Prove temporal properties (rate, budget, prerequisite)
+
+SymCC treats each lowered temporal condition as a free boolean. It proves
+"modulo history", but cannot prove what a rate limit or budget means over
+a session. `authztools temporal prove` proves rate, budget and
+prerequisite properties of the Dogwood rules
+([example](tests/fixtures/dogwood/bounded.yaml)):
+
+```bash
+uv run authztools temporal prove --policies policies.dw --properties bounded.yaml
+```
+
+```
+TP-RATE: proved for every trace (0.03s)
+TP-BUDGET: proved for every trace (0.03s)
+TP-PREREQ: proved for every trace (0.01s)
+```
+
+It tries two methods, in order:
+
+1. **Window-aggregate abstraction: traces of any length.** Every
+   `count`/`sum`/`formerly` over a window ending at the current event
+   becomes one unknown. The unknowns are related only by facts that hold
+   for every trace:
+   - a narrower filter or window gives a smaller aggregate;
+   - counts are non-negative, and so are sums over non-negative filters;
+   - the current event is in every window.
+
+   For T2 the argument is: allowed refunds are a subset of the refund
+   attempts, and the forbid caps the attempts. If the abstraction proves a
+   property, it holds for every session trace. If it cannot, the result is
+   "unknown", never a refutation, and method 2 runs.
+2. **Bounded encoding: traces of up to k events.** One session's trace is
+   encoded event by event, and a counterexample is replayed with
+   `dogwood replay` before it is reported as confirmed.
+
+Each mutation of the reference rules loses exactly the property it breaks:
+T2 tripping at 5, a narrower T2 window, a doubled T3 cap, T3 counting
+negative amounts, a wider T1 window. The bounded encoding then refutes it.
+
+- **Semantics.** The encoding follows the Dogwood reference evaluator, as
+  measured with `dogwood replay`:
+  - windows are inclusive, and the current event counts;
+  - timepoints are events, so a same-timestamp burst counts every request;
+  - denied requests count toward `count` and `sum`.
+
+  Agreement is tested on the spike's traces and on seeded random traces
+  around the window edges. In each, the encoding's slot values decide
+  Dogwood's own lowered Cedar, and the result is compared with replay.
+- **Abstraction of Cedar.** A rule's Cedar condition is a free boolean per
+  event, so a proved upper bound holds for the real policy. So is a
+  constrained principal or resource scope. A permit with `action in [...]`
+  is widened to every action, and a forbid's is narrowed to the actions
+  listed. A bounded refutation is reported as confirmed only when replay
+  (the config's `replay` section) reproduces it. The replay policy must be
+  the proved policy with `hasTag`/`getTag` rewritten as attributes, and
+  replay must report no evaluation errors.
+- **Time budget.** `--timeout` covers all of a property's solver queries.
+- **Profile.** Only lint-clean temporal rules are encoded (`formerly`,
+  `count`/`sum` with `tp(t)` inside the past operator, `exists n. agg == n`).
+  `since`, `previous`, macros, guardrails and DW-TP-1 shapes are refused
+  (exit 2).
+- **Assumptions.** One session per trace (AgentCore scopes history to a
+  caller-chosen session id: see DW-SESSION-1), and non-decreasing time.
+  `dogwood replay` itself accepts decreasing timestamps.
+- **In the audit report.** With `temporal: {policies, properties}` in
+  `authztools.yaml`, each property is a `trace-property`:
+  - `proof` when the abstraction proves it;
+  - `tested`, with a domain of "every trace of at most k events", when
+    only the bounded encoding does;
+  - `violated` with a `history` counterexample and a `replay-trace`
+    artifact when replay confirms a refutation.
+
+The command exits 1 if a property is refuted or not decided.
 
 ### Declare ReBAC inheritance
 
@@ -299,6 +402,69 @@ Lint rejects:
   name its own userset.
 
 `tests/fixtures/rebac-derived/` is a complete example.
+
+### Translate data rules to Lake Formation
+
+`authztools translate lakeformation` compiles the data plane to LF-Tags,
+TABLE tag-expression grants and data cells filters
+([example config](tests/fixtures/reference/lakeformation.yaml)):
+
+```bash
+uv run authztools translate lakeformation --schema schema.cedarschema \
+  --policies policies.cedar --entities entities.json \
+  --config lakeformation.yaml --out lf/ [--account-state account.yaml]
+```
+
+- Each LF-Tag key carries one finite resource attribute: an enum, a ranked
+  `Long`, a `Bool`, or the presence of an optional attribute. The config
+  is refused if a resource attribute is neither a tag nor a catalog link,
+  or if a policy names a single catalog resource. LF could not express
+  either.
+- For every IAM role and permission, the source decides every point of the
+  tag lattice. Forbids are compiled by narrowing, and the allowed points
+  are packed into tag expressions. Every expression names every key, so a
+  resource without a valid tag never matches (8a.5).
+- A role that may read only some rows of a row-filtered table gets a data
+  cells filter, `region IN (...)`, over the values the source allows.
+- **I6**: the plan, re-expressed as Cedar (`lf_model.cedar`), plus binding
+  assumptions that pin the named roles and catalog resources to the
+  snapshot (`lf_bindings.cedar`), is proved by SymCC to imply the source.
+  Completeness is checked exhaustively over the snapshot.
+- `--account-state` adds account facts outside the plan, such as
+  `iam_allowed_principals: [sales]` (8a.1) or
+  `s3_access: {data_engineer: [hr]}` (8a.3). The proof then covers the
+  account as deployed, and refutes these holes with a counterexample.
+
+Besides `lf-plan.json` and the Cedar proof files, `--out` gets deployable
+forms of the same proved plan:
+
+| File | Deploys |
+|---|---|
+| `terraform/main.tf.json` | Terraform (JSON syntax, `hashicorp/aws` >= 6.0): LF-Tags, tag assignments, non-grantable tag-policy grants, data cells filters and their grants, data lake admins |
+| `cloudformation/lakeformation.template.json` | The same as `AWS::LakeFormation::*` resources. `DataLakeSettings` APPENDs the plan's admins and is retained on stack delete |
+| `revoke-iam-allowed-principals.sh` | AWS CLI (8a.1): clears the IAMAllowedPrincipals default permissions, for the catalog and for each database's new tables. Then it revokes the grant on each database and on each of its tables, which are listed when the script runs. A failed revoke counts unless the grant is confirmed absent, and the script exits 1 if anything remains. Run it once |
+
+Data lake settings behave differently in the two tools (measured on a live
+account; see [the probe](spikes/platform-probes/lakeformation-settings/README.md)):
+
+- Terraform is authoritative. Apply sets exactly the listed admins and
+  clears the IAMAllowedPrincipals defaults; destroy would remove every
+  admin, so the resource has `prevent_destroy`. List every admin the
+  account needs in `lakeformation.yaml`.
+- CloudFormation's `REPLACE` cannot be created on an account whose settings
+  have changed, and `APPEND` cannot clear the defaults, so the template
+  only adds admins and the script clears the defaults.
+
+The Glue databases and tables must already exist. These files are written
+only for a plan whose I6 proof passed; with `--no-proof` or a refuted proof
+you get the plan and the Cedar model for diagnosis, but nothing to deploy.
+Each tag-policy grant waits for every tag assignment, column overrides
+included, and SELECT and DESCRIBE on the same expression are one resource.
+`role_arn` must contain `{id}`: two source principals may not share an IAM
+role. Two source actions may not map to the same LF permission.
+
+The command exits 1 if I6 is not proved, and 2 if the translation is
+refused.
 
 ### Translate agent rules to AgentCore Policy
 
@@ -451,7 +617,7 @@ uv run authztools report --config authztools.yaml --out audit/
 ```
 
 ```
-wrote audit: verdict FAIL (10 properties, 5 findings)
+wrote audit: verdict FAIL (11 properties, 5 findings)
   insufficient-assurance: I6.gcp-agent-gateway (exhaustive < required proof)
 ```
 
@@ -471,8 +637,39 @@ apart from the `run` timestamps and solver durations, and the same
 evidence status: `met`, `failing`, `incomplete` or `absent`. The status
 reflects only this run's evidence; the tool never claims a control is
 met. `effective_access: false` skips the principal × resource × action
-table, which costs one Cedar call per request. The `release` profile
-will sign the report (authztools-hxb); until then it refuses to run.
+table, which costs one Cedar call per request.
+
+Targets have a `kind` of `agentcore`, `google` or `lakeformation`. A
+`lakeformation` target may name an `account_state` file. Each
+IAMAllowedPrincipals grant or S3 bypass listed there becomes an error
+finding (hole class 8a.1 or 8a.3) and joins the I6 proof. A refuted proof
+carries a counterexample you can replay with `authztools explain`.
+
+#### Signing (release profile)
+
+`--profile release` signs the bundle with cosign; `dev` never does. The
+attestation, `report.intoto.jsonl`, is an in-toto Statement v1 in a DSSE
+envelope (a Sigstore bundle). Its subjects are `report.json` and every
+target plan by SHA-256, and its predicate is the report itself. An apply
+pipeline can therefore refuse a plan that has no verifying attestation.
+
+```bash
+# with a key: a file or KMS URI; signs offline, no transparency log
+uv run authztools report --config authztools.yaml --out audit/ --profile release --signing-key cosign.key
+uv run authztools attestation verify --bundle audit/ --key cosign.pub
+
+# keyless: Sigstore with the CI's OIDC identity, logged in Rekor (refused outside CI)
+uv run authztools attestation verify --bundle audit/ \
+  --certificate-identity https://github.com/ORG/REPO/.github/workflows/ci.yml@refs/heads/main \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+`signing: {key: ...}` in `authztools.yaml` sets the key; `COSIGN_PASSWORD`
+unlocks an encrypted key file. `attestation verify` checks the signature
+against the expected key or identity. It then re-hashes every subject in
+the bundle and compares the predicate with `report.json`. It exits 1 on
+any difference. CI signs the reference report keyless on every push to
+`main` and verifies it against the workflow's identity.
 
 ### Exit codes
 

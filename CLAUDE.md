@@ -64,8 +64,9 @@ Python 3.13+, managed with `uv` (ADR-0003). The external analysis tools
 are pinned and installed project-locally into `.tools/` (git-ignored):
 
 ```bash
-tools/install-toolchain      # cedar 4.15.0 (analyze,experimental), cvc5 1.3.1, dogwood 1.2.1, keto 26.2.0; needs cargo
+tools/install-toolchain      # cedar 4.15.0 (analyze,experimental), cvc5 1.3.1, dogwood 1.2.1, keto 26.2.0, cosign 3.1.6; needs cargo
 uv sync                      # Python deps from uv.lock
+tools/install-iac            # terraform 1.16.5 for the `iac` tests (cfn-lint is a locked dev dep)
 uv run ruff check . && uv run ruff format --check .
 uv run pyright               # strict mode
 uv run pytest                # tests marked `toolchain` skip if .tools/ is missing
@@ -84,7 +85,7 @@ diffs in `tests/golden/`.
 `src/authztools/`: `ir` (from Cedar's JSON AST), `lint`, `verify` (SymCC
 invariants), `translate/{lakeformation,agentcore,google,keto}`, `report`
 (audit report), `cli`. `toolchain` is the **only** module that runs
-`cedar`, `cvc5` or `dogwood`. It checks versions at startup, returns
+`cedar`, `cvc5`, `dogwood`, `keto` or `cosign`. It checks versions at startup, returns
 typed results, and fails closed: unrecognised output is `error`, never a
 pass. `cedar symcc` exits 0 on DOES NOT HOLD, so results are classified
 by output. `spikes/` is evidence only; production code never imports it.

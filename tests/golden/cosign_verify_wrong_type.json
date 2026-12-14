@@ -1,0 +1,27 @@
+{
+  "case": "cosign_verify_wrong_type",
+  "calls": [
+    {
+      "argv": [
+        "<cosign>",
+        "verify-blob-attestation",
+        "--bundle",
+        "tests/fixtures/cosign/attestation.json",
+        "--type",
+        "https://example.com/other/v1",
+        "--key",
+        "tests/fixtures/cosign/fixture.pub",
+        "--insecure-ignore-tlog",
+        "tests/fixtures/cosign/report.json"
+      ],
+      "returncode": 1,
+      "stdout": "",
+      "stderr": "WARNING: Skipping tlog verification is an insecure practice that lacks transparency and auditability verification for the blob attestation.\nError: invalid predicate type, expected https://example.com/other/v1 got https://github.com/kbrockhoff/authorization-aidlc-tools/attestation/authz-audit/v1\nerror during command execution: invalid predicate type, expected https://example.com/other/v1 got https://github.com/kbrockhoff/authorization-aidlc-tools/attestation/authz-audit/v1\n",
+      "timed_out": false
+    }
+  ],
+  "result": {
+    "verified": false,
+    "message": "invalid predicate type, expected https://example.com/other/v1 got https://github.com/kbrockhoff/authorization-aidlc-tools/attestation/authz-audit/v1"
+  }
+}

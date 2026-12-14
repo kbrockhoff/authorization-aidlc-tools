@@ -5,7 +5,13 @@ from __future__ import annotations
 import pytest
 
 from authztools.toolchain import Completed, Decision, ProofStatus, ToolOutputError
-from authztools.toolchain.cedar import parse_authorize, parse_symcc, parse_tpe, parse_validate
+from authztools.toolchain.cedar import (
+    parse_authorize,
+    parse_run_tests,
+    parse_symcc,
+    parse_tpe,
+    parse_validate,
+)
 from authztools.toolchain.dogwood import parse_lower
 from golden_cases import load_golden
 
@@ -123,3 +129,51 @@ def test_lower_changed_keys_raise() -> None:
     changed = golden["stdout"].replace('"decision_kinds"', '"decision_kind"')
     with pytest.raises(ToolOutputError, match="keys changed"):
         parse_lower(c(changed))
+
+
+# --------------------------------------------------------------------------- run-tests (batch authorize)
+
+RT_REASONS = ["a", "b.c", "d"]
+
+
+def rt(*lines: str, rc: int = 1, passed: int = 0) -> Completed:
+    n = len(lines)
+    return c(f"running {n} test(s)\n" + "".join(f"  test r{i} ... {x}\n" for i, x in enumerate(lines))
+             + f"results: {passed} passed, {n - passed} failed\n", rc=rc)  # fmt: skip
+
+
+def test_run_tests_decisions_and_reasons() -> None:
+    out = parse_run_tests(
+        rt("ok", "fail: missing reason(s): `a`, `d`", "fail: expected Allow, got Deny", passed=1),
+        ["r0", "r1", "r2"],
+        RT_REASONS,
+    )
+    assert [(r.decision, r.determining_policies) for r in out] == [
+        (Decision.ALLOW, ("a", "b.c", "d")),
+        (Decision.ALLOW, ("b.c",)),
+        (Decision.DENY, ()),
+    ]
+
+
+def test_run_tests_error_clause_is_error() -> None:
+    line = "fail: missing reason(s): `a`; expected 0 error(s), but got 1 runtime error(s): error; with `x`"
+    (r,) = parse_run_tests(rt(line), ["r0"], RT_REASONS)
+    assert r.decision is Decision.ERROR and r.evaluation_errors[0].startswith("expected 0 error(s)")
+
+
+@pytest.mark.parametrize(
+    ("cp", "why"),
+    [
+        (rt("fail: something new"), "clause"),
+        (rt("fail: missing reason(s): `zz`"), "reasons"),
+        (rt("fail: missing reason(s): `a` and `d`"), "reasons"),
+        (rt("passed"), "result"),
+        (rt("ok", rc=1, passed=1), "summary or exit code"),
+        (rt("ok", rc=0, passed=0), "summary or exit code"),
+        (c("running 2 test(s)\n  test r0 ... ok\nresults: 1 passed, 0 failed\n"), "header"),
+        (rt("ok", rc=2, passed=1), "exited 2"),
+    ],
+)
+def test_run_tests_unrecognised_output_raises(cp: Completed, why: str) -> None:
+    with pytest.raises(ToolOutputError, match=why):
+        parse_run_tests(cp, ["r0"], RT_REASONS)

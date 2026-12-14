@@ -26,6 +26,7 @@ import yaml
 
 from authztools import __version__
 from authztools.ir.policy import Rule
+from authztools.lint.cedar.locate import policy_spans
 from authztools.toolchain import Decision, ProofStatus, Toolchain, ToolInfo
 
 SCHEMA_VERSION = "1.0.0"
@@ -134,7 +135,9 @@ class ReportBuilder:
             "evidence": evidence,
         }
         if "domain" in extra:
-            p["assurance"]["domain"] = extra.pop("domain")
+            domain = extra.pop("domain")
+            if domain is not None:
+                p["assurance"]["domain"] = domain
         p.update({k: v for k, v in extra.items() if v not in (None, [], "")})
         self.properties[pid] = p
 
@@ -145,6 +148,7 @@ class ReportBuilder:
         statement: str,
         status: str,
         target: str | None = None,
+        artifact: str | None = None,
         **validation: str,
     ) -> None:
         a: dict[str, Any] = {
@@ -155,6 +159,8 @@ class ReportBuilder:
         }
         if target:
             a["target"] = target
+        if artifact:
+            a["artifact"] = artifact
         self.assumptions[aid] = a
 
     def add_finding(self, rule_id: str, level: str, message: str, **extra: Any) -> None:
@@ -177,17 +183,15 @@ class ReportBuilder:
 
     def add_source_rules(self, rules: list[Rule], source: Path, agent_rules: set[str]) -> None:
         lines = source.read_text().splitlines()
+        spans = {s.key: s for s in policy_spans("\n".join(lines))}
         rel = _rel(source, self.bundle, self.base)
         for r in rules:
-            start = next((i for i, ln in enumerate(lines) if f'@id("{r.id}")' in ln), None)
+            span = spans.get(r.id)
             loc: dict[str, Any] = {"path": rel}
             text = ""
-            if start is not None:
-                end = start
-                while end < len(lines) - 1 and not lines[end].rstrip().endswith(";"):
-                    end += 1
-                loc |= {"start_line": start + 1, "end_line": end + 1}
-                text = " ".join(" ".join(lines[start : end + 1]).split())
+            if span is not None:
+                loc |= {"start_line": span.start_line, "end_line": span.end_line}
+                text = " ".join(" ".join(lines[span.start_line - 1 : span.end_line]).split())
             plane = "agent" if r.id in agent_rules else ("admin" if _admin(r) else "data")
             item: dict[str, Any] = {"id": r.id, "effect": r.effect, "plane": plane, "location": loc}
             if text:

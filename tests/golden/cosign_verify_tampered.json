@@ -1,0 +1,27 @@
+{
+  "case": "cosign_verify_tampered",
+  "calls": [
+    {
+      "argv": [
+        "<cosign>",
+        "verify-blob-attestation",
+        "--bundle",
+        "tests/fixtures/cosign/attestation.json",
+        "--type",
+        "https://github.com/kbrockhoff/authorization-aidlc-tools/attestation/authz-audit/v1",
+        "--key",
+        "tests/fixtures/cosign/fixture.pub",
+        "--insecure-ignore-tlog",
+        "tests/fixtures/cosign/tampered.json"
+      ],
+      "returncode": 1,
+      "stdout": "",
+      "stderr": "WARNING: Skipping tlog verification is an insecure practice that lacks transparency and auditability verification for the blob attestation.\nError: failed to verify signature: provided artifact digests do not match digests in statement\nerror during command execution: failed to verify signature: provided artifact digests do not match digests in statement\n",
+      "timed_out": false
+    }
+  ],
+  "result": {
+    "verified": false,
+    "message": "failed to verify signature: provided artifact digests do not match digests in statement"
+  }
+}

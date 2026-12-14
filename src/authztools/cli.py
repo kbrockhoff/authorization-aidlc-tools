@@ -7,7 +7,7 @@ import contextlib
 import json
 import sys
 from collections.abc import Sequence
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Any
 
@@ -22,8 +22,9 @@ EXIT_TOOLCHAIN = 3
 def _toolchain(args: argparse.Namespace) -> int:
     del args
     info = list(Toolchain.discover().info())
-    with contextlib.suppress(ToolNotFoundError):  # optional; a wrong version still fails
-        info += Toolchain.discover(["keto"]).info()
+    for optional in ("keto", "cosign"):
+        with contextlib.suppress(ToolNotFoundError):  # optional; a wrong version still fails
+            info += Toolchain.discover([optional]).info()
     print(json.dumps({"toolchain": [asdict(t) for t in info]}, indent=2))
     return 0
 
@@ -226,6 +227,33 @@ def _lint_dogwood(args: argparse.Namespace) -> int:
     return EXIT_UNSOUND if errors else 0
 
 
+def _rank(spec: str) -> tuple[str, tuple[int, int]]:
+    attr, _, rng = spec.partition("=")
+    lo, sep, hi = rng.partition("..")
+    try:
+        if not attr or not sep or int(lo) > int(hi):
+            raise ValueError
+        return attr, (int(lo), int(hi))
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"expected ATTR=LOW..HIGH, got {spec!r}") from None
+
+
+def _lint_cedar(args: argparse.Namespace) -> int:
+    from authztools.lint.cedar import LintConfig, lint  # noqa: PLC0415
+
+    tc = Toolchain.discover()
+    cfg = LintConfig(ranks=dict(args.rank or []), tool_group=args.tool_group)
+    errors = 0
+    for loc in lint(tc, args.schema, args.policies, args.entities, cfg):
+        f = loc.finding
+        where = f"{loc.path}:{loc.line}" if loc.line else str(loc.path)
+        subject = f" [{f.subject}]" if f.subject else ""
+        hole = f" (hole {f.hole_class})" if f.hole_class else ""
+        print(f"{where}: {f.severity} {f.code}{subject}: {f.message}{hole}")
+        errors += f.severity == "error"
+    return EXIT_UNSOUND if errors else 0
+
+
 def _lint_rebac(args: argparse.Namespace) -> int:
     from authztools.ir import rebac  # noqa: PLC0415
 
@@ -264,6 +292,47 @@ def _lint_agentcore_bounds(args: argparse.Namespace) -> int:
             print(f"{path}: error {f.code} [{f.rule}]: {f.message}")
         errors += len(findings)
     return EXIT_UNSOUND if errors else 0
+
+
+def _translate_lakeformation(args: argparse.Namespace) -> int:
+    from authztools.translate.lakeformation.config import LakeFormationError  # noqa: PLC0415
+    from authztools.translate.lakeformation.translator import AccountState, translate  # noqa: PLC0415
+
+    tc = Toolchain.discover()
+    try:
+        account = AccountState.load(args.account_state.read_text()) if args.account_state else None
+        t = translate(
+            tc, args.schema, args.policies, args.entities, args.config.read_text(),
+            account=account, prove=not args.no_proof,
+        )  # fmt: skip
+    except LakeFormationError as e:
+        print(f"authztools: Lake Formation translation refused: {e}", file=sys.stderr)
+        return EXIT_REFUSED
+    t.write(args.out)
+    print(f"wrote {args.out}: {len(t.grants)} tag-expression grants, {len(t.filters)} data cells filters")
+    if t.i6 is not None and t.i6.value == "proved":
+        print("  deploy with terraform/main.tf.json or cloudformation/lakeformation.template.json,")
+        print("  then run revoke-iam-allowed-principals.sh once (IaC cannot revoke existing grants)")
+    else:
+        print("  no Terraform, CloudFormation or revoke script: they are written only for a proved plan")
+    for r in t.report:
+        if r["status"] != "translated":
+            print(f"  {r['status']} {r['rule']}: {r['via']}")
+    for g in t.gaps:
+        print(f"  completeness gap (fail closed): {g}")
+    if t.i6 is not None:
+        print(f"  I6 (LF model + bindings => source): {t.i6.value}")
+        for f in t.i6_failing:
+            print(f"    {f}")
+        c = t.completeness or {}
+        print(
+            f"  completeness over the snapshot: {c.get('requests')} requests, "
+            f"{len(c.get('source_allows_lf_denies', []))} gaps, "
+            f"{len(c.get('lf_allows_source_denies', []))} LF allows the source denies"
+        )
+        if t.i6.value != "proved":
+            return EXIT_UNSOUND
+    return 0
 
 
 def _translate_agentcore(args: argparse.Namespace) -> int:
@@ -379,8 +448,11 @@ def _report(args: argparse.Namespace) -> int:
 
     try:
         cfg = load_config(args.config)
+        if args.signing_key:
+            cfg = replace(cfg, signing=replace(cfg.signing, key=args.signing_key))
+        names = [*CORE, "cosign"] if args.profile == "release" else list(CORE)
         r = generate(
-            Toolchain.discover(),
+            Toolchain.discover(names),
             cfg,
             args.out,
             profile=args.profile,
@@ -396,7 +468,26 @@ def _report(args: argparse.Namespace) -> int:
     )
     for x in v["reasons"]:
         print(f"  {x['code']}: {x['ref']}" + (f" ({x['detail']})" if x.get("detail") else ""))
+    if args.profile == "release":
+        print(f"  signed: {args.out / 'report.intoto.jsonl'}")
     return 0 if v["status"] == "pass" else EXIT_UNSOUND
+
+
+def _verify_attestation(args: argparse.Namespace) -> int:
+    from authztools.report.attest import Signing, verify  # noqa: PLC0415
+
+    if not args.key and not (args.certificate_identity and args.certificate_oidc_issuer):
+        print(
+            "authztools: give --key, or --certificate-identity and --certificate-oidc-issuer", file=sys.stderr
+        )
+        return EXIT_REFUSED
+    signing = Signing(args.key, args.certificate_identity, args.certificate_oidc_issuer)
+    problems = verify(Toolchain.discover(["cosign"]), args.bundle, signing)
+    for p in problems:
+        print(f"  FAIL {p}")
+    print("attestation verified: signature, every subject digest, and the predicate" if not problems
+          else f"attestation NOT verified ({len(problems)} problem(s))")  # fmt: skip
+    return EXIT_UNSOUND if problems else 0
 
 
 def _add_source_args(p: argparse.ArgumentParser) -> None:
@@ -418,6 +509,21 @@ def build_parser() -> argparse.ArgumentParser:
     k.add_argument("--out", type=Path, required=True)
     k.add_argument("--no-proof", action="store_true", help="skip the SymCC I6 soundness proof")
     k.set_defaults(func=_translate_keto)
+    lf = trs.add_parser(
+        "lakeformation", help="AWS Lake Formation: LF-Tags, tag-expression grants, data cells filters"
+    )
+    _add_source_args(lf)
+    lf.add_argument(
+        "--config", type=Path, required=True, help="lakeformation.yaml: tags, permissions, row filter"
+    )
+    lf.add_argument("--out", type=Path, required=True, help="directory for lf-plan.json and the Cedar model")
+    lf.add_argument(
+        "--account-state",
+        type=Path,
+        help="account facts outside the plan (IAMAllowedPrincipals, S3 access) to include in the I6 proof",
+    )
+    lf.add_argument("--no-proof", action="store_true", help="skip the I6 proof and the completeness check")
+    lf.set_defaults(func=_translate_lakeformation)
     ag = trs.add_parser("agentcore", help="Amazon Bedrock AgentCore Policy (restricted Cedar)")
     ag.add_argument("--schema", type=Path, required=True)
     ag.add_argument("--policies", type=Path, required=True)
@@ -438,11 +544,8 @@ def build_parser() -> argparse.ArgumentParser:
     v.add_argument("--bundle", type=Path, help="evidence bundle directory for counterexamples")
     v.add_argument("--json", type=Path, help="write the results as JSON")
     v.set_defaults(func=_verify)
-    rp = sub.add_parser("report", help="verify, translate and write the audit report bundle")
-    rp.add_argument("--config", type=Path, required=True, help="authztools.yaml")
-    rp.add_argument("--out", type=Path, required=True, help="bundle directory")
-    rp.add_argument("--profile", choices=["dev", "release"], default="dev", help="release signs the report")
-    rp.set_defaults(func=_report)
+    _add_report_parsers(sub)
+    _add_temporal_parsers(sub)
     ex = sub.add_parser("explain", help="replay a counterexample from an audit evidence bundle")
     ex.add_argument("--bundle", type=Path, required=True, help="report bundle directory")
     ex.add_argument("--counterexample", required=True, metavar="ID")
@@ -451,9 +554,98 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def _temporal_prove(args: argparse.Namespace) -> int:
+    from authztools.verify import bounded, unbounded  # noqa: PLC0415
+
+    tc = Toolchain.discover()
+    try:
+        cfg = bounded.load_config(args.properties)
+        rules = bounded.load(args.policies)
+    except bounded.BoundedError as e:
+        print(f"authztools: outside the bounded-trace profile: {e}", file=sys.stderr)
+        return EXIT_REFUSED
+    k = args.k or cfg.k
+    failed = 0
+    for p in cfg.properties:
+        try:
+            r = unbounded.check_property(
+                tc,
+                rules,
+                p,
+                k,
+                cfg.replay,
+                timeout_ms=args.timeout * 1000,
+                proved_text=args.policies.read_text(),
+            )
+        except bounded.BoundedError as e:
+            print(f"authztools: {e}", file=sys.stderr)
+            return EXIT_REFUSED
+        scope = "every trace" if r.scope == "unbounded" else f"every trace of at most {r.k} events"
+        line = f"{p.id}: {r.status} for {scope} ({r.seconds:.2f}s)"
+        if r.status == "refuted":
+            if cfg.replay is not None:
+                line += {
+                    True: "; confirmed by dogwood replay",
+                    False: "; NOT confirmed by replay (abstraction only)",
+                    None: "; NOT confirmed: the replay policy is not these policies with tags as attributes",
+                }[r.confirmed]
+            for e in r.trace:
+                verdict = "" if e.allowed is None else (" ALLOW" if e.allowed else " deny")
+                line += f"\n    @{e.time} {e.action} {e.kind} {e.fields or ''}{verdict}"
+        print(line)
+        failed += r.status != "proved"
+    print("assumptions: one session per trace; non-decreasing time; Cedar conditions over-approximated")
+    return EXIT_UNSOUND if failed else 0
+
+
+def _add_temporal_parsers(sub: Any) -> None:
+    tp = sub.add_parser("temporal", help="Dogwood temporal properties")
+    tps = tp.add_subparsers(dest="temporal_command", required=True)
+    tpp = tps.add_parser(
+        "prove", help="prove rate, budget and prerequisite properties for traces up to k events"
+    )
+    tpp.add_argument("--policies", type=Path, required=True, help="Cedar + Dogwood policies (.dw)")
+    tpp.add_argument("--properties", type=Path, required=True, help="bounded.yaml: k, properties, replay")
+    tpp.add_argument("--k", type=int, help="trace length bound (default: the file's k)")
+    tpp.add_argument("--timeout", type=int, default=110, help="solver seconds per property (all its queries)")
+    tpp.set_defaults(func=_temporal_prove)
+
+
+def _add_report_parsers(sub: Any) -> None:
+    rp = sub.add_parser("report", help="verify, translate and write the audit report bundle")
+    rp.add_argument("--config", type=Path, required=True, help="authztools.yaml")
+    rp.add_argument("--out", type=Path, required=True, help="bundle directory")
+    rp.add_argument(
+        "--profile", choices=["dev", "release"], default="dev", help="release signs the report with cosign"
+    )
+    rp.add_argument(
+        "--signing-key", help="release: cosign key file or KMS URI (default: signing.key, else keyless)"
+    )
+    rp.set_defaults(func=_report)
+    at = sub.add_parser("attestation", help="the signed attestation of an audit report bundle")
+    ats = at.add_subparsers(dest="attestation_command", required=True)
+    av = ats.add_parser("verify", help="check report.intoto.jsonl: signature, subject digests, predicate")
+    av.add_argument("--bundle", type=Path, required=True, help="report bundle directory")
+    av.add_argument("--key", help="public key file or KMS URI (key-signed reports)")
+    av.add_argument("--certificate-identity", help="expected signer identity (keyless reports)")
+    av.add_argument("--certificate-oidc-issuer", help="expected OIDC issuer (keyless reports)")
+    av.set_defaults(func=_verify_attestation)
+
+
 def _add_lint_parsers(sub: Any) -> None:
     li = sub.add_parser("lint", help="lint policy sources")
     lis = li.add_subparsers(dest="lint_target", required=True)
+    lc = lis.add_parser("cedar", help="Cedar source policies: the analyzable fragment and structural rules")
+    lc.add_argument("--schema", type=Path, required=True)
+    lc.add_argument("--policies", type=Path, required=True)
+    lc.add_argument(
+        "--entities", type=Path, help="Cedar entities JSON: also lint rank attributes in the data"
+    )
+    lc.add_argument(
+        "--rank", type=_rank, action="append", metavar="ATTR=LOW..HIGH", help="a rank attribute (repeatable)"
+    )
+    lc.add_argument("--tool-group", help="the action group whose members are agent tools")
+    lc.set_defaults(func=_lint_cedar)
     ld = lis.add_parser("dogwood", help="the restricted Dogwood temporal profile (.dw)")
     ld.add_argument("files", type=Path, nargs="+")
     ld.add_argument("-v", "--verbose", action="store_true", help="also print info findings")

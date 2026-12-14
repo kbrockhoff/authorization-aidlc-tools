@@ -68,7 +68,11 @@ def test_reference_report_is_schema_valid_and_has_the_example_structure(
         "I7",
         "R1",
         "I6.aws-agentcore",
+        "I6.aws-lf",
         "I6.gcp-agent-gateway",
+        "TP.TP-RATE",
+        "TP.TP-BUDGET",
+        "TP.TP-PREREQ",
     }
     # The same verdict as the design example: Google soundness is exhaustive, proof is required.
     assert r["verdict"] == EXAMPLE["verdict"]
@@ -166,9 +170,10 @@ def test_compliance_status_for_the_example_mappings(
 
 @pytest.mark.toolchain
 def test_compliance_incomplete_when_evidence_did_not_run(bundle: tuple[dict[str, Any], Path]) -> None:
-    """With Google's requirement met, CC6.1 still lacks I6.aws-lf (no Lake Formation target yet)."""
+    """With every requirement met but the LF target not run, CC6.1 lacks I6.aws-lf."""
     r, _ = bundle
     patched = json.loads(json.dumps(r))
+    patched["properties"] = [p for p in patched["properties"] if p["id"] != "I6.aws-lf"]
     for p in patched["properties"]:
         p["meets_requirement"] = True
     c = compliance_status({"path": "soc2.yaml", "mapping": load_mapping(MAPPINGS / "soc2.yaml")}, patched)
@@ -196,6 +201,93 @@ def test_deterministic_apart_from_run_fields(toolchain: Toolchain, tmp_path: Pat
 
 
 @pytest.mark.toolchain
+def test_lakeformation_target(bundle: tuple[dict[str, Any], Path]) -> None:
+    r, out = bundle
+    i6 = next(p for p in r["properties"] if p["id"] == "I6.aws-lf")
+    assert (i6["result"], i6["assurance"]["level"], i6["meets_requirement"]) == ("holds", "proof", True)
+    assert len(i6["evidence"][0]["environments"]) == 6
+    t = next(t for t in r["targets"] if t["id"] == "aws-lf")
+    assert t["kind"] == "lakeformation" and t["completeness"] == {"requests_checked": 518, "gaps": []}
+    assert all((out / p).is_file() for p in t["plan"])
+    links = {x["rule"]: x for x in r["traceability"]["links"] if x["target"] == "aws-lf"}
+    assert links["P1.table"]["relation"] == "exact" and any(
+        "#grant-" in e for e in links["P1.table"]["elements"]
+    )
+    assert any("#dcf-orders__sales_analyst_us" in e for e in links["P1.table"]["elements"])
+    assert (links["P3"]["relation"], links["A1"]["relation"]) == ("narrowed", "not-applicable")
+    status = {a["id"]: a["validation"]["status"] for a in r["assumptions"]}
+    assert status["T-LF-ACCOUNT.aws-lf"] == "unvalidated"
+    grants = {p["principal"]: p["grants"] for p in r["effective_access"]["principals"]}
+    orders = next(g for g in grants['User::"sales_analyst_us"'] if g["resource"] == 'Table::"sales.orders"')
+    assert "aws-lf" in orders["enforced_on"]
+
+
+@pytest.mark.toolchain
+def test_lakeformation_account_state_fails_the_verdict(toolchain: Toolchain, tmp_path: Path) -> None:
+    text = (
+        (R / "authztools.yaml")
+        .read_text()
+        .replace(
+            "{kind: lakeformation, config: lakeformation.yaml}",
+            "{kind: lakeformation, config: lakeformation.yaml, account_state: defects/Y1/account.yaml}",
+        )
+    )
+    cfg = R / f".tmp-{tmp_path.name}.yaml"
+    cfg.write_text(text + "effective_access: false\n")
+    try:
+        r = generate(toolchain, load_config(cfg), tmp_path / "out")
+    finally:
+        cfg.unlink()
+    i6 = next(p for p in r["properties"] if p["id"] == "I6.aws-lf")
+    assert i6["result"] == "violated" and i6["counterexamples"]
+    cx = i6["counterexamples"][0]["id"]
+    assert main(["explain", "--bundle", str(tmp_path / "out"), "--counterexample", cx]) == 0
+    (f,) = [f for f in r["findings"] if f["rule_id"] == "lakeformation/iam-allowed-principals"]
+    assert f["hole_class"] == "8a.1" and f["location"]["path"].endswith("defects/Y1/account.yaml")
+    assert f["location"]["start_line"] == 3
+    reasons = r["verdict"]["reasons"]
+    assert {"code": "property-violated", "ref": "I6.aws-lf"} in reasons
+    assert {"code": "error-finding", "ref": f["id"]} in reasons
+
+
+def test_account_state_only_on_lakeformation_targets(tmp_path: Path) -> None:
+    cfg = tmp_path / "c.yaml"
+    cfg.write_text(
+        "schema: s\npolicies: p\nentities: e\ninvariants: i\n"
+        "targets:\n  g: {kind: google, config: g.yaml, account_state: a.yaml}\n"
+    )
+    with pytest.raises(ReportError, match="account_state applies to lakeformation"):
+        load_config(cfg)
+
+
+@pytest.mark.toolchain
+def test_lint_backs_the_encoding_assumptions(bundle: tuple[dict[str, Any], Path]) -> None:
+    r, _ = bundle
+    status = {a["id"]: a["validation"]["status"] for a in r["assumptions"]}
+    assert status["T-RANK"] == status["T-OPENSET"] == "validated"
+    assert "'crm'" in next(a["statement"] for a in r["assumptions"] if a["id"] == "T-OPENSET")
+
+
+@pytest.mark.toolchain
+def test_lint_finding_is_located_and_fails_the_verdict(toolchain: Toolchain, tmp_path: Path) -> None:
+    cfg = _config(tmp_path, "effective_access: false\n", policies="defects/X3/policies.cedar")
+    try:
+        r = generate(toolchain, load_config(cfg), tmp_path / "out")
+    finally:
+        cfg.unlink()
+    (l3,) = [f for f in r["findings"] if f["rule_id"] == "L3"]
+    assert l3["level"] == "error" and l3["hole_class"] == "8b.2" and l3["message"].startswith("X3: ")
+    assert l3["location"]["path"].endswith("defects/X3/policies.cedar")
+    assert l3["location"]["start_line"] == 160
+    assert {"code": "error-finding", "ref": l3["id"]} in r["verdict"]["reasons"]
+    openset = next(a for a in r["assumptions"] if a["id"] == "T-OPENSET")
+    assert openset["validation"]["status"] == "unvalidated"
+    sarif = json.loads((tmp_path / "out" / "findings.sarif").read_text())
+    (res,) = [x for x in sarif["runs"][0]["results"] if x["ruleId"] == "L3"]
+    assert res["locations"][0]["physicalLocation"]["region"] == {"startLine": 160, "endLine": 162}
+
+
+@pytest.mark.toolchain
 def test_violated_property_carries_a_replayable_counterexample(toolchain: Toolchain, tmp_path: Path) -> None:
     cfg = _config(tmp_path, "effective_access: false\n", policies="defects/X7/policies.cedar")
     try:
@@ -210,20 +302,24 @@ def test_violated_property_carries_a_replayable_counterexample(toolchain: Toolch
     assert main(["explain", "--bundle", str(tmp_path / "out"), "--counterexample", cx]) == 0
 
 
-def test_release_profile_refuses_until_signing_exists(tmp_path: Path) -> None:
-    with pytest.raises(ReportError, match="authztools-hxb"):
-        generate(None, load_config(R / "authztools.yaml"), tmp_path, profile="release")  # type: ignore[arg-type]  # pyright: ignore[reportArgumentType]
-
-
 @pytest.mark.toolchain
-def test_cli(toolchain: Toolchain, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    del toolchain
+def test_cli(
+    cosign_toolchain: Toolchain,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    del cosign_toolchain
+    for v in ("SIGSTORE_ID_TOKEN", "ACTIONS_ID_TOKEN_REQUEST_URL"):
+        monkeypatch.delenv(v, raising=False)
     cfg = _config(tmp_path, "effective_access: false\n")
     try:
         assert main(["report", "--config", str(cfg), "--out", str(tmp_path / "out")]) == EXIT_UNSOUND
         assert "verdict FAIL" in capsys.readouterr().out
+        # release without a key needs a CI OIDC identity for keyless signing: refused locally
         assert main(
             ["report", "--config", str(cfg), "--out", str(tmp_path / "rel"), "--profile", "release"]
         ) == (EXIT_REFUSED)
+        assert "keyless signing needs a CI OIDC identity" in capsys.readouterr().err
     finally:
         cfg.unlink()

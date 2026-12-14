@@ -1,0 +1,4 @@
+# Seeded target defect Y2 (hole class 8a.3): data_engineer has s3:GetObject
+# on the registered location of database hr, which bypasses Lake Formation.
+s3_access:
+  data_engineer: [hr]

@@ -214,7 +214,7 @@ lower them.
 | hole-class (live configuration checks) | exhaustive | Over the live state read in this run |
 | live-differential (Keto) | exhaustive | Every request in the relationship snapshot |
 | expected-decisions | tested | Regression only; never enough on its own to claim "no holes" |
-| trace-property (Dogwood) | tested | Intent §5: trace properties are tested in the MVP |
+| trace-property (Dogwood) | tested | Intent §5: trace properties are tested in the MVP. Rate, budget and prerequisite properties now reach `proof` through the window-aggregate abstraction (authztools-oe9); set `temporal.required_assurance: proof` to require it |
 
 ### 5.4 Waivers
 

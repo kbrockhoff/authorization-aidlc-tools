@@ -2,7 +2,7 @@
 # Install the pinned external toolchain (ADR-0003) into a project-local
 # directory. No sudo, nothing outside the target directory.
 #
-#   tools/install-toolchain [--prefix DIR] [--only cedar|cvc5|dogwood|keto]
+#   tools/install-toolchain [--prefix DIR] [--only cedar|cvc5|dogwood|keto|cosign]
 #
 # Default prefix: <repo>/.tools. Binaries land in <prefix>/bin. The adapter
 # (authztools.toolchain) finds them there, or via AUTHZTOOLS_TOOLCHAIN_DIR,
@@ -17,6 +17,7 @@ CEDAR_FEATURES=analyze,experimental
 CVC5_VERSION=1.3.1
 DOGWOOD_VERSION=1.2.1
 KETO_VERSION=26.2.0
+COSIGN_VERSION=3.1.6
 
 # sha256 of the cvc5 release archives we accept (from the GitHub release
 # asset digests for cvc5-1.3.1; macOS-arm64 also matches the spike's download).
@@ -38,6 +39,17 @@ keto_sha256() {
     macOS_sqlite_64bit) echo 0f8a2a7159a71e70e83839b3b35a33aa99e779b7468a42aedaf0d0701383b00a ;;
     linux_sqlite_64bit) echo 37aaa6248eccb337503d618978520b18df4cad979e175134a1b017c291457ad0 ;;
     linux_sqlite_arm64) echo 407b5397838f0e5321015d34befdd554d3f32a98c1376afa8a0d76e615be8bfb ;;
+    *) echo "" ;;
+  esac
+}
+
+# sha256 of the cosign release binaries (GitHub release asset digests, v3.1.6).
+cosign_sha256() {
+  case "$1" in
+    darwin-arm64) echo 0ce6045c42e9f21427b3a8b70d54b130ca35cdd88a38358cc303fc6fec7366ba ;;
+    darwin-amd64) echo a91eebd5824c1d40a2f3fb730a65f470ec0acf99e5c63dc7b79c322eeb9b5549 ;;
+    linux-amd64) echo 318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6 ;;
+    linux-arm64) echo bbb2ebc765f483cf9fac42da8763dddc2b55b350ee12ea0c44a520a6d6d52334 ;;
     *) echo "" ;;
   esac
 }
@@ -83,6 +95,18 @@ keto_platform() {
     Linux/x86_64) echo linux_sqlite_64bit ;;
     Linux/aarch64|Linux/arm64) echo linux_sqlite_arm64 ;;
     *) echo "unsupported platform for keto: $os/$arch" >&2; return 1 ;;
+  esac
+}
+
+cosign_platform() {
+  local os arch
+  os="$(uname -s)"; arch="$(uname -m)"
+  case "$os/$arch" in
+    Darwin/arm64) echo darwin-arm64 ;;
+    Darwin/x86_64) echo darwin-amd64 ;;
+    Linux/x86_64) echo linux-amd64 ;;
+    Linux/aarch64|Linux/arm64) echo linux-arm64 ;;
+    *) echo "unsupported platform for cosign: $os/$arch" >&2; return 1 ;;
   esac
 }
 
@@ -163,12 +187,37 @@ if want keto; then
   fi
 fi
 
+if want cosign; then
+  if [ -x "$PREFIX/bin/cosign" ] && "$PREFIX/bin/cosign" version 2>/dev/null | grep -q "v$COSIGN_VERSION"; then
+    echo "cosign $COSIGN_VERSION already installed"
+  else
+    plat="$(cosign_platform)"
+    url="https://github.com/sigstore/cosign/releases/download/v$COSIGN_VERSION/cosign-$plat"
+    dl="$PREFIX/dl-cosign"
+    rm -rf "$dl"; mkdir -p "$dl"
+    echo "downloading $url"
+    curl -sSLfo "$dl/cosign" "$url"
+    got="$(sha256_of "$dl/cosign")"
+    expected="$(cosign_sha256 "$plat")"
+    if [ -z "$expected" ] || [ "$got" != "$expected" ]; then
+      echo "cosign digest mismatch or unpinned platform: got $got, expected ${expected:-<none>}" >&2
+      exit 1
+    fi
+    cp "$dl/cosign" "$PREFIX/bin/cosign"
+    chmod +x "$PREFIX/bin/cosign"
+    rm -rf "$dl"
+  fi
+fi
+
 echo
 for b in cedar cvc5 dogwood; do
   if [ -x "$PREFIX/bin/$b" ]; then
     printf '%-8s %s\n' "$b" "$("$PREFIX/bin/$b" --version 2>&1 | head -1)"
   fi
 done
+if [ -x "$PREFIX/bin/cosign" ]; then
+  printf '%-8s %s\n' cosign "$("$PREFIX/bin/cosign" version 2>&1 | grep GitVersion | head -1)"
+fi
 if [ -x "$PREFIX/bin/keto" ]; then
   printf '%-8s %s\n' keto "$("$PREFIX/bin/keto" version 2>&1 | grep -i version | head -1)"
 fi

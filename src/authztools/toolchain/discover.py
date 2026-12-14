@@ -61,8 +61,14 @@ def sha256_file(path: Path) -> str:
 def check_tool(pin: Pin, path: Path, runner: Runner, timeout: float = 30.0) -> ToolInfo:
     """Refuse a binary whose version or build features differ from the pin."""
     r = runner([str(path), *pin.version_args], timeout=timeout)
-    first = (r.stdout.strip().splitlines() or [""])[0].strip()
-    m = pin.version_re.match(first)
+    lines = [ln.strip() for ln in r.stdout.strip().splitlines()] or [""]
+    first = lines[0]
+    if pin.any_line:
+        hits = [m for ln in lines if (m := pin.version_re.match(ln))]
+        m = hits[0] if len(hits) == 1 else None
+        first = next((ln for ln in lines if pin.version_re.match(ln)), first)
+    else:
+        m = pin.version_re.match(first)
     if r.returncode != 0 or not m:
         raise ToolVersionError(
             f"{pin.name} at {path}: unrecognised `{' '.join(pin.version_args)}` output {first!r}"

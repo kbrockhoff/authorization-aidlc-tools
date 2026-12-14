@@ -16,8 +16,12 @@ Regenerate after a deliberate pin upgrade, then review the diff:
 
 from __future__ import annotations
 
+import hashlib
 import json
+import os
 import re
+import shutil
+import tempfile
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, is_dataclass
 from enum import Enum
@@ -25,6 +29,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from authztools.toolchain import Completed, Runner, Toolchain, ToolchainError
+from authztools.toolchain.cosign import decode_statement
 
 REPO = Path(__file__).resolve().parent.parent
 GOLDEN_DIR = REPO / "tests" / "golden"
@@ -39,6 +44,47 @@ READ_TABLE = ("User", 'Action::"read"', "Table")
 DROP_TABLE = ("User", 'Action::"drop"', "Table")
 
 Case = Callable[[Toolchain], Any]
+
+COSIGN = Path("tests/fixtures/cosign")
+AUDIT_TYPE = "https://github.com/kbrockhoff/authorization-aidlc-tools/attestation/authz-audit/v1"
+
+
+def _attest_offline(tc: Toolchain) -> Any:
+    """Sign a fixed statement with a throwaway key; the signature varies, the statement does not."""
+    statement = {
+        "_type": "https://in-toto.io/Statement/v1",
+        "subject": [
+            {"name": n, "digest": {"sha256": hashlib.sha256((COSIGN / n).read_bytes()).hexdigest()}}
+            for n in ("report.json", "plan.txt")
+        ],
+        "predicateType": AUDIT_TYPE,
+        "predicate": {"report": "fixture"},
+    }
+    d = Path(tempfile.mkdtemp(prefix="authztools-"))
+    old = os.environ.get("COSIGN_PASSWORD")
+    os.environ["COSIGN_PASSWORD"] = ""
+    try:
+        key, _ = tc.cosign.generate_key_pair(d / "golden")
+        b = tc.cosign.attest_blob(statement, key=str(key))
+        return {
+            "mediaType": b["mediaType"],
+            "statement": decode_statement(b),
+            "tlog_entries": b["verificationMaterial"].get("tlogEntries", []),
+        }
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+        if old is None:
+            os.environ.pop("COSIGN_PASSWORD", None)
+        else:
+            os.environ["COSIGN_PASSWORD"] = old
+
+
+def _verify(blob: str, **kw: Any) -> Case:
+    kw.setdefault("key", str(COSIGN / "fixture.pub"))
+    kw.setdefault("ignore_tlog", True)
+    pt = kw.pop("predicate_type", AUDIT_TYPE)
+    return lambda tc: tc.cosign.verify_blob_attestation(COSIGN / blob, COSIGN / "attestation.json", pt, **kw)
+
 
 CASES: dict[str, Case] = {
     # --- symcc: one case per query kind, both verdicts where cheap
@@ -127,6 +173,17 @@ CASES: dict[str, Case] = {
         'Table::"sales.orders"',
         schema=SCHEMA,
     ),
+    # --- run-tests (batch authorize): allow with reasons, deny, and evaluation errors
+    "authorize_batch_reference": lambda tc: tc.cedar.authorize_batch(
+        POLICIES,
+        ENTITIES,
+        [
+            ('User::"sales_analyst_us"', 'Action::"read"', 'Table::"sales.orders"'),
+            ('User::"sales_analyst_us"', 'Action::"read"', 'Table::"finance.ledger"'),
+            ('User::"sales_contractor"', 'Action::"read"', 'Table::"sales.customers"'),
+            ('User::"nobody"', 'Action::"read"', 'Table::"sales.orders"'),
+        ],
+    ),
     # --- tpe
     "tpe_unknown_principal": lambda tc: tc.cedar.tpe(
         SCHEMA, POLICIES, ENTITIES, "User", 'Action::"read"', "Table", resource_eid="sales.customers"
@@ -158,6 +215,26 @@ CASES: dict[str, Case] = {
     "translate_policy_I1": lambda tc: tc.cedar.translate_policy(REF / "I1_pii.cedar"),
     "translate_policy_syntax_error": lambda tc: tc.cedar.translate_policy(SYM / "syntax_error.cedar"),
     "translate_schema_reference": lambda tc: tc.cedar.translate_schema(SCHEMA),
+    # --- cosign (attestation of the audit report)
+    "cosign_signing_config_offline": lambda tc: tc.cosign.signing_config_offline(),
+    "cosign_attest_offline": _attest_offline,
+    "cosign_verify_report_ok": _verify("report.json"),
+    "cosign_verify_plan_ok": _verify("plan.txt"),
+    "cosign_verify_tampered": _verify("tampered.json"),
+    "cosign_verify_wrong_type": _verify("report.json", predicate_type="https://example.com/other/v1"),
+    # --- cvc5 (bounded-trace encodings) and dogwood replay
+    "cvc5_check_sat": lambda tc: tc.cvc5.check(
+        "(set-logic ALL)\n(declare-const x Int)\n(declare-const b Bool)\n(assert (and b (< x (- 3))))"
+    ),
+    "cvc5_check_unsat": lambda tc: tc.cvc5.check(
+        "(set-logic ALL)\n(declare-const x Int)\n(assert (and (< x 0) (> x 0)))"
+    ),
+    "cvc5_check_parse_error": lambda tc: tc.cvc5.check("(set-logic ALL)\n(assert (= 1 (undeclared)))"),
+    "dogwood_replay_t2_rate": lambda tc: tc.dogwood.replay(
+        Path("tests/fixtures/dogwood/replay/policies.dw"),
+        Path("tests/fixtures/dogwood/replay/schema.cedarschema"),
+        Path("tests/fixtures/dogwood/replay/t2_rate.log"),
+    ),
     # --- dogwood
     "dogwood_check_parse_ok": lambda tc: tc.dogwood.check_parse(REF / "policies.dw"),
     "dogwood_check_parse_syntax_error": lambda tc: tc.dogwood.check_parse(SYM / "syntax_error.dw"),
@@ -168,8 +245,8 @@ CASES: dict[str, Case] = {
 }
 
 # Placeholders used for the tool paths in recorded argv.
-FAKE_TOOLS = {"cedar": "<cedar>", "cvc5": "<cvc5>", "dogwood": "<dogwood>"}
-_TMP_CONTEXT = re.compile(r"^.*/authztools-[^/]+/context\.json$")
+FAKE_TOOLS = {"cedar": "<cedar>", "cvc5": "<cvc5>", "dogwood": "<dogwood>", "cosign": "<cosign>"}
+_TMP_FILE = re.compile(r"^.*/authztools-[^/]+/(?P<name>[\w.]+)$")
 _DROP_KEYS = {"seconds"}  # wall-clock, not part of the format
 
 
@@ -196,7 +273,7 @@ def run_case(case: Case, tc: Toolchain) -> Any:
 
 def normalize_argv(argv: Sequence[str], tool_paths: dict[str, str]) -> list[str]:
     rev = {v: f"<{k}>" for k, v in tool_paths.items()}
-    return ["<tmp>/context.json" if _TMP_CONTEXT.match(a) else rev.get(a, a) for a in argv]
+    return [f"<tmp>/{m['name']}" if (m := _TMP_FILE.match(a)) else rev.get(a, a) for a in argv]
 
 
 class RecordingRunner:

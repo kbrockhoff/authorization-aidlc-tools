@@ -35,7 +35,10 @@ from typing import Any, cast
 import yaml
 
 from authztools.ir.policy import read_policies
-from authztools.report import render
+from authztools.lint.cedar import LintConfig
+from authztools.lint.cedar import lint as lint_cedar
+from authztools.report import attest, render
+from authztools.report.attest import Signing
 from authztools.report.build import (
     RESULT,
     ReportBuilder,
@@ -50,7 +53,11 @@ from authztools.translate.agentcore.translator import tools as agentcore_tools
 from authztools.translate.agentcore.translator import translate as translate_agentcore
 from authztools.translate.google.translator import GooglePlan, uap_allows
 from authztools.translate.google.translator import translate as translate_google
-from authztools.verify import evidence
+from authztools.translate.lakeformation.emit import PATHS as LF_PATHS
+from authztools.translate.lakeformation.translator import MODEL_AND_BINDINGS, AccountState, LakeFormationPlan
+from authztools.translate.lakeformation.translator import translate as translate_lakeformation
+from authztools.verify import bounded, evidence, unbounded
+from authztools.verify.counterexample import Replay, record
 from authztools.verify.hygiene import hygiene
 from authztools.verify.invariants import load as load_invariants
 from authztools.verify.invariants import verify
@@ -68,6 +75,16 @@ class TargetSpec:
     kind: str
     config: Path
     required_assurance: str = "proof"
+    account_state: Path | None = None  # lakeformation: account facts outside the plan
+
+
+@dataclass(frozen=True)
+class TemporalSpec:
+    """Dogwood trace properties (`temporal:`): policies, a bounded.yaml, the required assurance."""
+
+    policies: Path
+    properties: Path
+    required_assurance: str = "tested"  # design §5.3 default for trace-property
 
 
 @dataclass(frozen=True)
@@ -82,6 +99,9 @@ class ReportConfig:
     targets: tuple[TargetSpec, ...] = ()
     acknowledged: frozenset[str] = frozenset()
     compliance: Path | None = None
+    temporal: TemporalSpec | None = None
+    lint: LintConfig = field(default_factory=LintConfig)
+    signing: Signing = field(default_factory=Signing)
     extra: dict[str, Any] = field(default_factory=dict[str, Any])
 
 
@@ -97,12 +117,18 @@ def load_config(path: Path) -> ReportConfig:
     targets: list[TargetSpec] = []
     for tid, spec in cast("dict[str, dict[str, Any]]", d.get("targets") or {}).items():
         kind = str(spec.get("kind"))
-        if kind not in ("agentcore", "google"):
+        if kind not in ("agentcore", "google", "lakeformation"):
             raise ReportError(
-                f"target {tid}: kind must be agentcore or google (keto runs on its own ReBAC source)"
+                f"target {tid}: kind must be agentcore, google or lakeformation "
+                "(keto runs on its own ReBAC source)"
             )
+        if "account_state" in spec and kind != "lakeformation":
+            raise ReportError(f"target {tid}: account_state applies to lakeformation targets only")
+        acct = base / str(spec["account_state"]) if spec.get("account_state") else None
         targets.append(
-            TargetSpec(tid, kind, base / str(spec["config"]), str(spec.get("required_assurance", "proof")))
+            TargetSpec(
+                tid, kind, base / str(spec["config"]), str(spec.get("required_assurance", "proof")), acct
+            )
         )
     return ReportConfig(
         path=path,
@@ -115,7 +141,48 @@ def load_config(path: Path) -> ReportConfig:
         targets=tuple(targets),
         acknowledged=frozenset(str(x) for x in cast("list[object]", d.get("acknowledged", []))),
         compliance=(base / str(d["compliance"])) if d.get("compliance") else None,
+        lint=_lint_config(path, cast("dict[str, Any]", d.get("lint") or {}), targets),
+        signing=_signing(base, cast("dict[str, Any]", d.get("signing") or {})),
+        temporal=_temporal_spec(base, cast("dict[str, Any] | None", d.get("temporal"))),
     )
+
+
+def _temporal_spec(base: Path, d: dict[str, Any] | None) -> TemporalSpec | None:
+    if d is None:
+        return None
+    return TemporalSpec(
+        base / str(d["policies"]), base / str(d["properties"]), str(d.get("required_assurance", "tested"))
+    )
+
+
+def _signing(base: Path, d: dict[str, Any]) -> Signing:
+    """`signing: {key: FILE-or-KMS-URI}` or, keyless, `{identity: ..., issuer: ...}` for verification."""
+    key = d.get("key")
+    if key is not None and "://" not in str(key):
+        key = str(base / str(key))  # a key file, relative to the config; KMS URIs pass through
+    return Signing(
+        key=None if key is None else str(key),
+        identity=None if d.get("identity") is None else str(d["identity"]),
+        issuer=None if d.get("issuer") is None else str(d["issuer"]),
+    )
+
+
+def _lint_config(path: Path, d: dict[str, Any], targets: list[TargetSpec]) -> LintConfig:
+    """`lint: {ranks: {attr: [lo, hi]}, tool_group: G}`. The tool group
+    defaults to the AgentCore target's `tool_group`."""
+    ranks: dict[str, tuple[int, int]] = {}
+    for attr, rng in cast("dict[str, Any]", d.get("ranks") or {}).items():
+        r = cast("list[Any]", rng) if isinstance(rng, list) else []
+        if len(r) != 2 or not all(isinstance(x, int) and not isinstance(x, bool) for x in r) or r[0] > r[1]:
+            raise ReportError(f"{path}: lint.ranks.{attr} must be [low, high] integers")
+        ranks[str(attr)] = (int(r[0]), int(r[1]))
+    group = d.get("tool_group")
+    if group is None:
+        for t in targets:
+            if t.kind == "agentcore":
+                group = cast("dict[str, Any]", yaml.safe_load(t.config.read_text()) or {}).get("tool_group")
+                break
+    return LintConfig(ranks=ranks, tool_group=None if group is None else str(group))
 
 
 def _now() -> str:
@@ -134,10 +201,13 @@ def _copy_inputs(b: ReportBuilder, out: Path) -> None:
 def generate(
     tc: Toolchain, cfg: ReportConfig, out: Path, *, profile: str = "dev", command: list[str] | None = None
 ) -> dict[str, Any]:
+    if profile not in ("dev", "release"):
+        raise ReportError(f"unknown profile {profile!r}")
     if profile == "release":
-        raise ReportError(
-            "the release profile signs the report, which is not implemented yet (authztools-hxb)"
-        )
+        try:
+            attest.check_can_sign(cfg.signing)
+        except attest.AttestationError as e:
+            raise ReportError(str(e)) from e
     out.mkdir(parents=True, exist_ok=True)
     b = ReportBuilder(
         base=Path.cwd(),
@@ -146,21 +216,24 @@ def generate(
         profile=profile,
         started_at=_now(),
     )
-    b.add_toolchain(tc.info())
+    b.add_toolchain(t for t in tc.info() if t.name != "cosign")  # cosign signs the report; it is not evidence
     b.add_input(cfg.policies, "source-policy")
     b.add_input(cfg.schema, "source-schema")
     b.add_input(cfg.entities, "entity-snapshot")
     b.add_input(cfg.invariants, "invariants")
     _base_assumptions(b)
+    _lint(tc, b, cfg)
     _verify(tc, b, cfg, out)
+    if cfg.temporal is not None:
+        _temporal(tc, b, cfg.temporal, out)
     if cfg.hygiene:
         _hygiene(tc, b, cfg)
     schema_json = tc.cedar.translate_schema(cfg.schema)
     rules = read_policies(tc.cedar.translate_policy(cfg.policies))
-    ac, gp = _targets(tc, b, cfg, out, rules, schema_json)
+    ac, gp, lf = _targets(tc, b, cfg, out, rules, schema_json)
     if cfg.effective_access:
         b.effective = effective_access(
-            tc, schema_json, cfg.policies, cfg.entities, _enforced_on(cfg, ac, gp), b.base
+            tc, schema_json, cfg.policies, cfg.entities, _enforced_on(cfg, ac, gp, lf), b.base
         )
     else:
         b.effective = {"basis": "not computed (effective_access: false)", "principals": []}
@@ -174,6 +247,13 @@ def generate(
     (out / "report.md").write_text(render.markdown(report))
     (out / "report.html").write_text(render.html_report(report))
     (out / "findings.sarif").write_text(json.dumps(render.sarif(report), indent=2, ensure_ascii=False) + "\n")
+    if profile == "release":  # the release profile signs; dev never does (design §9)
+        try:
+            attest.sign(tc, report, out, cfg.signing)
+        except attest.AttestationError as e:
+            raise ReportError(str(e)) from e
+    else:
+        (out / attest.ATTESTATION).unlink(missing_ok=True)  # never leave a stale signature behind
     return report
 
 
@@ -194,6 +274,163 @@ def _base_assumptions(b: ReportBuilder) -> None:
         "partially-validated",
         method="counterexamples re-evaluated with cedar authorize",
     )
+
+
+def _lint(tc: Toolchain, b: ReportBuilder, cfg: ReportConfig) -> None:
+    roles = {cfg.policies: "source-policy", cfg.schema: "source-schema", cfg.entities: "entity-snapshot"}
+    failed: set[str] = set()
+    for loc in lint_cedar(tc, cfg.schema, cfg.policies, cfg.entities, cfg.lint):
+        f = loc.finding
+        if f.severity == "error":
+            failed.add(f.code)
+        where: dict[str, Any] = {"path": b.add_input(loc.path, roles[loc.path])}
+        if loc.line is not None:
+            where["start_line"] = loc.line
+        if loc.end_line is not None:
+            where["end_line"] = loc.end_line
+        subject = f"{f.subject}: " if f.subject else ""
+        b.add_finding(f.code, f.severity, subject + f.message, location=where, hole_class=f.hole_class)
+    if cfg.lint.ranks:
+        attrs = ", ".join(f"{a} {lo}..{hi}" for a, (lo, hi) in sorted(cfg.lint.ranks.items()))
+        b.add_assumption(
+            "T-RANK",
+            "encoding",
+            f"Rank attributes ({attrs}) stay in range, enforced by lint L2/L4; "
+            "proofs quantify over all Long values.",
+            "unvalidated" if failed & {"L0", "L2", "L4"} else "validated",
+            method="lint L2/L4 on every run",
+        )
+    if cfg.lint.tool_group:
+        b.add_assumption(
+            "T-OPENSET",
+            "encoding",
+            f"Invariants over the tool group {cfg.lint.tool_group!r} cover tools added later through "
+            "sentinel tool actions, together with lint L3 (permits name tools literally).",
+            "unvalidated" if failed & {"L0", "L3"} else "validated",
+            method="lint L3 on every run",
+        )
+
+
+def _temporal(tc: Toolchain, b: ReportBuilder, spec: TemporalSpec, out: Path) -> None:
+    """Dogwood trace properties: unbounded proof (window abstraction), else bounded with replay."""
+    b.add_input(spec.policies, "source-temporal-policy")
+    b.add_input(spec.properties, "invariants")
+    try:
+        tcfg = bounded.load_config(spec.properties)
+        rules = bounded.load(spec.policies)
+    except bounded.BoundedError as e:
+        raise ReportError(f"temporal: outside the bounded-trace profile: {e}") from e
+    if tcfg.replay is not None:
+        b.add_input(tcfg.replay.policies, "source-temporal-policy")
+    b.add_assumption(
+        "T-DW-SESSION",
+        "temporal",
+        "Temporal history is one session: AgentCore scopes it to a caller-chosen session id, so a new "
+        "session starts with empty history (DW-SESSION-1); trace properties hold per session",
+        "validated",
+        method="dogwood replay trace t2_rate_new_session",
+    )
+    b.add_assumption(
+        "T-DW-TIME",
+        "temporal",
+        "Event timestamps within a session never decrease (dogwood replay accepts decreasing ones)",
+        "unvalidated",
+    )
+    b.add_assumption(
+        "T-DW-SEM",
+        "language-semantics",
+        "The trace encoding matches Dogwood's reference evaluator: inclusive windows, per-event timepoints, "
+        "denied requests counted",
+        "partially-validated",
+        method="agreement with dogwood replay on the spike traces and seeded random boundary traces (tests)",
+    )
+    for p in tcfg.properties:
+        try:
+            r = unbounded.check_property(
+                tc, rules, p, tcfg.k, tcfg.replay, proved_text=spec.policies.read_text()
+            )
+        except bounded.BoundedError as e:
+            raise ReportError(f"temporal property {p.id}: {e}") from e
+        cxs: list[dict[str, Any]] = []
+        result = {"proved": "holds", "refuted": "violated"}.get(r.status, "unknown")
+        if r.status == "refuted" and not r.confirmed:
+            result = "unknown"  # a refutation of the abstraction only is not a counterexample
+        if r.status == "refuted" and r.confirmed and tcfg.replay is not None:
+            cxs.append(_trace_counterexample(b, out, p, r, tcfg.replay, rules))
+        level, domain = ("proof", None) if r.scope == "unbounded" else ("tested", {
+            "description": f"every session trace of at most {r.k} events, decided symbolically",
+            "size": r.k,
+        })  # fmt: skip
+        method = "window-aggregate abstraction" if r.scope == "unbounded" else f"bounded encoding, k = {r.k}"
+        b.add_property(
+            f"TP.{p.id}",
+            f"{p.kind} property {p.id} of {p.action}",
+            "trace-property",
+            result,
+            level,
+            spec.required_assurance,
+            ["T-DW-SESSION", "T-DW-TIME", "T-DW-SEM", "T-SOLVER"],
+            [{"method": "smt-encoding", "engine": f"authztools {method} + cvc5", "queries": r.queries,
+              "solver_seconds": round(r.seconds, 3)}],
+            domain=domain,
+            counterexamples=cxs or None,
+            statement=_trace_statement(p, r),
+            shortfall_reason=None if level == "proof" else
+            "The window abstraction could not decide this property; the result covers bounded traces only.",
+        )  # fmt: skip
+        if result == "violated":
+            msg = f"{p.id} is violated (confirmed by dogwood replay)"
+            b.add_finding("verify/trace-property-violated", "error", msg, property=f"TP.{p.id}")
+
+
+def _trace_statement(p: bounded.Property, r: unbounded.TraceResult) -> str:
+    scope = (
+        "every session trace" if r.scope == "unbounded" else f"every session trace of at most {r.k} events"
+    )
+    what = {
+        "rate": f"at most {p.max} allowed requests in any {p.window} s",
+        "budget": f"allowed {p.field} totals at most {p.max} in any {p.window} s",
+        "prerequisite": f"each allowed request follows a {(p.requires or ('', ''))[1]} of "
+        f"{(p.requires or ('', ''))[0]} within {p.window} s",
+    }[p.kind]
+    note = "" if r.status != "refuted" or r.confirmed else " Refuted in the abstraction only (not confirmed)."
+    return f"{what}; checked for {scope}.{note}"
+
+
+def _trace_counterexample(
+    b: ReportBuilder,
+    out: Path,
+    p: bounded.Property,
+    r: unbounded.TraceResult,
+    setup: bounded.ReplaySetup,
+    rules: list[Any],
+) -> dict[str, Any]:
+    cx_id = safe_id(f"cx-TP.{p.id}-1")
+    log = out / "evidence" / "counterexamples" / f"{cx_id}.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    fields = bounded.action_fields(rules, [p])
+    log.write_text(bounded.to_log(r.trace, setup, fields))
+    b.add_proof_artifact(cx_id, "replay-trace", log, f"TP.{p.id}")
+    reqs = [e for e in r.trace if e.kind == "request"]
+    last = reqs[-1] if reqs else r.trace[-1]
+    rel = log.relative_to(out).as_posix()
+    return {
+        "id": cx_id,
+        "kind": "wrongly-allowed",
+        "request": {
+            "principal": setup.uid("principal"),
+            "action": last.action,
+            "resource": setup.uid("resource"),
+        },
+        "history": [
+            {"timestamp": e.time, "event": line}
+            for e, line in zip(r.trace, bounded.to_log(r.trace, setup, fields).splitlines(), strict=True)
+        ],
+        "expected": "deny",
+        "actual": "allow",
+        "reproduce": f"dogwood replay --policy-schema {setup.schema} --trace {rel} {setup.policies}",
+        "artifact": cx_id,
+    }
 
 
 def _verify(tc: Toolchain, b: ReportBuilder, cfg: ReportConfig, out: Path) -> None:
@@ -266,13 +503,23 @@ def _targets(
     out: Path,
     rules: list[Any],
     schema_json: dict[str, Any],
-) -> tuple[AgentCoreTranslation | None, GooglePlan | None]:
+) -> tuple[AgentCoreTranslation | None, GooglePlan | None, LakeFormationPlan | None]:
     agent_rules: set[str] = set()
     ac: AgentCoreTranslation | None = None
     gp: GooglePlan | None = None
+    lf: LakeFormationPlan | None = None
     for t in cfg.targets:
         b.add_input(t.config, "platform-model", target=t.id)
-        if t.kind == "agentcore":
+        if t.kind == "lakeformation":
+            acct = None
+            if t.account_state is not None:
+                b.add_input(t.account_state, "platform-model", target=t.id)
+                acct = AccountState.load(t.account_state.read_text())
+            lf = translate_lakeformation(
+                tc, cfg.schema, cfg.policies, cfg.entities, t.config.read_text(), account=acct
+            )
+            _lakeformation(b, t, lf, cfg, out, rules)
+        elif t.kind == "agentcore":
             ac = translate_agentcore(tc, cfg.schema, cfg.policies, t.config.read_text())
             _agentcore(b, t, ac, cfg, out, rules, schema_json)
             agent_rules |= set(ac.agent_tools)
@@ -281,15 +528,20 @@ def _targets(
             _google(b, t, gp, cfg, out, rules)
             agent_rules |= {e["rule"] for e in gp.report}
     b.add_source_rules(rules, cfg.policies, agent_rules)
-    return ac, gp
+    return ac, gp, lf
 
 
-def _enforced_on(cfg: ReportConfig, ac: AgentCoreTranslation | None, gp: GooglePlan | None) -> Any:
-    """Which targets would allow a principal's granted actions (empty for the data plane today)."""
+def _enforced_on(
+    cfg: ReportConfig, ac: AgentCoreTranslation | None, gp: GooglePlan | None, lf: LakeFormationPlan | None
+) -> Any:
+    """Which targets would allow a principal's granted actions."""
 
     def on(principal: str, resource: str, rtype: str, actions: list[str]) -> list[str]:
-        del resource, rtype
         out: list[str] = []
+        if lf is not None:
+            pid, rid = (json.loads(u.split("::", 1)[1]) for u in (principal, resource))
+            if any((pid, a, rtype, rid) in lf.allowed for a in actions):
+                out.append(next(t.id for t in cfg.targets if t.kind == "lakeformation"))
         if ac is not None and any(a in r.tools for r in ac.rules if r.effect == "permit" for a in actions):
             out.append(next(t.id for t in cfg.targets if t.kind == "agentcore"))
         if gp is not None:
@@ -520,6 +772,169 @@ def _google(
             b.link(rule.id, t.id, "narrowed", [], "no role class whose every member is allowed")
         else:
             b.link(rule.id, t.id, "exact", elements, str(e.get("via", ""))[:200] or None)
+
+
+def _lakeformation(
+    b: ReportBuilder, t: TargetSpec, lf: LakeFormationPlan, cfg: ReportConfig, out: Path, rules: list[Any]
+) -> None:
+    plan_dir = out / "plans" / t.id
+    lf.write(plan_dir)
+    plan = b.add_input(plan_dir / "lf-plan.json", "target-plan", target=t.id, derived_from=[cfg.policies])
+    model = b.add_input(plan_dir / "lf_model.cedar", "target-plan", target=t.id, derived_from=[cfg.policies])
+    binds = b.add_input(
+        plan_dir / "lf_bindings.cedar", "target-plan", target=t.id, derived_from=[cfg.entities]
+    )
+    emitted = [
+        b.add_input(plan_dir / rel, "target-plan", target=t.id, derived_from=[cfg.policies])
+        for rel in LF_PATHS
+        if (plan_dir / rel).is_file()  # written only for a proved plan
+    ]
+    b.add_proof_artifact(f"pa-{t.id}-lf-model", "derived-policy", plan_dir / "lf_model.cedar", f"I6.{t.id}")
+    b.add_proof_artifact(
+        f"pa-{t.id}-lf-bindings", "derived-policy", plan_dir / "lf_bindings.cedar", f"I6.{t.id}"
+    )
+    pid = f"I6.{t.id}"
+    acct_id = f"T-LF-ACCOUNT.{t.id}"
+    cxs: list[dict[str, Any]] = []
+    for n, (env, m) in enumerate(lf.i6_counterexamples, start=1):
+        rec = record(f"cx-{pid}-{n}", m)
+        replay = Replay("implies", env, cfg.schema, (plan_dir / MODEL_AND_BINDINGS, cfg.policies))
+        b.add_proof_artifact(rec["id"], "counterexample", evidence.write(out, rec, replay), pid)
+        cxs.append(rec)
+    b.add_property(
+        pid,
+        "Lake Formation plan allows no more than the source (all attribute values, under bindings)",
+        "translation-soundness",
+        RESULT[lf.i6] if lf.i6 else "not-run",
+        "proof",
+        t.required_assurance,
+        ["T-CEDAR", "T-SOLVER", f"T-LF.{t.id}", f"T-LFBIND.{t.id}", acct_id],
+        [
+            {
+                "method": "symcc",
+                "engine": ENGINE,
+                "queries": len(lf.i6_envs),
+                "solver_seconds": round(lf.i6_seconds, 3),
+                "environments": [f"{p} x {a} x {r}" for p, a, r in lf.i6_envs],
+                "artifacts": [f"pa-{t.id}-lf-model", f"pa-{t.id}-lf-bindings"],
+            }
+        ],
+        target=t.id,
+        counterexamples=cxs or None,
+        statement="For every principal, table/column/row, action and attribute value: "
+        "LF model + bindings allows => the source allows."
+        + (f" Failing: {'; '.join(lf.i6_failing)}" if lf.i6_failing else ""),
+    )
+    b.add_assumption(
+        f"T-LF.{t.id}",
+        "platform-model",
+        "Lake Formation semantics: grants combine as a union, LF-Tags inherit database -> table -> "
+        "column, a full-table grant covers every row, a data cells filter only its rows and columns",
+        "unvalidated",
+        target=t.id,
+        artifact=model,
+        method="integration tests against a real account (planned)",
+    )
+    b.add_assumption(
+        f"T-LFBIND.{t.id}",
+        "data-binding",
+        "The named roles and catalog resources have exactly the attributes of the entity snapshot",
+        "unvalidated",
+        target=t.id,
+        artifact=binds,
+    )
+    acct = lf.account
+    if t.account_state is None:
+        b.add_assumption(
+            acct_id,
+            "platform-model",
+            "No IAMAllowedPrincipals grant and no IAM S3 access to registered locations (8a.1, 8a.3)",
+            "unvalidated",
+            target=t.id,
+        )
+    else:
+        b.add_assumption(
+            acct_id,
+            "platform-model",
+            "The account state lists every IAMAllowedPrincipals grant and IAM S3 access to registered "
+            "locations; they are part of the proved model",
+            "partially-validated",
+            target=t.id,
+            method="declared account state (no live discovery yet)",
+        )
+        text = t.account_state.read_text()
+        where = b.add_input(t.account_state, "platform-model", target=t.id)
+        for db in acct.iam_allowed_principals:
+            b.add_finding(
+                "lakeformation/iam-allowed-principals",
+                "error",
+                f"IAMAllowedPrincipals is still granted on database {db}: every IAM principal with "
+                "Glue and S3 access bypasses the LF plan",
+                hole_class="8a.1",
+                target=t.id,
+                property=pid,
+                location=_loc(where, text, "iam_allowed_principals"),
+            )
+        for p, dbs in acct.s3_access.items():
+            for db in dbs:
+                b.add_finding(
+                    "lakeformation/s3-bypass",
+                    "error",
+                    f"{p} can read the registered S3 location of database {db} directly, bypassing LF",
+                    hole_class="8a.3",
+                    target=t.id,
+                    property=pid,
+                    location=_loc(where, text, p),
+                )
+    for g in lf.gaps:
+        b.add_finding("lakeformation/completeness-gap", "note", f"fail closed: {g}", target=t.id)
+    comp = lf.completeness or {}
+    untrans = [
+        {
+            "rule": e["rule"],
+            "reasons": ["platform-limit"],
+            "handling": "omitted-permit",
+            "detail": e["via"],
+            "acknowledged": _ack(cfg, e["rule"]),
+        }
+        for e in lf.report
+        if e["status"] == "untranslatable"
+    ]
+    b.targets[t.id] = {
+        "id": t.id,
+        "kind": "lakeformation",
+        "plan": [plan, model, binds, *emitted],
+        "soundness": pid,
+        "completeness": {
+            "requests_checked": int(comp.get("requests", 0)),
+            "gaps": list(comp.get("source_allows_lf_denies", [])),
+        },
+        "untranslatable": untrans,
+        "drift": {"status": "not-checked"},
+    }
+    grants = {n: g for n, g in enumerate(lf.grants, start=1)}
+    by_rule = {e["rule"]: e for e in lf.report}
+    for rule in rules:
+        e = by_rule.get(rule.id)
+        if e is None:
+            b.link(rule.id, t.id, "not-applicable", [])
+            continue
+        elements = [f"{plan}#grant-{n}" for n, g in grants.items() if rule.id in g.source_rules]
+        elements += [f"{plan}#dcf-{f.name}" for f in lf.filters if rule.id in f.source_rules]
+        if e["status"] == "untranslatable":
+            b.link(rule.id, t.id, "untranslatable", [])
+        elif rule.effect == "forbid":
+            b.link(rule.id, t.id, "narrowed", [], str(e["via"]))
+        else:
+            b.link(rule.id, t.id, "exact", elements, None if elements else str(e["via"]))
+
+
+def _loc(path: str, text: str, needle: str) -> dict[str, Any]:
+    """The first non-comment line of a YAML file that mentions `needle`."""
+    for n, line in enumerate(text.splitlines(), start=1):
+        if needle in line and not line.lstrip().startswith("#"):
+            return {"path": path, "start_line": n}
+    return {"path": path}
 
 
 def sha(path: Path) -> str:

@@ -15,14 +15,14 @@ import json
 import os
 import sys
 
-from authztools.toolchain import Toolchain, subprocess_runner
+from authztools.toolchain import CORE, Toolchain, subprocess_runner
 from authztools.toolchain._json import as_object
 from golden_cases import CASES, GOLDEN_DIR, REPO, RecordingRunner, golden_path, run_case
 
 
 def main(names: list[str]) -> int:
     os.chdir(REPO)
-    tc0 = Toolchain.discover()
+    tc0 = Toolchain.discover([*CORE, "cosign"])
     paths = {t.name: t.path for t in tc0.info()}
     GOLDEN_DIR.mkdir(parents=True, exist_ok=True)
     for name in names or list(CASES):

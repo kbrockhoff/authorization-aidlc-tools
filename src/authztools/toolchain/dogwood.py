@@ -9,7 +9,7 @@ from typing import Any, cast
 from authztools.toolchain._json import as_object, as_str_list
 from authztools.toolchain.cedar import parse_diagnostics
 from authztools.toolchain.errors import InputRejectedError, ToolOutputError
-from authztools.toolchain.results import DogwoodParseResult, LowerResult
+from authztools.toolchain.results import DogwoodParseResult, LowerResult, ReplayVerdict
 from authztools.toolchain.runner import Completed, Runner
 
 _LOWER_KEYS = {
@@ -95,6 +95,43 @@ def parse_lower(c: Completed) -> LowerResult:
     )
 
 
+def parse_replay(c: Completed) -> tuple[ReplayVerdict, ...]:
+    if c.timed_out:
+        raise ToolOutputError("dogwood replay timed out")
+    if c.returncode != 0:
+        diags = parse_diagnostics(c.stderr, c.stdout)
+        cls = InputRejectedError if diags else ToolOutputError
+        raise cls(
+            f"dogwood replay exited {c.returncode}: " + "; ".join(diags[0].flatten() if diags else []), diags
+        )
+    try:
+        d: Any = json.loads(c.stdout)
+    except json.JSONDecodeError as e:
+        raise ToolOutputError(f"dogwood replay printed invalid JSON: {e}") from e
+    obj = as_object(d)
+    if obj is None or set(obj) != {"verdicts"} or not isinstance(obj["verdicts"], list):
+        raise ToolOutputError("dogwood replay JSON is not {verdicts: [...]}")
+    out: list[ReplayVerdict] = []
+    for raw in cast("list[object]", obj["verdicts"]):
+        v = as_object(raw)
+        keys = {"index", "timestamp", "verdict", "determining_rules", "errors"}
+        if v is None or set(v) != keys or v["verdict"] not in ("allow", "deny"):
+            raise ToolOutputError(f"unrecognised dogwood replay verdict {raw!r:.200}")
+        rules = cast("list[object]", v["determining_rules"])
+        if not all(isinstance(r, int) for r in rules) or not isinstance(v["index"], int):
+            raise ToolOutputError(f"unrecognised dogwood replay verdict {raw!r:.200}")
+        out.append(
+            ReplayVerdict(
+                int(v["index"]), int(v["timestamp"]), str(v["verdict"]),
+                tuple(int(cast("int", r)) for r in rules),
+                tuple(str(e) for e in cast("list[object]", v["errors"])),
+            )
+        )  # fmt: skip
+    if [v.index for v in out] != list(range(len(out))):
+        raise ToolOutputError("dogwood replay verdict indices are not 0..n-1")
+    return tuple(out)
+
+
 class DogwoodCli:
     def __init__(self, dogwood: Path, runner: Runner, timeout: float) -> None:
         self._dogwood = str(dogwood)
@@ -106,6 +143,15 @@ class DogwoodCli:
 
     def check_parse(self, policies: Path) -> DogwoodParseResult:
         return parse_check_parse(self._call("check-parse", "--format", "json", str(policies)))
+
+    def replay(self, policies: Path, policy_schema: Path, trace: Path) -> tuple[ReplayVerdict, ...]:
+        """Decisions of the reference evaluator for every request event of a `.log` trace."""
+        return parse_replay(
+            self._call(
+                "replay", "--format", "json", "--policy-schema", str(policy_schema), "--trace", str(trace),
+                str(policies),
+            )
+        )  # fmt: skip
 
     def lower(self, policies: Path, policy_schema: Path) -> LowerResult:
         """Lower Cedar+Dogwood to Cedar policies plus the augmented schema."""

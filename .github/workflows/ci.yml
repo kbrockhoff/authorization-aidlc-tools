@@ -19,6 +19,9 @@ jobs:
     env:
       # Live golden and acceptance tests must run, not skip.
       AUTHZTOOLS_REQUIRE_TOOLCHAIN: "1"
+      # The emitted Terraform and CloudFormation are validated, not skipped.
+      AUTHZTOOLS_REQUIRE_IAC: "1"
+      TF_PLUGIN_CACHE_DIR: ${{ github.workspace }}/.tools/terraform-plugins
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -33,10 +36,13 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .tools
-          key: toolchain-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/install-toolchain') }}
+          key: toolchain-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/install-toolchain', 'tools/install-iac') }}
 
       - name: Install pinned toolchain
         run: tools/install-toolchain
+
+      - name: Install pinned IaC validators (terraform; cfn-lint comes with uv sync)
+        run: tools/install-iac && mkdir -p "$TF_PLUGIN_CACHE_DIR"
 
       - name: Sync
         run: uv sync --locked
@@ -59,3 +65,55 @@ jobs:
 
       - name: Toolchain versions
         run: uv run authztools toolchain
+
+  # Keyless signing of an audit report (design §9; authztools-hxb): the
+  # release profile signs with this workflow's OIDC identity through
+  # Sigstore (Fulcio certificate, Rekor transparency log entry), and the
+  # attestation is verified against exactly that identity. Main only: the
+  # signature and the reference report it covers go to the public Rekor log.
+  attest:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+
+      - name: Cache pinned toolchain
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .tools
+          key: toolchain-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/install-toolchain', 'tools/install-iac') }}
+
+      - name: Install pinned toolchain
+        run: tools/install-toolchain
+
+      - name: Sync
+        run: uv sync --locked
+
+      # The reference policy's report fails its verdict on purpose (the Google
+      # target's assurance shortfall), so exit 1 is expected; the bundle is
+      # still written and signed. Any other exit code fails the job.
+      - name: Signed reference report (release profile, keyless)
+        run: >-
+          uv run authztools report --profile release
+          --config tests/fixtures/reference/authztools.yaml --out audit
+          || test $? -eq 1
+
+      - name: Verify the attestation against this workflow's identity
+        run: >-
+          uv run authztools attestation verify --bundle audit
+          --certificate-identity "https://github.com/${{ github.workflow_ref }}"
+          --certificate-oidc-issuer https://token.actions.githubusercontent.com
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed-reference-audit
+          path: audit/

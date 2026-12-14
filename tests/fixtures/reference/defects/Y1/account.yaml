@@ -1,0 +1,3 @@
+# Seeded target defect Y1 (hole class 8a.1): the IAMAllowedPrincipals
+# default ("use only IAM access control") is still on for database sales.
+iam_allowed_principals: [sales]

@@ -1,0 +1,27 @@
+{
+  "case": "cosign_signing_config_offline",
+  "calls": [
+    {
+      "argv": [
+        "<cosign>",
+        "signing-config",
+        "create",
+        "--no-default-fulcio",
+        "--no-default-rekor",
+        "--no-default-tsa",
+        "--no-default-oidc",
+        "--out",
+        "/dev/stdout"
+      ],
+      "returncode": 0,
+      "stdout": "{\"mediaType\":\"application/vnd.dev.sigstore.signingconfig.v0.2+json\",\"rekorTlogConfig\":{},\"tsaConfig\":{}}",
+      "stderr": "",
+      "timed_out": false
+    }
+  ],
+  "result": {
+    "mediaType": "application/vnd.dev.sigstore.signingconfig.v0.2+json",
+    "rekorTlogConfig": {},
+    "tsaConfig": {}
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "case": "cosign_verify_plan_ok",
+  "calls": [
+    {
+      "argv": [
+        "<cosign>",
+        "verify-blob-attestation",
+        "--bundle",
+        "tests/fixtures/cosign/attestation.json",
+        "--type",
+        "https://github.com/kbrockhoff/authorization-aidlc-tools/attestation/authz-audit/v1",
+        "--key",
+        "tests/fixtures/cosign/fixture.pub",
+        "--insecure-ignore-tlog",
+        "tests/fixtures/cosign/plan.txt"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": "WARNING: Skipping tlog verification is an insecure practice that lacks transparency and auditability verification for the blob attestation.\nVerified OK\n",
+      "timed_out": false
+    }
+  ],
+  "result": {
+    "verified": true,
+    "message": ""
+  }
+}

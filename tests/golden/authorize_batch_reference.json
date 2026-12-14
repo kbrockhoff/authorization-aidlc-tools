@@ -1,0 +1,65 @@
+{
+  "case": "authorize_batch_reference",
+  "calls": [
+    {
+      "argv": [
+        "<cedar>",
+        "translate-policy",
+        "--direction",
+        "cedar-to-json",
+        "-p",
+        "tests/fixtures/reference/policies.cedar",
+        "-f",
+        "json"
+      ],
+      "returncode": 0,
+      "stdout": "{\"templates\":{},\"staticPolicies\":{\"P1.table\":{\"effect\":\"permit\",\"principal\":{\"op\":\"All\"},\"action\":{\"op\":\"in\",\"entities\":[{\"type\":\"Action\",\"id\":\"read\"},{\"type\":\"Action\",\"id\":\"describe\"}]},\"resource\":{\"op\":\"is\",\"entity_type\":\"Table\"},\"conditions\":[{\"kind\":\"when\",\"body\":{\"&&\":{\"left\":{\"contains\":{\"left\":{\".\":{\"left\":{\"Var\":\"principal\"},\"attr\":\"domains\"}},\"right\":{\".\":{\"left\":{\".\":{\"left\":{\"Var\":\"resource\"},\"attr\":\"database\"}},\"attr\":\"domain\"}}}},\"right\":{\"<=\":{\"left\":{\".\":{\"left\":{\"Var\":\"resource\"},\"attr\":\"classification\"}},\"right\":{\".\":{\"left\":{\"Var\":\"principal\"},\"attr\":\"clearance\"}}}}}}}],\"annotations\":{\"id\":\"P1.table\"}},\"P1.column\":{\"effect\":\"permit\",\"principal\":{\"op\":\"All\"},\"action\":{\"op\":\"in\",\"entities\":[{\"type\":\"Action\",\"id\":\"read\"},{\"type\":\"Action\",\"id\":\"describe\"}]},\"resource\":{\"op\":\"is\",\"entity_type\":\"Column\"},\"conditions\":[{\"kind\":\"when\",\"body\":{\"&&\":{\"left\":{\"contains\":{\"left\":{\".\":{\"left\":{\"Var\":\"principal\"},\"attr\":\"domains\"}},\"right\":{\".\":{\"left\":{\".\":{\"left\":{\".\":{\"left\":{\"Var\":\"resource\"},\"attr\":\"table\"}},\"attr\":\"database\"}},\"attr\":\"domain\"}}}},\"right\":{\"<=\":{\"left\":{\".\":{\"left\":{\".\":{\"left\":{\"Var\":\"resource\"},\"attr\":\"table\"}},\"attr\":\"classification\"}},\"right\":{\".\":{\"left\":{\"Var\":\"principal\"},\"attr\":\"clearance\"}}}}}}}],\"annotations\":{\"id\":\"P1.column\"}},\"P1.row\":{\"effect\":\"permit\",\"principal\":{\"op\":\"All\"},\"action\":{\"op\":\"==\",\"entity\":{\"type\":\"Action\",\"id\":\"read\"}},\"resource\":{\"op\":\"is\",\"entity_type\":\"Row\"},\"conditions\":[{\"kind\":\"when\",\"body\":{\"&&\":{\"left\":{\"contains\":{\"left\":{\".\":{\"left\":{\"Var\":\"principal\"},\"attr\":\"domains\"}},\"right\":{\".\":{\"left\":{\".\":{\"left\":{\".\":{\"left\":{\"Var\":\"resource\"},\"attr\":\"table\"}},\"attr\":\"database\"}},\"attr\":\"domain\"}}}},\"right\":{\"<=\":{\"left\":{\".\":{\"left\":{\".\":{\"left\":{\"Var\":\"resource\"},\"attr\":\"table\"}},\"attr\":\"classification\"}},\"right\":{\".\":{\"left\":{\"Var\":\"principal\"},\"attr\":\"clearance\"}}}}}}}],\"annotations\":{\"id\":\"P1.row\"}},\"P2.table\":{\"effect\":\"permit\",\"principal\":{\"op\":\"All\"},\"action\":{\"op\":\"in\",\"entities\":[{\"type\":\"Action\",\"id\":\"read\"},{\"type\":\"Action\",\"id\":\"describe\"}]},\"resource\":{\"op\":\"is\",\"entity_type\":\"Table\"},\"conditions\":[{\"kind\":\"when\",\"body\":{\"==\":{\"left\":{\".\":{\"left\":{\"Var\":\"resource\"},\"attr\":\"classification\"}},\"right\":{\"Value\":0}}}}],\"annotations\":{\"id\":\"P2.table\"}},\"P2.column\":{\"effect\":\"permit\",\"principal\":{\"op\":\"All\"},\"action\":{\"op\":\"in\",\"entities\":[{\"type\":\"Action\",\"id\":\"read\"},{\"type\":\"Action\",\"id\":\"describe\"}]},\"resource\":{\"op\":\"is\",\"entity_type\":\"Column\"},\"conditions\":[{\"kind\":\"when\",\"body\":{\"==\":{\"left\":{\".\":{\"left\":{\".\":{\"left\":{\"Var\":\"resource\"},\"attr\":\"table\"}},\"attr\":\"classification\"}},\"right\":{\"Value\":0}}}}],\"annotations\":{\"id\":\"P2.column\"}},\"P2.row\":{\"effect\":\"permit\",\"principal\":{\"op\":\"All\"},\"action\":{\"op\":\"==\",\"entity\":{\"type\":\"Action\",\"id\":\"read\"}},\"resource\":{\"op\":\"is\",\"entity_type\":\"Row\"},\"conditions\":[{\"kind\":\"when\",\"body\":{\"==\":{\"left\":{\".\":{\"left\":{\".\":{\"left\":{\"Var\":\"resource\"},\"attr\":\"table\"}},\"attr\":\"classification\"}},\"right\":{\"Value\":0}}}}],\"annotations\":{\"id\":\"P2.row\"}},\"P3\":{\"effect\":\"forbid\",\"principal\":{\"op\":\"All\"},\"action\":{\"op\":\"==\",\"entity\":{\"type\":\"Action\",\"id\":\"read\"}},\"resource\":{\"op\":\"is\",\"entity_type\":\"Column\"},\"conditions\":[{\"kind\":\"when\",\"body\":{\"&&\":{\"left\":{\".\":{\"left\":{\"Var\":\"resource\"},\"attr\":\"pii\"}},\"right\":{\"!\":{\"arg\":{\".\":{\"left\":{\"Var\":\"principal\"},\"attr\":\"pii_access\"}}}}}}}],\"annotations\":{\"id\":\"P3\"}},\"P4\":{\"effect\":\"forbid\",\"principal\":{\"op\":\"All\"},\"action\":{\"op\":\"==\",\"entity\":{\"type\":\"Action\",\"id\":\"read\"}},\"resource\":{\"op\":\"is\",\"entity_type\":\"Row\"},\"conditions\":[{\"kind\":\"when\",\"body\":{\"has\":{\"left\":{\".\":{\"left\":{\"Var\":\"resource\"},\"attr\":\"table\"}},\"attr\":\"row_region_column\"}}},{\"kind\":\"unless\",\"body\":{\"||\":{\"left\":{\"contains\":{\"left\":{\".\":{\"left\":{\"Var\":\"principal\"},\"attr\":\"regions\"}},\"right\":{\"Value\":{\"__entity\":{\"type\":\"Region\",\"id\":\"ALL\"}}}}},\"right\":{\"contains\":{\"left\":{\".\":{\"left\":{\"Var\":\"principal\"},\"attr\":\"regions\"}},\"right\":{\".\":{\"left\":{\"Var\":\"resource\"},\"attr\":\"region\"}}}}}}}],\"annotations\":{\"id\":\"P4\"}},\"P5\":{\"effect\":\"permit\",\"principal\":{\"op\":\"All\"},\"action\":{\"op\":\"==\",\"entity\":{\"type\":\"Action\",\"id\":\"write\"}},\"resource\":{\"op\":\"is\",\"entity_type\":\"Table\"},\"conditions\":[{\"kind\":\"when\",\"body\":{\"&&\":{\"left\":{\"&&\":{\"left\":{\".\":{\"left\":{\"Var\":\"principal\"},\"attr\":\"can_write\"}},\"right\":{\"contains\":{\"left\":{\".\":{\"left\":{\"Var\":\"principal\"},\"attr\":\"domains\"}},\"right\":{\".\":{\"left\":{\".\":{\"left\":{\"Var\":\"resource\"},\"attr\":\"database\"}},\"attr\":\"domain\"}}}}}},\"right\":{\"<=\":{\"left\":{\".\":{\"left\":{\"Var\":\"resource\"},\"attr\":\"classification\"}},\"right\":{\"Value\":1}}}}}}],\"annotations\":{\"id\":\"P5\"}},\"P6.table\":{\"effect\":\"forbid\",\"principal\":{\"op\":\"All\"},\"action\":{\"op\":\"All\"},\"resource\":{\"op\":\"is\",\"entity_type\":\"Table\"},\"conditions\":[{\"kind\":\"when\",\"body\":{\"&&\":{\"left\":{\"==\":{\"left\":{\".\":{\"left\":{\"Var\":\"principal\"},\"attr\":\"employment\"}},\"right\":{\"Value\":{\"__entity\":{\"type\":\"Employment\",\"id\":\"contractor\"}}}}},\"right\":{\">=\":{\"left\":{\".\":{\"left\":{\"Var\":\"resource\"},\"attr\":\"classification\"}},\"right\":{\"Value\":2}}}}}}],\"annotations\":{\"id\":\"P6.table\"}},\"P6.column\":{\"effect\":\"forbid\",\"principal\":{\"op\":\"All\"},\"action\":{\"op\":\"All\"},\"resource\":{\"op\":\"is\",\"entity_type\":\"Column\"},\"conditions\":[{\"kind\":\"when\",\"body\":{\"&&\":{\"left\":{\"==\":{\"left\":{\".\":{\"left\":{\"Var\":\"principal\"},\"attr\":\"employment\"}},\"right\":{\"Value\":{\"__entity\":{\"type\":\"Employment\",\"id\":\"contractor\"}}}}},\"right\":{\">=\":{\"left\":{\".\":{\"left\":{\".\":{\"left\":{\"Var\":\"resource\"},\"attr\":\"table\"}},\"attr\":\"classification\"}},\"right\":{\"Value\":2}}}}}}],\"annotations\":{\"id\":\"P6.column\"}},\"P6.row\":{\"effect\":\"forbid\",\"principal\":{\"op\":\"All\"},\"action\":{\"op\":\"All\"},\"resource\":{\"op\":\"is\",\"entity_type\":\"Row\"},\"conditions\":[{\"kind\":\"when\",\"body\":{\"&&\":{\"left\":{\"==\":{\"left\":{\".\":{\"left\":{\"Var\":\"principal\"},\"attr\":\"employment\"}},\"right\":{\"Value\":{\"__entity\":{\"type\":\"Employment\",\"id\":\"contractor\"}}}}},\"right\":{\">=\":{\"left\":{\".\":{\"left\":{\".\":{\"left\":{\"Var\":\"resource\"},\"attr\":\"table\"}},\"attr\":\"classification\"}},\"right\":{\"Value\":2}}}}}}],\"annotations\":{\"id\":\"P6.row\"}},\"P7\":{\"effect\":\"forbid\",\"principal\":{\"op\":\"is\",\"entity_type\":\"User\"},\"action\":{\"op\":\"in\",\"entity\":{\"type\":\"Action\",\"id\":\"admin\"}},\"resource\":{\"op\":\"All\"},\"conditions\":[],\"annotations\":{\"id\":\"P7\"}},\"A1\":{\"effect\":\"permit\",\"principal\":{\"op\":\"All\"},\"action\":{\"op\":\"==\",\"entity\":{\"type\":\"Action\",\"id\":\"crm___lookup_customer\"}},\"resource\":{\"op\":\"All\"},\"conditions\":[{\"kind\":\"when\",\"body\":{\"&&\":{\"left\":{\"&&\":{\"left\":{\"contains\":{\"left\":{\".\":{\"left\":{\"Var\":\"principal\"},\"attr\":\"domains\"}},\"right\":{\"Value\":{\"__entity\":{\"type\":\"Domain\",\"id\":\"sales\"}}}}},\"right\":{\">=\":{\"left\":{\".\":{\"left\":{\"Var\":\"principal\"},\"attr\":\"clearance\"}},\"right\":{\"Value\":2}}}}},\"right\":{\"!=\":{\"left\":{\".\":{\"left\":{\"Var\":\"principal\"},\"attr\":\"employment\"}},\"right\":{\"Value\":{\"__entity\":{\"type\":\"Employment\",\"id\":\"contractor\"}}}}}}}}],\"annotations\":{\"depends_on\":\"sales.customers:read\",\"id\":\"A1\"}},\"A2.sales\":{\"effect\":\"permit\",\"principal\":{\"op\":\"All\"},\"action\":{\"op\":\"==\",\"entity\":{\"type\":\"Action\",\"id\":\"crm___issue_refund\"}},\"resource\":{\"op\":\"All\"},\"conditions\":[{\"kind\":\"when\",\"body\":{\"&&\":{\"left\":{\"&&\":{\"left\":{\"&&\":{\"left\":{\"&&\":{\"left\":{\"contains\":{\"left\":{\"Set\":[{\"Value\":\"sales_analyst_us\"},{\"Value\":\"sales_analyst_eu\"}]},\"right\":{\".\":{\"left\":{\"Var\":\"principal\"},\"attr\":\"role\"}}}},\"right\":{\"==\":{\"left\":{\".\":{\"left\":{\"Var\":\"principal\"},\"attr\":\"employment\"}},\"right\":{\"Value\":{\"__entity\":{\"type\":\"Employment\",\"id\":\"employee\"}}}}}}},\"right\":{\"has\":{\"left\":{\".\":{\"left\":{\"Var\":\"context\"},\"attr\":\"input\"}},\"attr\":\"amount\"}}}},\"right\":{\"greaterThan\":[{\".\":{\"left\":{\".\":{\"left\":{\"Var\":\"context\"},\"attr\":\"input\"}},\"attr\":\"amount\"}},{\"decimal\":[{\"Value\":\"0.0\"}]}]}}},\"right\":{\"lessThanOrEqual\":[{\".\":{\"left\":{\".\":{\"left\":{\"Var\":\"context\"},\"attr\":\"input\"}},\"attr\":\"amount\"}},{\"decimal\":[{\"Value\":\"500.0\"}]}]}}}}],\"annotations\":{\"id\":\"A2.sales\"}},\"A2.finance\":{\"effect\":\"permit\",\"principal\":{\"op\":\"All\"},\"action\":{\"op\":\"==\",\"entity\":{\"type\":\"Action\",\"id\":\"crm___issue_refund\"}},\"resource\":{\"op\":\"All\"},\"conditions\":[{\"kind\":\"when\",\"body\":{\"&&\":{\"left\":{\"&&\":{\"left\":{\"&&\":{\"left\":{\"&&\":{\"left\":{\"==\":{\"left\":{\".\":{\"left\":{\"Var\":\"principal\"},\"attr\":\"role\"}},\"right\":{\"Value\":\"finance_analyst\"}}},\"right\":{\"==\":{\"left\":{\".\":{\"left\":{\"Var\":\"principal\"},\"attr\":\"employment\"}},\"right\":{\"Value\":{\"__entity\":{\"type\":\"Employment\",\"id\":\"employee\"}}}}}}},\"right\":{\"has\":{\"left\":{\".\":{\"left\":{\"Var\":\"context\"},\"attr\":\"input\"}},\"attr\":\"amount\"}}}},\"right\":{\"greaterThan\":[{\".\":{\"left\":{\".\":{\"left\":{\"Var\":\"context\"},\"attr\":\"input\"}},\"attr\":\"amount\"}},{\"decimal\":[{\"Value\":\"0.0\"}]}]}}},\"right\":{\"lessThanOrEqual\":[{\".\":{\"left\":{\".\":{\"left\":{\"Var\":\"context\"},\"attr\":\"input\"}},\"attr\":\"amount\"}},{\"decimal\":[{\"Value\":\"10000.0\"}]}]}}}}],\"annotations\":{\"id\":\"A2.finance\"}},\"A3\":{\"effect\":\"forbid\",\"principal\":{\"op\":\"All\"},\"action\":{\"op\":\"in\",\"entity\":{\"type\":\"Action\",\"id\":\"Destructive\"}},\"resource\":{\"op\":\"All\"},\"conditions\":[],\"annotations\":{\"id\":\"A3\"}},\"P6.agent\":{\"effect\":\"forbid\",\"principal\":{\"op\":\"All\"},\"action\":{\"op\":\"in\",\"entity\":{\"type\":\"Action\",\"id\":\"TouchesConfidential\"}},\"resource\":{\"op\":\"All\"},\"conditions\":[{\"kind\":\"when\",\"body\":{\"==\":{\"left\":{\".\":{\"left\":{\"Var\":\"principal\"},\"attr\":\"employment\"}},\"right\":{\"Value\":{\"__entity\":{\"type\":\"Employment\",\"id\":\"contractor\"}}}}}}],\"annotations\":{\"id\":\"P6.agent\"}}},\"templateLinks\":[]}\n",
+      "stderr": "",
+      "timed_out": false
+    },
+    {
+      "argv": [
+        "<cedar>",
+        "run-tests",
+        "-p",
+        "tests/fixtures/reference/policies.cedar",
+        "--tests",
+        "<tmp>/tests.json",
+        "-f",
+        "json"
+      ],
+      "returncode": 1,
+      "stdout": "running 4 test(s)\n  test r0 ... fail: missing reason(s): `P1.column`, `P1.row`, `P2.table`, `P2.column`, `P2.row`, `P3`, `P4`, `P5`, `P6.table`, `P6.column`, `P6.row`, `P7`, `A1`, `A2.sales`, `A2.finance`, `A3`, `P6.agent`\n  test r1 ... fail: expected Allow, got Deny\n  test r2 ... fail: expected Allow, got Deny\n  test r3 ... fail: expected Allow, got Deny\nresults: 0 passed, 4 failed\n",
+      "stderr": "",
+      "timed_out": false
+    }
+  ],
+  "result": [
+    {
+      "decision": "allow",
+      "determining_policies": [
+        "P1.table"
+      ],
+      "evaluation_errors": [],
+      "diagnostics": []
+    },
+    {
+      "decision": "deny",
+      "determining_policies": [],
+      "evaluation_errors": [],
+      "diagnostics": []
+    },
+    {
+      "decision": "deny",
+      "determining_policies": [],
+      "evaluation_errors": [],
+      "diagnostics": []
+    },
+    {
+      "decision": "deny",
+      "determining_policies": [],
+      "evaluation_errors": [],
+      "diagnostics": []
+    }
+  ]
+}

@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import re
 import tempfile
-from collections.abc import Generator, Mapping
+from collections.abc import Generator, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -287,6 +287,82 @@ def parse_tpe(c: Completed) -> TpeResult:
     return TpeResult(decision=expected, residuals=tuple(residuals))
 
 
+# --------------------------------------------------------------------------- run-tests (batch authorize)
+
+Request = tuple[str, str, str]  # (principal uid, action uid, resource uid)
+BATCH = 500  # requests per `run-tests` call; each carries its own copy of the entities
+
+_TEST_LINE = re.compile(r"^  test (?P<name>\S+) \.\.\. (?P<rest>.*)$")
+_RESULTS = re.compile(r"^results: (?P<passed>\d+) passed, (?P<failed>\d+) failed$")
+_MISSING = "missing reason(s): "
+_DENIED = "expected Allow, got Deny"
+_ERRORS = "expected 0 error(s), but got "
+_REASON = re.compile(r"`([^`]*)`(?:, |$)")
+
+
+def parse_run_tests(c: Completed, names: Sequence[str], reasons: Sequence[str]) -> list[AuthorizeResult]:
+    """`run-tests` output for tests that each expect Allow, every policy id as a
+    reason, and no errors. A passing test is Allow with every reason; a failing
+    one lists what differs. Anything else fails closed (ToolOutputError).
+
+    The determining policies are known for Allow decisions only. Evaluation
+    errors are visible only on Allow (reported as ERROR): on Deny, run-tests
+    reports the decision mismatch alone. The decision is the same either way,
+    since Cedar skips an erroring policy."""
+    if c.timed_out:
+        raise ToolOutputError("run-tests timed out")
+    if c.returncode not in (0, 1) or c.stderr.strip():
+        raise ToolOutputError(f"run-tests exited {c.returncode}", parse_diagnostics(c.stderr, c.stdout))
+    lines = c.stdout.rstrip("\n").split("\n")
+    if not lines or lines[0] != f"running {len(names)} test(s)":
+        raise ToolOutputError(f"unrecognised run-tests header: {lines[0][:200]!r}")
+    m = _RESULTS.match(lines[-1])
+    if m is None:
+        raise ToolOutputError(f"unrecognised run-tests summary: {lines[-1][:200]!r}")
+    known, wanted = set(reasons), set(names)
+    out: dict[str, AuthorizeResult] = {}
+    passed = 0
+    for line in lines[1:-1]:
+        t = _TEST_LINE.match(line)
+        if t is None or t["name"] not in wanted or t["name"] in out:
+            raise ToolOutputError(f"unrecognised run-tests line: {line[:200]!r}")
+        out[t["name"]] = _test_result(t["rest"], reasons, known)
+        passed += t["rest"] == "ok"
+    if len(out) != len(names):
+        raise ToolOutputError(f"run-tests reported {len(out)} of {len(names)} tests")
+    if (int(m["passed"]), int(m["failed"])) != (passed, len(names) - passed) or (c.returncode == 0) != (
+        passed == len(names)
+    ):
+        raise ToolOutputError("run-tests summary or exit code disagrees with the test lines")
+    return [out[n] for n in names]
+
+
+def _test_result(rest: str, reasons: Sequence[str], known: set[str]) -> AuthorizeResult:
+    if rest == "ok":
+        return AuthorizeResult(Decision.ALLOW, tuple(reasons))
+    if not rest.startswith("fail: "):
+        raise ToolOutputError(f"unrecognised run-tests result: {rest[:200]!r}")
+    body = rest.removeprefix("fail: ")
+    decision, missing = Decision.ALLOW, set[str]()
+    while body:
+        if body.startswith(_ERRORS):  # the error text runs to the end of the line
+            return AuthorizeResult(Decision.ERROR, (), (body,))
+        clause, _, body = body.partition("; ")
+        if clause == _DENIED:
+            decision = Decision.DENY
+        elif clause.startswith(_MISSING):
+            items = clause.removeprefix(_MISSING)
+            ids = _REASON.findall(items)
+            if "".join(f"`{i}`, " for i in ids).removesuffix(", ") != items or not set(ids) <= known:
+                raise ToolOutputError(f"unrecognised run-tests reasons: {items[:200]!r}")
+            missing |= set(ids)
+        else:
+            raise ToolOutputError(f"unrecognised run-tests clause: {clause[:200]!r}")
+    if decision is Decision.DENY:
+        return AuthorizeResult(Decision.DENY)
+    return AuthorizeResult(Decision.ALLOW, tuple(r for r in reasons if r not in missing))
+
+
 # --------------------------------------------------------------------------- validate / translate
 
 
@@ -422,6 +498,38 @@ class CedarCli:
             if schema is not None:
                 args += ["-s", str(schema), *_schema_format(schema)]
             return parse_authorize(self._call(*args))
+
+    def authorize_batch(
+        self, policies: Path, entities: Path, requests: Sequence[Request]
+    ) -> list[AuthorizeResult]:
+        """Many `authorize` requests (empty context) through `cedar run-tests`,
+        one process per BATCH. Determining policies are reported for Allow only."""
+        reasons = list(self.translate_policy(policies)["staticPolicies"])
+        bad = [r for r in reasons if "`" in r or ", " in r or "; " in r]
+        if bad:
+            raise ToolOutputError(f"policy ids {bad} cannot be read back from run-tests output")
+        ents: Any = json.loads(entities.read_text())
+        out: list[AuthorizeResult] = []
+        for start in range(0, len(requests), BATCH):
+            chunk = requests[start : start + BATCH]
+            names = [f"r{start + i}" for i in range(len(chunk))]
+            tests: list[dict[str, Any]] = [
+                {
+                    "name": n,
+                    "request": {"principal": p, "action": a, "resource": r, "context": {}},
+                    "entities": ents,
+                    "decision": "allow",
+                    "reason": reasons,
+                    "num_errors": 0,
+                }
+                for n, (p, a, r) in zip(names, chunk, strict=True)
+            ]
+            with tempfile.TemporaryDirectory(prefix="authztools-") as d:
+                f = Path(d) / "tests.json"
+                f.write_text(json.dumps(tests))
+                c = self._call("run-tests", "-p", str(policies), "--tests", str(f), "-f", "json")
+            out += parse_run_tests(c, names, reasons)
+        return out
 
     def tpe(
         self,
