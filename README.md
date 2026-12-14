@@ -358,6 +358,18 @@ uv run authztools translate lakeformation --schema schema.cedarschema \
   `s3_access: {data_engineer: [hr]}` (8a.3). The proof then covers the
   account as deployed, and refutes these holes with a counterexample.
 
+Besides `lf-plan.json` and the Cedar proof files, `--out` gets deployable
+forms of the same proved plan:
+
+| File | Deploys |
+|---|---|
+| `terraform/main.tf.json` | Terraform (JSON syntax, `hashicorp/aws` >= 6.0): LF-Tags, tag assignments, non-grantable tag-policy grants, data cells filters and their grants, data lake admins |
+| `cloudformation/lakeformation.template.json` | The same as `AWS::LakeFormation::*` resources. `DataLakeSettings` uses `MutationType: REPLACE`: the plan owns the admin list and the default permissions |
+| `revoke-iam-allowed-principals.sh` | AWS CLI revokes of existing IAMAllowedPrincipals grants on the plan's databases (8a.1). Neither IaC tool can revoke a grant it did not create, so run it once |
+
+Both templates give new databases and tables no IAMAllowedPrincipals
+default. The Glue databases and tables must already exist.
+
 The command exits 1 if I6 is not proved, and 2 if the translation is
 refused.
 

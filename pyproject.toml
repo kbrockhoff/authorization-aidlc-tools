@@ -87,4 +87,5 @@ testpaths = ["tests"]
 addopts = "-ra --strict-markers"
 markers = [
     "toolchain: needs the pinned cedar/cvc5/dogwood binaries (tools/install-toolchain); skipped when absent unless AUTHZTOOLS_REQUIRE_TOOLCHAIN=1",
+    "iac: validates emitted IaC with terraform (hashicorp/aws provider) and cfn-lint; skipped when absent unless AUTHZTOOLS_REQUIRE_IAC=1",
 ]

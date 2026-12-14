@@ -309,6 +309,8 @@ def _translate_lakeformation(args: argparse.Namespace) -> int:
         return EXIT_REFUSED
     t.write(args.out)
     print(f"wrote {args.out}: {len(t.grants)} tag-expression grants, {len(t.filters)} data cells filters")
+    print("  deploy with terraform/main.tf.json or cloudformation/lakeformation.template.json,")
+    print("  then run revoke-iam-allowed-principals.sh once (IaC cannot revoke existing grants)")
     for r in t.report:
         if r["status"] != "translated":
             print(f"  {r['status']} {r['rule']}: {r['via']}")

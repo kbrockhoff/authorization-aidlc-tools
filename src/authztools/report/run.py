@@ -52,6 +52,7 @@ from authztools.translate.agentcore.translator import tools as agentcore_tools
 from authztools.translate.agentcore.translator import translate as translate_agentcore
 from authztools.translate.google.translator import GooglePlan, uap_allows
 from authztools.translate.google.translator import translate as translate_google
+from authztools.translate.lakeformation.emit import files as lf_files
 from authztools.translate.lakeformation.translator import MODEL_AND_BINDINGS, AccountState, LakeFormationPlan
 from authztools.translate.lakeformation.translator import translate as translate_lakeformation
 from authztools.verify import evidence
@@ -615,6 +616,10 @@ def _lakeformation(
     binds = b.add_input(
         plan_dir / "lf_bindings.cedar", "target-plan", target=t.id, derived_from=[cfg.entities]
     )
+    emitted = [
+        b.add_input(plan_dir / rel, "target-plan", target=t.id, derived_from=[cfg.policies])
+        for rel, _ in lf_files(lf)
+    ]
     b.add_proof_artifact(f"pa-{t.id}-lf-model", "derived-policy", plan_dir / "lf_model.cedar", f"I6.{t.id}")
     b.add_proof_artifact(
         f"pa-{t.id}-lf-bindings", "derived-policy", plan_dir / "lf_bindings.cedar", f"I6.{t.id}"
@@ -729,7 +734,7 @@ def _lakeformation(
     b.targets[t.id] = {
         "id": t.id,
         "kind": "lakeformation",
-        "plan": [plan, model, binds],
+        "plan": [plan, model, binds, *emitted],
         "soundness": pid,
         "completeness": {
             "requests_checked": int(comp.get("requests", 0)),

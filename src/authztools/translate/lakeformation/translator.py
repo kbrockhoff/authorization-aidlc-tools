@@ -119,12 +119,26 @@ class CellsFilter:
         return f"{self.filter_column} IN ({vals})"
 
 
+@dataclass(frozen=True)
+class TagAssignment:
+    level: str  # database | table | column
+    source: str  # source entity id
+    database: str  # LF DatabaseName
+    table: str | None  # LF TableName (table and column levels)
+    column: str | None  # column name (column level)
+    tags: tuple[tuple[str, str], ...]  # tag key -> value
+
+    def to_json(self) -> dict[str, Any]:
+        kind = {"database": "Database", "table": "Table", "column": "TableWithColumns"}[self.level]
+        return {"resource": {kind: self.source}, "tags": dict(self.tags)}
+
+
 @dataclass
 class LakeFormationPlan:
     config: Config
     grants: list[Grant]
     filters: list[CellsFilter]
-    assignments: list[dict[str, Any]]
+    assignments: list[TagAssignment]
     report: list[dict[str, Any]]
     gaps: list[str]  # fail-closed points: the source allows, the plan does not
     account: AccountState = field(default_factory=AccountState)
@@ -146,7 +160,7 @@ class LakeFormationPlan:
             "format": "authztools/lakeformation-plan/1",
             "catalog_id": c.catalog_id,
             "lf_tags": {t.key: list(t.values) for t in c.tags},
-            "tag_assignments": self.assignments,
+            "tag_assignments": [a.to_json() for a in self.assignments],
             "grants": [
                 {
                     "id": f"grant-{n}",
@@ -181,7 +195,7 @@ class LakeFormationPlan:
             "admin": {
                 "data_lake_admins": list(c.admins),
                 "revoke_IAMAllowedPrincipals": sorted(
-                    {str(a["resource"]["Database"]) for a in self.assignments if "Database" in a["resource"]}
+                    {a.database for a in self.assignments if a.level == "database"}
                 ),
                 "grantable": False,
             },
@@ -233,6 +247,11 @@ class LakeFormationPlan:
         (out / "lf_model.cedar").write_text(self.model)
         (out / "lf_bindings.cedar").write_text(self.bindings)
         (out / MODEL_AND_BINDINGS).write_text(self.model + "\n" + self.bindings)
+        from authztools.translate.lakeformation.emit import files  # noqa: PLC0415 - emit imports this module
+
+        for rel, text in files(self):
+            (out / rel).parent.mkdir(parents=True, exist_ok=True)
+            (out / rel).write_text(text)
 
 
 def _tb(kind: str, text: str) -> dict[str, str]:
@@ -633,27 +652,38 @@ def _filters(
     return out
 
 
-def _assignments(src: _Source) -> list[dict[str, Any]]:
+def _assignments(src: _Source) -> list[TagAssignment]:
     cfg = src.cfg
-    out: list[dict[str, Any]] = []
+    out: list[TagAssignment] = []
     lower = [t for t in cfg.tags if t.level == "column"]
+    tables = {str(t["uid"]["id"]): _lf_names(src, t) for t in src.of_type("table")}
     for lv in ("database", "table", "column"):
         for e in src.of_type(lv):
+            eid = str(e["uid"]["id"])
             tags: dict[str, str] = {}
             for t in cfg.tags_at(lv):
                 v = t.value_of(_o(e.get("attrs")))
                 if v is None:
                     raise LakeFormationError(
-                        f"{e['uid']['type']}::{json.dumps(e['uid']['id'])} has no valid "
+                        f"{e['uid']['type']}::{json.dumps(eid)} has no valid "
                         f"{t.attribute} for tag {t.key} (untagged resource, 8a.5)"
                     )
                 if lv != "column" or v != t.default:
                     tags[t.key] = v
             if lv == "database":
                 tags |= {t.key: str(t.default) for t in lower}
-            if tags:
-                kind = {"database": "Database", "table": "Table", "column": "TableWithColumns"}[lv]
-                out.append({"resource": {kind: str(e["uid"]["id"])}, "tags": tags})
+            if not tags:
+                continue
+            if lv == "database":
+                out.append(TagAssignment(lv, eid, eid, None, None, tuple(tags.items())))
+            elif lv == "table":
+                db, name = tables[eid]
+                out.append(TagAssignment(lv, eid, db, name, None, tuple(tags.items())))
+            else:
+                tid = str(_o(_o(e["attrs"].get(cfg.links["column"])).get("__entity")).get("id"))
+                db, name = tables[tid]
+                col = eid.removeprefix(f"{tid}.")
+                out.append(TagAssignment(lv, eid, db, name, col, tuple(tags.items())))
     return out
 
 
