@@ -1,0 +1,249 @@
+"""Signed audit report attestation (authztools-hxb; design §9)."""
+
+from __future__ import annotations
+
+import base64
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from authztools.cli import EXIT_UNSOUND, main
+from authztools.report.attest import (
+    ATTESTATION,
+    PREDICATE_TYPE,
+    AttestationError,
+    Signing,
+    check_can_sign,
+    statement,
+    subjects,
+    verify,
+)
+from authztools.report.run import ReportError, generate, load_config
+from authztools.toolchain import Completed, Toolchain, ToolOutputError
+from authztools.toolchain.cosign import parse_attest, parse_signing_config, parse_verify
+from golden_cases import REPO
+
+R = REPO / "tests" / "fixtures" / "reference"
+OIDC = ("SIGSTORE_ID_TOKEN", "ACTIONS_ID_TOKEN_REQUEST_URL")
+
+
+def c(stdout: str = "", stderr: str = "", rc: int = 0) -> Completed:
+    return Completed(argv=("cosign",), returncode=rc, stdout=stdout, stderr=stderr)
+
+
+# --------------------------------------------------------------------------- statement (offline)
+
+
+def _bundle_dir(tmp_path: Path) -> tuple[dict[str, Any], Path]:
+    (tmp_path / "plans" / "t").mkdir(parents=True)
+    (tmp_path / "plans" / "t" / "plan.json").write_text("{}\n")
+    report: dict[str, Any] = {
+        "inputs": [
+            {"path": "plans/t/plan.json", "role": "target-plan"},
+            {"path": "tests/fixtures/policies.cedar", "role": "source-policy"},
+        ]
+    }
+    (tmp_path / "report.json").write_text(json.dumps(report))
+    return report, tmp_path
+
+
+def test_statement_subjects_are_the_report_and_every_plan(tmp_path: Path) -> None:
+    report, out = _bundle_dir(tmp_path)
+    st = statement(report, out)
+    assert st["predicateType"] == PREDICATE_TYPE and st["predicate"] == report
+    assert [s["name"] for s in st["subject"]] == ["report.json", "plans/t/plan.json"]
+    assert all(len(s["digest"]["sha256"]) == 64 for s in st["subject"])
+
+
+def test_plan_outside_the_bundle_is_refused(tmp_path: Path) -> None:
+    report, out = _bundle_dir(tmp_path)
+    report["inputs"].append({"path": "../escape.json", "role": "target-plan"})
+    with pytest.raises(AttestationError, match="outside the bundle"):
+        subjects(report, out)
+
+
+def test_keyless_needs_an_oidc_identity(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    for v in OIDC:
+        monkeypatch.delenv(v, raising=False)
+    with pytest.raises(AttestationError, match="keyless signing needs a CI OIDC identity"):
+        check_can_sign(Signing())
+    with pytest.raises(AttestationError, match="does not exist"):
+        check_can_sign(Signing(key=str(tmp_path / "missing.key")))
+    check_can_sign(Signing(key="awskms:///alias/audit"))  # KMS URIs are not files
+    monkeypatch.setenv("ACTIONS_ID_TOKEN_REQUEST_URL", "https://example.invalid/token")
+    check_can_sign(Signing())
+
+
+def test_verify_reports_a_missing_or_malformed_attestation(tmp_path: Path) -> None:
+    tc = Toolchain({})  # never reached
+    assert verify(tc, tmp_path, Signing(key="k.pub")) == [f"{ATTESTATION} is missing"]
+    (tmp_path / ATTESTATION).write_text("{}\n{}\n")
+    assert "exactly one attestation" in verify(tc, tmp_path, Signing(key="k.pub"))[0]
+    (tmp_path / ATTESTATION).write_text('{"dsseEnvelope": {"payloadType": "text/plain"}}\n')
+    assert "not a readable attestation" in verify(tc, tmp_path, Signing(key="k.pub"))[0]
+
+
+# --------------------------------------------------------------------------- cosign parsers fail closed
+
+
+STATEMENT: dict[str, Any] = {
+    "_type": "https://in-toto.io/Statement/v1",
+    "subject": [],
+    "predicateType": "t",
+    "predicate": {},
+}
+
+
+def _bundle(payload: dict[str, Any]) -> str:
+    return json.dumps({
+        "mediaType": "application/vnd.dev.sigstore.bundle.v0.3+json",
+        "dsseEnvelope": {
+            "payloadType": "application/vnd.in-toto+json",
+            "payload": base64.b64encode(json.dumps(payload).encode()).decode(),
+            "signatures": [{"sig": "x"}],
+        },
+    })  # fmt: skip
+
+
+WROTE = "Wrote bundle to file /dev/stdout\n"
+
+
+def test_attest_accepts_its_own_statement() -> None:
+    assert parse_attest(c(_bundle(STATEMENT), WROTE), STATEMENT)["mediaType"].endswith("bundle.v0.3+json")
+
+
+@pytest.mark.parametrize(
+    ("cp", "why"),
+    [
+        (c(_bundle({**STATEMENT, "predicate": {"x": 1}}), WROTE), "differs from the statement"),
+        (c(_bundle(STATEMENT), "Signing artifact...\n"), "did not report the bundle"),
+        (c("not json", WROTE), "invalid JSON"),
+        (c(_bundle(STATEMENT), WROTE, rc=1), "exited 1"),
+        (c(json.dumps({"mediaType": "other"}), WROTE), "mediaType"),
+    ],
+)
+def test_attest_unrecognised_output_raises(cp: Completed, why: str) -> None:
+    with pytest.raises(ToolOutputError, match=why):
+        parse_attest(cp, STATEMENT)
+
+
+def test_verify_parser() -> None:
+    assert parse_verify(c("", "Verified OK\n")).verified
+    r = parse_verify(c("", "Error: x\nerror during command execution: bad digest\n", rc=1))
+    assert (r.verified, r.message) == (False, "bad digest")
+    with pytest.raises(ToolOutputError, match="without 'Verified OK'"):
+        parse_verify(c("", "ok?\n"))
+    with pytest.raises(ToolOutputError, match="exited 2"):
+        parse_verify(c("", "panic\n", rc=2))
+
+
+def test_signing_config_must_be_offline() -> None:
+    mt = "application/vnd.dev.sigstore.signingconfig.v0.2+json"
+    assert parse_signing_config(c(json.dumps({"mediaType": mt, "rekorTlogConfig": {}})))["mediaType"] == mt
+    online = {"mediaType": mt, "rekorTlogUrls": [{"url": "https://rekor.sigstore.dev"}]}
+    with pytest.raises(ToolOutputError, match="not offline"):
+        parse_signing_config(c(json.dumps(online)))
+
+
+# --------------------------------------------------------------------------- real cosign
+
+
+@pytest.fixture(scope="module")
+def keys(cosign_toolchain: Toolchain, tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("COSIGN_PASSWORD", "")
+        return cosign_toolchain.cosign.generate_key_pair(tmp_path_factory.mktemp("keys") / "audit")
+
+
+@pytest.fixture(scope="module")
+def signed(
+    cosign_toolchain: Toolchain, keys: tuple[Path, Path], tmp_path_factory: pytest.TempPathFactory
+) -> Path:
+    out = tmp_path_factory.mktemp("signed")
+    cfg = R / f".tmp-attest-{out.name}.yaml"
+    cfg.write_text(
+        (R / "authztools.yaml").read_text() + f"effective_access: false\nsigning: {{key: {keys[0]}}}\n"
+    )
+    try:
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setenv("COSIGN_PASSWORD", "")
+            generate(cosign_toolchain, load_config(cfg), out, profile="release")
+    finally:
+        cfg.unlink()
+    return out
+
+
+@pytest.mark.toolchain
+def test_release_profile_writes_a_verifying_attestation(
+    cosign_toolchain: Toolchain, keys: tuple[Path, Path], signed: Path
+) -> None:
+    line = (signed / ATTESTATION).read_text()
+    assert line.count("\n") == 1 and json.loads(line)["mediaType"].endswith("bundle.v0.3+json")
+    assert verify(cosign_toolchain, signed, Signing(key=str(keys[1]))) == []
+    report = json.loads((signed / "report.json").read_text())
+    assert all(t["name"] != "cosign" for t in report["toolchain"])
+
+
+@pytest.mark.toolchain
+def test_every_plan_is_a_subject(cosign_toolchain: Toolchain, keys: tuple[Path, Path], signed: Path) -> None:
+    del cosign_toolchain, keys
+    from authztools.toolchain.cosign import decode_statement  # noqa: PLC0415
+
+    st = decode_statement(json.loads((signed / ATTESTATION).read_text()))
+    names = {s["name"] for s in st["subject"]}
+    assert {"report.json", "plans/aws-lf/lf-plan.json", "plans/aws-lf/terraform/main.tf.json",
+            "plans/gcp-agent-gateway/uap-plan.json"} <= names  # fmt: skip
+
+
+@pytest.mark.toolchain
+def test_tampering_and_wrong_key_fail(
+    cosign_toolchain: Toolchain, keys: tuple[Path, Path], signed: Path, tmp_path: Path
+) -> None:
+    import shutil  # noqa: PLC0415
+
+    for target in ("report.json", "plans/aws-lf/lf-plan.json"):
+        copy = tmp_path / target.replace("/", "_")
+        shutil.copytree(signed, copy)
+        f = copy / target
+        f.write_text(f.read_text() + " ")
+        problems = verify(cosign_toolchain, copy, Signing(key=str(keys[1])))
+        assert any(f"{target}: sha256 differs" in p for p in problems), problems
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("COSIGN_PASSWORD", "")
+        _, other = cosign_toolchain.cosign.generate_key_pair(tmp_path / "other")
+    problems = verify(cosign_toolchain, signed, Signing(key=str(other)))
+    assert len(problems) == 1 and problems[0].startswith("signature:")
+
+
+@pytest.mark.toolchain
+def test_cli_verify(
+    cosign_toolchain: Toolchain, keys: tuple[Path, Path], signed: Path, tmp_path: Path
+) -> None:
+    del cosign_toolchain
+    assert main(["attestation", "verify", "--bundle", str(signed), "--key", str(keys[1])]) == 0
+    assert main(["attestation", "verify", "--bundle", str(tmp_path), "--key", str(keys[1])]) == EXIT_UNSOUND
+
+
+@pytest.mark.toolchain
+def test_dev_profile_does_not_sign_and_removes_a_stale_attestation(
+    cosign_toolchain: Toolchain, tmp_path: Path
+) -> None:
+    (tmp_path / ATTESTATION).write_text("stale\n")
+    cfg = R / f".tmp-attest-dev-{tmp_path.name}.yaml"
+    cfg.write_text((R / "authztools.yaml").read_text() + "effective_access: false\nhygiene: false\n")
+    try:
+        generate(cosign_toolchain, load_config(cfg), tmp_path, profile="dev")
+    finally:
+        cfg.unlink()
+    assert not (tmp_path / ATTESTATION).exists()
+
+
+def test_release_refuses_before_running_without_a_way_to_sign(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    for v in OIDC:
+        monkeypatch.delenv(v, raising=False)
+    with pytest.raises(ReportError, match="keyless signing needs"):
+        generate(Toolchain({}), load_config(R / "authztools.yaml"), tmp_path, profile="release")

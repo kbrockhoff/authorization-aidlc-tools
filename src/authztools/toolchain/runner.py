@@ -31,7 +31,15 @@ def subprocess_runner(argv: Sequence[str], *, timeout: float | None) -> Complete
     env.pop("CEDAR_ERROR_FORMAT", None)  # the adapter passes -f explicitly
     t0 = time.monotonic()
     try:
-        r = subprocess.run(list(argv), capture_output=True, text=True, timeout=timeout, env=env, check=False)
+        r = subprocess.run(
+            list(argv),
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            env=env,
+            check=False,
+            stdin=subprocess.DEVNULL,  # a tool that prompts (a key password) fails instead of hanging
+        )
     except subprocess.TimeoutExpired as e:
         return Completed(
             argv=tuple(argv),

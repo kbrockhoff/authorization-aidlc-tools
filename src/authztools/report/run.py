@@ -37,7 +37,8 @@ import yaml
 from authztools.ir.policy import read_policies
 from authztools.lint.cedar import LintConfig
 from authztools.lint.cedar import lint as lint_cedar
-from authztools.report import render
+from authztools.report import attest, render
+from authztools.report.attest import Signing
 from authztools.report.build import (
     RESULT,
     ReportBuilder,
@@ -90,6 +91,7 @@ class ReportConfig:
     acknowledged: frozenset[str] = frozenset()
     compliance: Path | None = None
     lint: LintConfig = field(default_factory=LintConfig)
+    signing: Signing = field(default_factory=Signing)
     extra: dict[str, Any] = field(default_factory=dict[str, Any])
 
 
@@ -130,6 +132,19 @@ def load_config(path: Path) -> ReportConfig:
         acknowledged=frozenset(str(x) for x in cast("list[object]", d.get("acknowledged", []))),
         compliance=(base / str(d["compliance"])) if d.get("compliance") else None,
         lint=_lint_config(path, cast("dict[str, Any]", d.get("lint") or {}), targets),
+        signing=_signing(base, cast("dict[str, Any]", d.get("signing") or {})),
+    )
+
+
+def _signing(base: Path, d: dict[str, Any]) -> Signing:
+    """`signing: {key: FILE-or-KMS-URI}` or, keyless, `{identity: ..., issuer: ...}` for verification."""
+    key = d.get("key")
+    if key is not None and "://" not in str(key):
+        key = str(base / str(key))  # a key file, relative to the config; KMS URIs pass through
+    return Signing(
+        key=None if key is None else str(key),
+        identity=None if d.get("identity") is None else str(d["identity"]),
+        issuer=None if d.get("issuer") is None else str(d["issuer"]),
     )
 
 
@@ -167,10 +182,13 @@ def _copy_inputs(b: ReportBuilder, out: Path) -> None:
 def generate(
     tc: Toolchain, cfg: ReportConfig, out: Path, *, profile: str = "dev", command: list[str] | None = None
 ) -> dict[str, Any]:
+    if profile not in ("dev", "release"):
+        raise ReportError(f"unknown profile {profile!r}")
     if profile == "release":
-        raise ReportError(
-            "the release profile signs the report, which is not implemented yet (authztools-hxb)"
-        )
+        try:
+            attest.check_can_sign(cfg.signing)
+        except attest.AttestationError as e:
+            raise ReportError(str(e)) from e
     out.mkdir(parents=True, exist_ok=True)
     b = ReportBuilder(
         base=Path.cwd(),
@@ -179,7 +197,7 @@ def generate(
         profile=profile,
         started_at=_now(),
     )
-    b.add_toolchain(tc.info())
+    b.add_toolchain(t for t in tc.info() if t.name != "cosign")  # cosign signs the report; it is not evidence
     b.add_input(cfg.policies, "source-policy")
     b.add_input(cfg.schema, "source-schema")
     b.add_input(cfg.entities, "entity-snapshot")
@@ -208,6 +226,13 @@ def generate(
     (out / "report.md").write_text(render.markdown(report))
     (out / "report.html").write_text(render.html_report(report))
     (out / "findings.sarif").write_text(json.dumps(render.sarif(report), indent=2, ensure_ascii=False) + "\n")
+    if profile == "release":  # the release profile signs; dev never does (design §9)
+        try:
+            attest.sign(tc, report, out, cfg.signing)
+        except attest.AttestationError as e:
+            raise ReportError(str(e)) from e
+    else:
+        (out / attest.ATTESTATION).unlink(missing_ok=True)  # never leave a stale signature behind
     return report
 
 

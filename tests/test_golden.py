@@ -19,7 +19,8 @@ from golden_cases import (
 
 def _replay_toolchain(calls: list[dict[str, Any]]) -> tuple[Toolchain, ReplayRunner]:
     runner = ReplayRunner(calls)
-    tools = {n: ToolInfo(name=n, version=PINS[n].version, path=FAKE_TOOLS[n], sha256="0" * 64) for n in CORE}
+    names = [*CORE, "cosign"]
+    tools = {n: ToolInfo(name=n, version=PINS[n].version, path=FAKE_TOOLS[n], sha256="0" * 64) for n in names}
     return Toolchain(tools, runner=runner), runner
 
 
@@ -39,5 +40,6 @@ def test_golden_replay(name: str) -> None:
 @pytest.mark.toolchain
 @pytest.mark.parametrize("name", sorted(CASES))
 @pytest.mark.usefixtures("at_repo_root")
-def test_golden_live(name: str, toolchain: Toolchain) -> None:
-    assert run_case(CASES[name], toolchain) == load_golden(name)["result"]
+def test_golden_live(name: str, request: pytest.FixtureRequest) -> None:
+    tc: Toolchain = request.getfixturevalue("cosign_toolchain" if name.startswith("cosign_") else "toolchain")
+    assert run_case(CASES[name], tc) == load_golden(name)["result"]

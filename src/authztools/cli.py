@@ -7,7 +7,7 @@ import contextlib
 import json
 import sys
 from collections.abc import Sequence
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Any
 
@@ -22,8 +22,9 @@ EXIT_TOOLCHAIN = 3
 def _toolchain(args: argparse.Namespace) -> int:
     del args
     info = list(Toolchain.discover().info())
-    with contextlib.suppress(ToolNotFoundError):  # optional; a wrong version still fails
-        info += Toolchain.discover(["keto"]).info()
+    for optional in ("keto", "cosign"):
+        with contextlib.suppress(ToolNotFoundError):  # optional; a wrong version still fails
+            info += Toolchain.discover([optional]).info()
     print(json.dumps({"toolchain": [asdict(t) for t in info]}, indent=2))
     return 0
 
@@ -444,8 +445,11 @@ def _report(args: argparse.Namespace) -> int:
 
     try:
         cfg = load_config(args.config)
+        if args.signing_key:
+            cfg = replace(cfg, signing=replace(cfg.signing, key=args.signing_key))
+        names = [*CORE, "cosign"] if args.profile == "release" else list(CORE)
         r = generate(
-            Toolchain.discover(),
+            Toolchain.discover(names),
             cfg,
             args.out,
             profile=args.profile,
@@ -461,7 +465,26 @@ def _report(args: argparse.Namespace) -> int:
     )
     for x in v["reasons"]:
         print(f"  {x['code']}: {x['ref']}" + (f" ({x['detail']})" if x.get("detail") else ""))
+    if args.profile == "release":
+        print(f"  signed: {args.out / 'report.intoto.jsonl'}")
     return 0 if v["status"] == "pass" else EXIT_UNSOUND
+
+
+def _verify_attestation(args: argparse.Namespace) -> int:
+    from authztools.report.attest import Signing, verify  # noqa: PLC0415
+
+    if not args.key and not (args.certificate_identity and args.certificate_oidc_issuer):
+        print(
+            "authztools: give --key, or --certificate-identity and --certificate-oidc-issuer", file=sys.stderr
+        )
+        return EXIT_REFUSED
+    signing = Signing(args.key, args.certificate_identity, args.certificate_oidc_issuer)
+    problems = verify(Toolchain.discover(["cosign"]), args.bundle, signing)
+    for p in problems:
+        print(f"  FAIL {p}")
+    print("attestation verified: signature, every subject digest, and the predicate" if not problems
+          else f"attestation NOT verified ({len(problems)} problem(s))")  # fmt: skip
+    return EXIT_UNSOUND if problems else 0
 
 
 def _add_source_args(p: argparse.ArgumentParser) -> None:
@@ -518,17 +541,34 @@ def build_parser() -> argparse.ArgumentParser:
     v.add_argument("--bundle", type=Path, help="evidence bundle directory for counterexamples")
     v.add_argument("--json", type=Path, help="write the results as JSON")
     v.set_defaults(func=_verify)
-    rp = sub.add_parser("report", help="verify, translate and write the audit report bundle")
-    rp.add_argument("--config", type=Path, required=True, help="authztools.yaml")
-    rp.add_argument("--out", type=Path, required=True, help="bundle directory")
-    rp.add_argument("--profile", choices=["dev", "release"], default="dev", help="release signs the report")
-    rp.set_defaults(func=_report)
+    _add_report_parsers(sub)
     ex = sub.add_parser("explain", help="replay a counterexample from an audit evidence bundle")
     ex.add_argument("--bundle", type=Path, required=True, help="report bundle directory")
     ex.add_argument("--counterexample", required=True, metavar="ID")
     ex.set_defaults(func=_explain)
     _add_keto_parsers(sub)
     return p
+
+
+def _add_report_parsers(sub: Any) -> None:
+    rp = sub.add_parser("report", help="verify, translate and write the audit report bundle")
+    rp.add_argument("--config", type=Path, required=True, help="authztools.yaml")
+    rp.add_argument("--out", type=Path, required=True, help="bundle directory")
+    rp.add_argument(
+        "--profile", choices=["dev", "release"], default="dev", help="release signs the report with cosign"
+    )
+    rp.add_argument(
+        "--signing-key", help="release: cosign key file or KMS URI (default: signing.key, else keyless)"
+    )
+    rp.set_defaults(func=_report)
+    at = sub.add_parser("attestation", help="the signed attestation of an audit report bundle")
+    ats = at.add_subparsers(dest="attestation_command", required=True)
+    av = ats.add_parser("verify", help="check report.intoto.jsonl: signature, subject digests, predicate")
+    av.add_argument("--bundle", type=Path, required=True, help="report bundle directory")
+    av.add_argument("--key", help="public key file or KMS URI (key-signed reports)")
+    av.add_argument("--certificate-identity", help="expected signer identity (keyless reports)")
+    av.add_argument("--certificate-oidc-issuer", help="expected OIDC issuer (keyless reports)")
+    av.set_defaults(func=_verify_attestation)
 
 
 def _add_lint_parsers(sub: Any) -> None:

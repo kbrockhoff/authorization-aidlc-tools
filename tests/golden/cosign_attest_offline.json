@@ -1,0 +1,78 @@
+{
+  "case": "cosign_attest_offline",
+  "calls": [
+    {
+      "argv": [
+        "<cosign>",
+        "generate-key-pair",
+        "--output-key-prefix",
+        "<tmp>/golden"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": "Private key written to /var/folders/q4/q6l4913s3c9d75rt2w5b9p700000gn/T/authztools-z7uw40mo/golden.key\nPublic key written to /var/folders/q4/q6l4913s3c9d75rt2w5b9p700000gn/T/authztools-z7uw40mo/golden.pub\n",
+      "timed_out": false
+    },
+    {
+      "argv": [
+        "<cosign>",
+        "signing-config",
+        "create",
+        "--no-default-fulcio",
+        "--no-default-rekor",
+        "--no-default-tsa",
+        "--no-default-oidc",
+        "--out",
+        "/dev/stdout"
+      ],
+      "returncode": 0,
+      "stdout": "{\"mediaType\":\"application/vnd.dev.sigstore.signingconfig.v0.2+json\",\"rekorTlogConfig\":{},\"tsaConfig\":{}}",
+      "stderr": "",
+      "timed_out": false
+    },
+    {
+      "argv": [
+        "<cosign>",
+        "attest-blob",
+        "--statement",
+        "<tmp>/statement.json",
+        "--bundle",
+        "/dev/stdout",
+        "--yes",
+        "--key",
+        "<tmp>/golden.key",
+        "--signing-config",
+        "<tmp>/signing_config.json"
+      ],
+      "returncode": 0,
+      "stdout": "{\"mediaType\":\"application/vnd.dev.sigstore.bundle.v0.3+json\",\"verificationMaterial\":{\"publicKey\":{\"hint\":\"kq96CpwUHjGPm4zpUVYv6QmynkJPCoGU/YG+bH1WYsk=\"}},\"dsseEnvelope\":{\"payload\":\"eyJfdHlwZSI6ICJodHRwczovL2luLXRvdG8uaW8vU3RhdGVtZW50L3YxIiwgInN1YmplY3QiOiBbeyJuYW1lIjogInJlcG9ydC5qc29uIiwgImRpZ2VzdCI6IHsic2hhMjU2IjogIjU2MWM5MTAzODM3YjhiODRmZWY4Zjg2NmMxZWM0MzBiYzNiYTMzOWE5YzkzYzkwZTcxNzE2MzJmYTk4ZWQ3OGMifX0sIHsibmFtZSI6ICJwbGFuLnR4dCIsICJkaWdlc3QiOiB7InNoYTI1NiI6ICI5NThlMDY5NDBmMjFjYmU3ZGRmNzA0YTg1OGZmMDVlMWVmODRmZTUwMDk2YTU3NmFiNjYwNGIzYmFkMzg5YWIyIn19XSwgInByZWRpY2F0ZVR5cGUiOiAiaHR0cHM6Ly9naXRodWIuY29tL2ticm9ja2hvZmYvYXV0aG9yaXphdGlvbi1haWRsYy10b29scy9hdHRlc3RhdGlvbi9hdXRoei1hdWRpdC92MSIsICJwcmVkaWNhdGUiOiB7InJlcG9ydCI6ICJmaXh0dXJlIn19\",\"payloadType\":\"application/vnd.in-toto+json\",\"signatures\":[{\"sig\":\"MEUCIQCgg7NAn1XRDUlNzCNIg0ctO5inUfjzTbIWrRQhQJqmgQIgLauAPpzITjlNlqBgMpA4OvBolelJVGNxcq5Gv+xncRs=\"}]}}",
+      "stderr": "Using statement from: /var/folders/q4/q6l4913s3c9d75rt2w5b9p700000gn/T/authztools-guuhvmtd/statement.json\nSigning artifact...\nWrote bundle to file /dev/stdout\n",
+      "timed_out": false
+    }
+  ],
+  "result": {
+    "mediaType": "application/vnd.dev.sigstore.bundle.v0.3+json",
+    "statement": {
+      "_type": "https://in-toto.io/Statement/v1",
+      "subject": [
+        {
+          "name": "report.json",
+          "digest": {
+            "sha256": "561c9103837b8b84fef8f866c1ec430bc3ba339a9c93c90e7171632fa98ed78c"
+          }
+        },
+        {
+          "name": "plan.txt",
+          "digest": {
+            "sha256": "958e06940f21cbe7ddf704a858ff05e1ef84fe50096a576ab6604b3bad389ab2"
+          }
+        }
+      ],
+      "predicateType": "https://github.com/kbrockhoff/authorization-aidlc-tools/attestation/authz-audit/v1",
+      "predicate": {
+        "report": "fixture"
+      }
+    },
+    "tlog_entries": []
+  }
+}

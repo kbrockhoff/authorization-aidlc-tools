@@ -299,20 +299,24 @@ def test_violated_property_carries_a_replayable_counterexample(toolchain: Toolch
     assert main(["explain", "--bundle", str(tmp_path / "out"), "--counterexample", cx]) == 0
 
 
-def test_release_profile_refuses_until_signing_exists(tmp_path: Path) -> None:
-    with pytest.raises(ReportError, match="authztools-hxb"):
-        generate(None, load_config(R / "authztools.yaml"), tmp_path, profile="release")  # type: ignore[arg-type]  # pyright: ignore[reportArgumentType]
-
-
 @pytest.mark.toolchain
-def test_cli(toolchain: Toolchain, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    del toolchain
+def test_cli(
+    cosign_toolchain: Toolchain,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    del cosign_toolchain
+    for v in ("SIGSTORE_ID_TOKEN", "ACTIONS_ID_TOKEN_REQUEST_URL"):
+        monkeypatch.delenv(v, raising=False)
     cfg = _config(tmp_path, "effective_access: false\n")
     try:
         assert main(["report", "--config", str(cfg), "--out", str(tmp_path / "out")]) == EXIT_UNSOUND
         assert "verdict FAIL" in capsys.readouterr().out
+        # release without a key needs a CI OIDC identity for keyless signing: refused locally
         assert main(
             ["report", "--config", str(cfg), "--out", str(tmp_path / "rel"), "--profile", "release"]
         ) == (EXIT_REFUSED)
+        assert "keyless signing needs a CI OIDC identity" in capsys.readouterr().err
     finally:
         cfg.unlink()

@@ -19,6 +19,7 @@ class Pin:
     # Subcommands whose presence proves the build features (`<bin> <sub> --help` exits 0).
     feature_probes: tuple[tuple[str, tuple[str, ...]], ...] = ()
     version_args: tuple[str, ...] = ("--version",)
+    any_line: bool = False  # match version_re on any output line (cosign prints a banner first)
 
 
 CEDAR = Pin(
@@ -45,6 +46,15 @@ KETO = Pin(
     version_args=("version",),
 )
 
-PINS: dict[str, Pin] = {p.name: p for p in (CEDAR, CVC5, DOGWOOD, KETO)}
-# Needed by every command; Keto only by the Keto live checks.
+COSIGN = Pin(
+    name="cosign",
+    version="3.1.6",
+    version_re=re.compile(r"^GitVersion:\s+v(\S+)$"),
+    version_args=("version",),
+    any_line=True,
+)
+
+PINS: dict[str, Pin] = {p.name: p for p in (CEDAR, CVC5, DOGWOOD, KETO, COSIGN)}
+# Needed by every command; Keto only by the Keto live checks; cosign only to sign
+# (release profile) or verify an audit report attestation.
 CORE: tuple[str, ...] = ("cedar", "cvc5", "dogwood")

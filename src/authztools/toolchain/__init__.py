@@ -1,5 +1,5 @@
 """Toolchain adapter (ADR-0003): the only module that runs `cedar`,
-`cvc5` and `dogwood`.
+`cvc5`, `dogwood`, `keto` and `cosign`.
 
     tc = Toolchain.discover()          # checks versions; raises on mismatch
     r = tc.cedar.implies(env, schema, policies, envelope)
@@ -16,6 +16,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from authztools.toolchain.cedar import CedarCli, Env
+from authztools.toolchain.cosign import CosignCli, VerifyResult
 from authztools.toolchain.discover import discover
 from authztools.toolchain.dogwood import DogwoodCli
 from authztools.toolchain.errors import (
@@ -84,6 +85,11 @@ class Toolchain:
         return CedarCli(self._path("cedar"), self._path("cvc5"), self._runner, self._timeout)
 
     @property
+    def cosign(self) -> CosignCli:
+        """Needs `cosign` discovered (`Toolchain.discover([*CORE, "cosign"])`)."""
+        return CosignCli(self._path("cosign"), self._runner, self._timeout)
+
+    @property
     def dogwood(self) -> DogwoodCli:
         return DogwoodCli(self._path("dogwood"), self._runner, self._timeout)
 
@@ -102,6 +108,7 @@ __all__ = [
     "CexEntity",
     "CheckResult",
     "Completed",
+    "CosignCli",
     "Counterexample",
     "Decision",
     "Diagnostic",
@@ -124,5 +131,6 @@ __all__ = [
     "ToolchainError",
     "TpeResult",
     "ValidateResult",
+    "VerifyResult",
     "subprocess_runner",
 ]

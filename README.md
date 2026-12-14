@@ -82,7 +82,7 @@ arm64 or x86_64.
 ```bash
 git clone https://github.com/kbrockhoff/authorization-aidlc-tools.git
 cd authorization-aidlc-tools
-tools/install-toolchain   # cedar 4.15.0, cvc5 1.3.1, dogwood 1.2.1, Ory Keto 26.2.0 into .tools/ (builds from crates.io; takes minutes)
+tools/install-toolchain   # cedar 4.15.0, cvc5 1.3.1, dogwood 1.2.1, Ory Keto 26.2.0, cosign 3.1.6 into .tools/ (builds from crates.io; takes minutes)
 uv sync                   # Python 3.13 environment and locked dependencies
 uv run authztools toolchain
 ```
@@ -552,8 +552,31 @@ IAMAllowedPrincipals grant or S3 bypass listed there becomes an error
 finding (hole class 8a.1 or 8a.3) and joins the I6 proof. A refuted proof
 carries a counterexample you can replay with `authztools explain`.
 
-The `release` profile
-will sign the report (authztools-hxb); until then it refuses to run.
+#### Signing (release profile)
+
+`--profile release` signs the bundle with cosign; `dev` never does. The
+attestation, `report.intoto.jsonl`, is an in-toto Statement v1 in a DSSE
+envelope (a Sigstore bundle). Its subjects are `report.json` and every
+target plan by SHA-256, and its predicate is the report itself. An apply
+pipeline can therefore refuse a plan that has no verifying attestation.
+
+```bash
+# with a key: a file or KMS URI; signs offline, no transparency log
+uv run authztools report --config authztools.yaml --out audit/ --profile release --signing-key cosign.key
+uv run authztools attestation verify --bundle audit/ --key cosign.pub
+
+# keyless: Sigstore with the CI's OIDC identity, logged in Rekor (refused outside CI)
+uv run authztools attestation verify --bundle audit/ \
+  --certificate-identity https://github.com/ORG/REPO/.github/workflows/ci.yml@refs/heads/main \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+`signing: {key: ...}` in `authztools.yaml` sets the key; `COSIGN_PASSWORD`
+unlocks an encrypted key file. `attestation verify` checks the signature
+against the expected key or identity. It then re-hashes every subject in
+the bundle and compares the predicate with `report.json`. It exits 1 on
+any difference. CI signs the reference report keyless on every push to
+`main` and verifies it against the workflow's identity.
 
 ### Exit codes
 
