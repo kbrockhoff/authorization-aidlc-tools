@@ -1,6 +1,6 @@
 [project]
 name = "authztools"
-version = "0.0.0"
+version = "0.1.0"
 description = "Author authorization policy once in Cedar, verify it formally, translate it to Lake Formation, AgentCore, Google Agent Gateway and Ory Keto."
 readme = "README.md"
 license = "Apache-2.0"
