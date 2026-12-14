@@ -19,6 +19,9 @@ jobs:
     env:
       # Live golden and acceptance tests must run, not skip.
       AUTHZTOOLS_REQUIRE_TOOLCHAIN: "1"
+      # The emitted Terraform and CloudFormation are validated, not skipped.
+      AUTHZTOOLS_REQUIRE_IAC: "1"
+      TF_PLUGIN_CACHE_DIR: ${{ github.workspace }}/.tools/terraform-plugins
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -33,10 +36,13 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .tools
-          key: toolchain-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/install-toolchain') }}
+          key: toolchain-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/install-toolchain', 'tools/install-iac') }}
 
       - name: Install pinned toolchain
         run: tools/install-toolchain
+
+      - name: Install pinned IaC validators (terraform; cfn-lint comes with uv sync)
+        run: tools/install-iac && mkdir -p "$TF_PLUGIN_CACHE_DIR"
 
       - name: Sync
         run: uv sync --locked
@@ -84,7 +90,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .tools
-          key: toolchain-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/install-toolchain') }}
+          key: toolchain-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/install-toolchain', 'tools/install-iac') }}
 
       - name: Install pinned toolchain
         run: tools/install-toolchain

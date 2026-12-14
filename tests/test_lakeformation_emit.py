@@ -124,6 +124,7 @@ def _from_terraform(tf: dict[str, Any]) -> dict[str, Any]:
     settings = r["aws_lakeformation_data_lake_settings"]["this"]
     assert "create_database_default_permissions" not in settings
     assert "create_table_default_permissions" not in settings
+    assert settings["lifecycle"] == {"prevent_destroy": True}  # destroy removed every admin (authztools-cw1)
     return {
         "tags": {t["key"]: sorted(t["values"]) for t in r["aws_lakeformation_lf_tag"].values()},
         "assignments": sorted(assigns),
@@ -176,8 +177,14 @@ def _from_cloudformation(t: dict[str, Any]) -> dict[str, Any]:
             (f["DatabaseName"], f["TableName"], f["Name"], principal, cols, sql, f["TableCatalogId"], perms)
         )
     (settings,) = by_type["DataLakeSettings"]
-    assert settings["CreateDatabaseDefaultPermissions"] == settings["CreateTableDefaultPermissions"] == []
-    assert settings["MutationType"] == "REPLACE"
+    # Measured (authztools-cw1): REPLACE cannot be created on a changed account; APPEND merges,
+    # so the defaults are left to the revoke script; delete removed every admin, hence Retain.
+    assert settings["MutationType"] == "APPEND"
+    assert (
+        "CreateDatabaseDefaultPermissions" not in settings and "CreateTableDefaultPermissions" not in settings
+    )
+    (res,) = [r for r in t["Resources"].values() if r["Type"] == "AWS::LakeFormation::DataLakeSettings"]
+    assert res["DeletionPolicy"] == res["UpdateReplacePolicy"] == "Retain"
     return {
         "tags": {x["TagKey"]: sorted(x["TagValues"]) for x in by_type["Tag"]},
         "assignments": sorted(assigns),
@@ -223,6 +230,8 @@ def test_revoke_script_covers_every_database(plan: LakeFormationPlan) -> None:
         assert f'"Database":{{"CatalogId":"111122223333","Name":"{db}"}}' in script
         assert f'"DatabaseName":"{db}","TableWildcard":{{}}' in script
     assert "DataLakePrincipalIdentifier=IAM_ALLOWED_PRINCIPALS" in script
+    assert "clear_defaults 111122223333 ||" in script  # CloudFormation cannot clear them (authztools-cw1)
+    assert script.index("clear_defaults 111122223333") < script.index("revoke 111122223333")
 
 
 @pytest.mark.toolchain
@@ -259,7 +268,9 @@ def test_golden(plan: LakeFormationPlan, rel: str) -> None:
 
 
 def _need(tool: str) -> str:
-    path = shutil.which(tool)
+    """The project-local pin (tools/install-iac, uv sync) first, then PATH."""
+    local = REPO / ".tools" / "bin" / tool
+    path = str(local) if local.is_file() else shutil.which(tool)
     if path is None:
         if os.environ.get("AUTHZTOOLS_REQUIRE_IAC") == "1":
             pytest.fail(f"{tool} required (AUTHZTOOLS_REQUIRE_IAC=1) but not on PATH")

@@ -14,7 +14,10 @@
         "catalog_id": "111122223333",
         "admins": [
           "arn:aws:iam::111122223333:role/policy_deployer"
-        ]
+        ],
+        "lifecycle": {
+          "prevent_destroy": true
+        }
       }
     },
     "aws_lakeformation_lf_tag": {

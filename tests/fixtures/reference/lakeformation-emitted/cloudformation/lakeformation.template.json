@@ -4,15 +4,15 @@
   "Resources": {
     "DataLakeSettings": {
       "Type": "AWS::LakeFormation::DataLakeSettings",
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain",
       "Properties": {
-        "MutationType": "REPLACE",
+        "MutationType": "APPEND",
         "Admins": [
           {
             "DataLakePrincipalIdentifier": "arn:aws:iam::111122223333:role/policy_deployer"
           }
-        ],
-        "CreateDatabaseDefaultPermissions": [],
-        "CreateTableDefaultPermissions": []
+        ]
       }
     },
     "LFTagDomain": {

@@ -1,0 +1,294 @@
+{
+ "account": "<account>",
+ "region": "us-east-1",
+ "date": "2026-12-14",
+ "baseline": {
+  "admins": [
+   "arn:aws:iam::<account>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_AWSAdministratorAccess_<sso>",
+   "arn:aws:iam::<account>:role/service-role/AmazonSageMakerManageAccess-us-east-1-dzd_<domain>",
+   "arn:aws:iam::<account>:role/service-role/AmazonSageMakerProvisioning-<account>"
+  ],
+  "create_database_default": [
+   {
+    "Principal": {
+     "DataLakePrincipalIdentifier": "IAM_ALLOWED_PRINCIPALS"
+    },
+    "Permissions": [
+     "ALL"
+    ]
+   }
+  ],
+  "create_table_default": [
+   {
+    "Principal": {
+     "DataLakePrincipalIdentifier": "IAM_ALLOWED_PRINCIPALS"
+    },
+    "Permissions": [
+     "ALL"
+    ]
+   }
+  ]
+ },
+ "emitted": {
+  "cloudformation": {
+   "Type": "AWS::LakeFormation::DataLakeSettings",
+   "Properties": {
+    "MutationType": "REPLACE",
+    "Admins": [
+     {
+      "DataLakePrincipalIdentifier": "arn:aws:iam::111122223333:role/policy_deployer"
+     }
+    ],
+    "CreateDatabaseDefaultPermissions": [],
+    "CreateTableDefaultPermissions": []
+   }
+  },
+  "terraform": {
+   "catalog_id": "111122223333",
+   "admins": [
+    "arn:aws:iam::111122223333:role/policy_deployer"
+   ]
+  }
+ },
+ "cfn_replace": {
+  "mutation_type": "REPLACE",
+  "create_status": "ROLLBACK_COMPLETE",
+  "create_failure": "Resource handler returned message: \"AWS::LakeFormation::DataLakeSettings for CatalogId <account> already exists: a MutationType REPLACE resource can only be created when the settings are in their default state, but they have already been changed (out-of-band or by another DataLakeSettings resource). Only one DataLakeSettings resource with `MutationType: REPLACE` can exist per CatalogId at a time. Import the existing settings, or use MutationType APPEND to add to them.\" (RequestToken: 6a88fd61-36c6-6929-80c6-8d91df390070, HandlerErrorCode: AlreadyExists)",
+  "after_create": {
+   "admins": [
+    "arn:aws:iam::<account>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_AWSAdministratorAccess_<sso>",
+    "arn:aws:iam::<account>:role/service-role/AmazonSageMakerManageAccess-us-east-1-dzd_<domain>",
+    "arn:aws:iam::<account>:role/service-role/AmazonSageMakerProvisioning-<account>"
+   ],
+   "create_database_default": [
+    {
+     "Principal": {
+      "DataLakePrincipalIdentifier": "IAM_ALLOWED_PRINCIPALS"
+     },
+     "Permissions": [
+      "ALL"
+     ]
+    }
+   ],
+   "create_table_default": [
+    {
+     "Principal": {
+      "DataLakePrincipalIdentifier": "IAM_ALLOWED_PRINCIPALS"
+     },
+     "Permissions": [
+      "ALL"
+     ]
+    }
+   ]
+  },
+  "delete_status": "DELETED",
+  "after_delete": {
+   "admins": [
+    "arn:aws:iam::<account>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_AWSAdministratorAccess_<sso>",
+    "arn:aws:iam::<account>:role/service-role/AmazonSageMakerManageAccess-us-east-1-dzd_<domain>",
+    "arn:aws:iam::<account>:role/service-role/AmazonSageMakerProvisioning-<account>"
+   ],
+   "create_database_default": [
+    {
+     "Principal": {
+      "DataLakePrincipalIdentifier": "IAM_ALLOWED_PRINCIPALS"
+     },
+     "Permissions": [
+      "ALL"
+     ]
+    }
+   ],
+   "create_table_default": [
+    {
+     "Principal": {
+      "DataLakePrincipalIdentifier": "IAM_ALLOWED_PRINCIPALS"
+     },
+     "Permissions": [
+      "ALL"
+     ]
+    }
+   ]
+  },
+  "restored": {
+   "admins": [
+    "arn:aws:iam::<account>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_AWSAdministratorAccess_<sso>",
+    "arn:aws:iam::<account>:role/service-role/AmazonSageMakerManageAccess-us-east-1-dzd_<domain>",
+    "arn:aws:iam::<account>:role/service-role/AmazonSageMakerProvisioning-<account>"
+   ],
+   "create_database_default": [
+    {
+     "Principal": {
+      "DataLakePrincipalIdentifier": "IAM_ALLOWED_PRINCIPALS"
+     },
+     "Permissions": [
+      "ALL"
+     ]
+    }
+   ],
+   "create_table_default": [
+    {
+     "Principal": {
+      "DataLakePrincipalIdentifier": "IAM_ALLOWED_PRINCIPALS"
+     },
+     "Permissions": [
+      "ALL"
+     ]
+    }
+   ]
+  }
+ },
+ "cfn_append": {
+  "mutation_type": "APPEND",
+  "create_status": "CREATE_COMPLETE",
+  "after_create": {
+   "admins": [
+    "arn:aws:iam::<account>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_AWSAdministratorAccess_<sso>",
+    "arn:aws:iam::<account>:role/service-role/AmazonSageMakerManageAccess-us-east-1-dzd_<domain>",
+    "arn:aws:iam::<account>:role/service-role/AmazonSageMakerProvisioning-<account>"
+   ],
+   "create_database_default": [
+    {
+     "Principal": {
+      "DataLakePrincipalIdentifier": "IAM_ALLOWED_PRINCIPALS"
+     },
+     "Permissions": [
+      "ALL"
+     ]
+    }
+   ],
+   "create_table_default": [
+    {
+     "Principal": {
+      "DataLakePrincipalIdentifier": "IAM_ALLOWED_PRINCIPALS"
+     },
+     "Permissions": [
+      "ALL"
+     ]
+    }
+   ]
+  },
+  "delete_status": "DELETED",
+  "after_delete": {
+   "admins": [],
+   "create_database_default": [
+    {
+     "Principal": {
+      "DataLakePrincipalIdentifier": "IAM_ALLOWED_PRINCIPALS"
+     },
+     "Permissions": [
+      "ALL"
+     ]
+    }
+   ],
+   "create_table_default": [
+    {
+     "Principal": {
+      "DataLakePrincipalIdentifier": "IAM_ALLOWED_PRINCIPALS"
+     },
+     "Permissions": [
+      "ALL"
+     ]
+    }
+   ]
+  },
+  "restored": {
+   "admins": [
+    "arn:aws:iam::<account>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_AWSAdministratorAccess_<sso>",
+    "arn:aws:iam::<account>:role/service-role/AmazonSageMakerManageAccess-us-east-1-dzd_<domain>",
+    "arn:aws:iam::<account>:role/service-role/AmazonSageMakerProvisioning-<account>"
+   ],
+   "create_database_default": [
+    {
+     "Principal": {
+      "DataLakePrincipalIdentifier": "IAM_ALLOWED_PRINCIPALS"
+     },
+     "Permissions": [
+      "ALL"
+     ]
+    }
+   ],
+   "create_table_default": [
+    {
+     "Principal": {
+      "DataLakePrincipalIdentifier": "IAM_ALLOWED_PRINCIPALS"
+     },
+     "Permissions": [
+      "ALL"
+     ]
+    }
+   ]
+  }
+ },
+ "terraform": {
+  "apply_ok": true,
+  "after_apply": {
+   "admins": [
+    "arn:aws:iam::<account>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_AWSAdministratorAccess_<sso>",
+    "arn:aws:iam::<account>:role/service-role/AmazonSageMakerManageAccess-us-east-1-dzd_<domain>",
+    "arn:aws:iam::<account>:role/service-role/AmazonSageMakerProvisioning-<account>"
+   ],
+   "create_database_default": [],
+   "create_table_default": []
+  },
+  "destroy_ok": true,
+  "after_destroy": {
+   "admins": [],
+   "create_database_default": [],
+   "create_table_default": []
+  },
+  "restored": {
+   "admins": [
+    "arn:aws:iam::<account>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_AWSAdministratorAccess_<sso>",
+    "arn:aws:iam::<account>:role/service-role/AmazonSageMakerManageAccess-us-east-1-dzd_<domain>",
+    "arn:aws:iam::<account>:role/service-role/AmazonSageMakerProvisioning-<account>"
+   ],
+   "create_database_default": [
+    {
+     "Principal": {
+      "DataLakePrincipalIdentifier": "IAM_ALLOWED_PRINCIPALS"
+     },
+     "Permissions": [
+      "ALL"
+     ]
+    }
+   ],
+   "create_table_default": [
+    {
+     "Principal": {
+      "DataLakePrincipalIdentifier": "IAM_ALLOWED_PRINCIPALS"
+     },
+     "Permissions": [
+      "ALL"
+     ]
+    }
+   ]
+  }
+ },
+ "final": {
+  "admins": [
+   "arn:aws:iam::<account>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_AWSAdministratorAccess_<sso>",
+   "arn:aws:iam::<account>:role/service-role/AmazonSageMakerManageAccess-us-east-1-dzd_<domain>",
+   "arn:aws:iam::<account>:role/service-role/AmazonSageMakerProvisioning-<account>"
+  ],
+  "create_database_default": [
+   {
+    "Principal": {
+     "DataLakePrincipalIdentifier": "IAM_ALLOWED_PRINCIPALS"
+    },
+    "Permissions": [
+     "ALL"
+    ]
+   }
+  ],
+  "create_table_default": [
+   {
+    "Principal": {
+     "DataLakePrincipalIdentifier": "IAM_ALLOWED_PRINCIPALS"
+    },
+    "Permissions": [
+     "ALL"
+    ]
+   }
+  ]
+ }
+}

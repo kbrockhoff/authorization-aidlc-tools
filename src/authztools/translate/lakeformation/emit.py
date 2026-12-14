@@ -13,11 +13,23 @@ by re-reading `lf-plan.json`, so what is deployed is what was proved.
   `TagAssociation`, `PrincipalPermissions`, `DataCellsFilter` and
   `DataLakeSettings`, checked against the resource schemas bundled with
   cfn-lint 1.62.
-- `revoke-iam-allowed-principals.sh`: AWS CLI calls that revoke the
-  IAMAllowedPrincipals grants on the plan's databases (hole class 8a.1).
-  Neither Terraform nor CloudFormation can revoke a grant it did not
-  create. Both templates set no default permissions for new databases and
-  tables, so the default stops applying to anything created later.
+- `revoke-iam-allowed-principals.sh`: AWS CLI calls that clear the
+  IAMAllowedPrincipals default permissions for new databases and tables and
+  revoke the existing grants on the plan's databases (hole class 8a.1).
+
+Data lake settings, as measured on a live account (authztools-cw1,
+spikes/platform-probes/lakeformation-settings):
+
+- Terraform `aws_lakeformation_data_lake_settings` is authoritative: apply
+  sets exactly the listed admins and, with no default-permission blocks,
+  clears the IAMAllowedPrincipals defaults. Destroy removes every admin, so
+  the resource is emitted with `prevent_destroy`.
+- CloudFormation `MutationType: REPLACE` cannot be created on an account
+  whose settings have ever changed, and `APPEND` merges, so empty default
+  lists clear nothing. The template therefore APPENDs the plan's admins and
+  leaves the defaults to the script. Deleting an APPEND resource removed
+  every admin, including ones it did not add, so it is emitted with
+  `DeletionPolicy: Retain`.
 
 Glue databases and tables are not managed here: they must already exist.
 Every grant is non-grantable (`permissions_with_grant_option` empty).
@@ -136,7 +148,8 @@ def terraform(plan: LakeFormationPlan) -> dict[str, Any]:
         "aws_lakeformation_data_lake_settings": {
             # No create_*_default_permissions blocks: new databases and tables get no
             # IAMAllowedPrincipals default (8a.1). Existing grants: revoke-iam-allowed-principals.sh.
-            "this": {"catalog_id": cat, "admins": list(cfg.admins)}
+            # Authoritative: exactly these admins. Destroy would remove every admin.
+            "this": {"catalog_id": cat, "admins": list(cfg.admins), "lifecycle": {"prevent_destroy": True}}
         },
         "aws_lakeformation_lf_tag": tags,
         "aws_lakeformation_resource_lf_tags": assoc,
@@ -181,14 +194,12 @@ def cloudformation(plan: LakeFormationPlan) -> dict[str, Any]:
     settings = name("DataLakeSettings")
     res[settings] = {
         "Type": "AWS::LakeFormation::DataLakeSettings",
-        "Properties": {
-            # The plan owns these settings: REPLACE drops admins and defaults it does not list.
-            "MutationType": "REPLACE",
-            "Admins": [_principal(a) for a in cfg.admins],
-            # Empty: new databases and tables get no IAMAllowedPrincipals default (8a.1).
-            "CreateDatabaseDefaultPermissions": [],
-            "CreateTableDefaultPermissions": [],
-        },
+        # APPEND: REPLACE cannot be created once an account's settings have changed. APPEND
+        # merges, so the IAMAllowedPrincipals defaults are cleared by the revoke script.
+        # Retain: deleting the resource removed every admin, not only the ones it added.
+        "DeletionPolicy": "Retain",
+        "UpdateReplacePolicy": "Retain",
+        "Properties": {"MutationType": "APPEND", "Admins": [_principal(a) for a in cfg.admins]},
     }
     tag_ref: dict[str, str] = {}
     for t in cfg.tags:
@@ -267,11 +278,22 @@ def revoke_script(plan: LakeFormationPlan) -> str:
     lines = [
         "#!/bin/sh",
         f"# {HEADER}",
-        "# Revokes the IAMAllowedPrincipals grants on the plan's databases and their tables",
-        "# (hole class 8a.1). Terraform and CloudFormation cannot revoke grants they did not",
-        "# create. Run once with Lake Formation admin credentials; a grant that is already",
-        "# gone is reported and skipped.",
+        "# Clears the IAMAllowedPrincipals default permissions for new databases and tables,",
+        "# and revokes the existing IAMAllowedPrincipals grants on the plan's databases and",
+        "# their tables (hole class 8a.1). Terraform and CloudFormation cannot revoke grants",
+        "# they did not create, and CloudFormation cannot clear the defaults on an account",
+        "# whose settings have changed. Run once with Lake Formation admin credentials; a",
+        "# grant that is already gone is reported and skipped. Needs aws and python3.",
         "set -u",
+        "clear_defaults() {  # read-modify-write: every other setting is kept",
+        '  tmp="$(mktemp)" || return 1',
+        '  aws lakeformation get-data-lake-settings --catalog-id "$1" --output json \\',
+        '    | python3 -c \'import json,sys; s=json.load(sys.stdin)["DataLakeSettings"]; '
+        's["CreateDatabaseDefaultPermissions"]=[]; s["CreateTableDefaultPermissions"]=[]; '
+        'print(json.dumps(s))\' > "$tmp" \\',
+        '    && aws lakeformation put-data-lake-settings --catalog-id "$1" --data-lake-settings "file://$tmp"',
+        '  rc=$?; rm -f "$tmp"; return $rc',
+        "}",
         "revoke() {",
         '  aws lakeformation revoke-permissions --catalog-id "$1" \\',
         f"    --principal DataLakePrincipalIdentifier={IAM_ALLOWED_PRINCIPALS} \\",
@@ -279,6 +301,10 @@ def revoke_script(plan: LakeFormationPlan) -> str:
         '    || echo "not revoked (already absent?): $2" >&2',
         "}",
     ]
+    lines.append(
+        f"clear_defaults {shlex.quote(cat)} "
+        "|| { echo 'could not clear the default permissions' >&2; exit 1; }"
+    )
     for db in _databases(plan):
         resources: list[dict[str, Any]] = [
             {"Database": {"CatalogId": cat, "Name": db}},

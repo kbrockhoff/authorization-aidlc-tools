@@ -83,6 +83,7 @@ arm64 or x86_64.
 git clone https://github.com/kbrockhoff/authorization-aidlc-tools.git
 cd authorization-aidlc-tools
 tools/install-toolchain   # cedar 4.15.0, cvc5 1.3.1, dogwood 1.2.1, Ory Keto 26.2.0, cosign 3.1.6 into .tools/ (builds from crates.io; takes minutes)
+tools/install-iac         # terraform 1.16.5 for validating emitted IaC (optional; cfn-lint comes with uv sync)
 uv sync                   # Python 3.13 environment and locked dependencies
 uv run authztools toolchain
 ```
@@ -364,11 +365,21 @@ forms of the same proved plan:
 | File | Deploys |
 |---|---|
 | `terraform/main.tf.json` | Terraform (JSON syntax, `hashicorp/aws` >= 6.0): LF-Tags, tag assignments, non-grantable tag-policy grants, data cells filters and their grants, data lake admins |
-| `cloudformation/lakeformation.template.json` | The same as `AWS::LakeFormation::*` resources. `DataLakeSettings` uses `MutationType: REPLACE`: the plan owns the admin list and the default permissions |
-| `revoke-iam-allowed-principals.sh` | AWS CLI revokes of existing IAMAllowedPrincipals grants on the plan's databases (8a.1). Neither IaC tool can revoke a grant it did not create, so run it once |
+| `cloudformation/lakeformation.template.json` | The same as `AWS::LakeFormation::*` resources. `DataLakeSettings` APPENDs the plan's admins and is retained on stack delete |
+| `revoke-iam-allowed-principals.sh` | AWS CLI: clears the IAMAllowedPrincipals default permissions for new databases and tables, then revokes the existing grants on the plan's databases (8a.1). Run it once |
 
-Both templates give new databases and tables no IAMAllowedPrincipals
-default. The Glue databases and tables must already exist.
+Data lake settings behave differently in the two tools (measured on a live
+account; see [the probe](spikes/platform-probes/lakeformation-settings/README.md)):
+
+- Terraform is authoritative. Apply sets exactly the listed admins and
+  clears the IAMAllowedPrincipals defaults; destroy would remove every
+  admin, so the resource has `prevent_destroy`. List every admin the
+  account needs in `lakeformation.yaml`.
+- CloudFormation's `REPLACE` cannot be created on an account whose settings
+  have changed, and `APPEND` cannot clear the defaults, so the template
+  only adds admins and the script clears the defaults.
+
+The Glue databases and tables must already exist.
 
 The command exits 1 if I6 is not proved, and 2 if the translation is
 refused.
