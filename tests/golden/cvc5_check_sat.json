@@ -1,0 +1,26 @@
+{
+  "case": "cvc5_check_sat",
+  "calls": [
+    {
+      "argv": [
+        "<cvc5>",
+        "--lang=smt2",
+        "--produce-models",
+        "--dump-models",
+        "--tlimit=60000",
+        "<tmp>/query.smt2"
+      ],
+      "returncode": 0,
+      "stdout": "sat\n(\n(define-fun x () Int (- 4))\n(define-fun b () Bool true)\n)\n",
+      "stderr": "",
+      "timed_out": false
+    }
+  ],
+  "result": {
+    "status": "sat",
+    "model": {
+      "x": -4,
+      "b": true
+    }
+  }
+}

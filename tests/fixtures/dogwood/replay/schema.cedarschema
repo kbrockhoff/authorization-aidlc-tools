@@ -1,0 +1,24 @@
+// Reference scenario agent plane (spikes/policy-language/inputs/scenario.md §6),
+// AgentCore-shaped: OAuthUser with JWT-claim String tags, one gateway.
+// Refund amounts are integer cents (Long) so Dogwood `sum` can aggregate them.
+namespace AgentCore {
+  type LookupCustomerInput = { customer_id: String };
+  type IssueRefundInput = { order_id: String, amountCents: Long };
+  type DeleteCustomerInput = { customer_id: String };
+  type SystemContext = { now: datetime };
+
+  entity Gateway;
+  entity OAuthUser = { id: String, role?: String };
+
+  action "Mcp" appliesTo { principal: [OAuthUser], resource: [Gateway], context: { system: SystemContext } };
+  action "CallTool" in [Action::"Mcp"] appliesTo { principal: [OAuthUser], resource: [Gateway], context: { system: SystemContext } };
+  action "crm___lookup_customer" in [Action::"CallTool"] appliesTo {
+    principal: [OAuthUser], resource: [Gateway],
+    context: { input: LookupCustomerInput, system: SystemContext } };
+  action "crm___issue_refund" in [Action::"CallTool"] appliesTo {
+    principal: [OAuthUser], resource: [Gateway],
+    context: { input: IssueRefundInput, system: SystemContext } };
+  action "crm___delete_customer" in [Action::"CallTool"] appliesTo {
+    principal: [OAuthUser], resource: [Gateway],
+    context: { input: DeleteCustomerInput, system: SystemContext } };
+}

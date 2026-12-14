@@ -1,0 +1,30 @@
+# Bounded-trace properties of the reference temporal policy (authztools-0p7).
+# Checked for every session trace of at most k events.
+k: 10
+properties:
+  - id: TP-RATE          # T2: at most 3 refunds in any 5 minutes
+    kind: rate
+    action: AgentCore::Action::"crm___issue_refund"
+    window: 5m
+    max: 3
+  - id: TP-BUDGET        # T3: refunds in any 24 hours total at most USD 10,000
+    kind: budget
+    action: AgentCore::Action::"crm___issue_refund"
+    field: input.amountCents
+    window: 24h
+    max: 1000000
+  - id: TP-PREREQ        # T1: a refund follows a successful lookup within the hour
+    kind: prerequisite
+    action: AgentCore::Action::"crm___issue_refund"
+    requires: {action: AgentCore::Action::"crm___lookup_customer", kind: response}
+    window: 1h
+# Refutations are replayed with the Dogwood reference evaluator. Traces carry
+# entity attributes, not tags, so replay uses the attribute form of the policy.
+replay:
+  policies: replay/policies.dw
+  schema: replay/schema.cedarschema
+  principal: {type: AgentCore::OAuthUser, id: frank, attributes: {id: frank, role: finance_analyst}}
+  resource: {type: AgentCore::Gateway, id: gw}
+  inputs:
+    AgentCore::Action::"crm___lookup_customer": {customer_id: c1}
+    AgentCore::Action::"crm___issue_refund": {order_id: o1}

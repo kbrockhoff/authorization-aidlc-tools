@@ -17,6 +17,7 @@ from pathlib import Path
 
 from authztools.toolchain.cedar import CedarCli, Env
 from authztools.toolchain.cosign import CosignCli, VerifyResult
+from authztools.toolchain.cvc5 import Cvc5Cli, SmtResult
 from authztools.toolchain.discover import discover
 from authztools.toolchain.dogwood import DogwoodCli
 from authztools.toolchain.errors import (
@@ -38,6 +39,7 @@ from authztools.toolchain.results import (
     LowerResult,
     ProofResult,
     ProofStatus,
+    ReplayVerdict,
     Residual,
     ToolInfo,
     TpeResult,
@@ -90,6 +92,11 @@ class Toolchain:
         return CosignCli(self._path("cosign"), self._runner, self._timeout)
 
     @property
+    def cvc5(self) -> Cvc5Cli:
+        """Direct SMT-LIB queries (bounded-trace encodings); SymCC calls cvc5 itself."""
+        return Cvc5Cli(self._path("cvc5"), self._runner, self._timeout)
+
+    @property
     def dogwood(self) -> DogwoodCli:
         return DogwoodCli(self._path("dogwood"), self._runner, self._timeout)
 
@@ -110,6 +117,7 @@ __all__ = [
     "Completed",
     "CosignCli",
     "Counterexample",
+    "Cvc5Cli",
     "Decision",
     "Diagnostic",
     "DogwoodCli",
@@ -121,8 +129,10 @@ __all__ = [
     "LowerResult",
     "ProofResult",
     "ProofStatus",
+    "ReplayVerdict",
     "Residual",
     "Runner",
+    "SmtResult",
     "ToolInfo",
     "ToolNotFoundError",
     "ToolOutputError",

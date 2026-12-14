@@ -542,12 +542,64 @@ def build_parser() -> argparse.ArgumentParser:
     v.add_argument("--json", type=Path, help="write the results as JSON")
     v.set_defaults(func=_verify)
     _add_report_parsers(sub)
+    _add_temporal_parsers(sub)
     ex = sub.add_parser("explain", help="replay a counterexample from an audit evidence bundle")
     ex.add_argument("--bundle", type=Path, required=True, help="report bundle directory")
     ex.add_argument("--counterexample", required=True, metavar="ID")
     ex.set_defaults(func=_explain)
     _add_keto_parsers(sub)
     return p
+
+
+def _temporal_prove(args: argparse.Namespace) -> int:
+    from authztools.verify import bounded  # noqa: PLC0415
+
+    tc = Toolchain.discover()
+    try:
+        cfg = bounded.load_config(args.properties)
+        rules = bounded.load(args.policies)
+    except bounded.BoundedError as e:
+        print(f"authztools: outside the bounded-trace profile: {e}", file=sys.stderr)
+        return EXIT_REFUSED
+    k = args.k or cfg.k
+    failed = 0
+    for p in cfg.properties:
+        try:
+            r = bounded.prove(tc, rules, p, k, timeout_ms=args.timeout * 1000)
+        except bounded.BoundedError as e:
+            print(f"authztools: outside the bounded-trace profile: {e}", file=sys.stderr)
+            return EXIT_REFUSED
+        line = f"{p.id}: {r.status} for every trace of at most {k} events ({r.seconds:.2f}s)"
+        if r.status == "refuted":
+            if cfg.replay is not None:
+                try:
+                    ok = bounded.confirm(tc, rules, cfg.replay, p, r.trace)
+                except bounded.BoundedError as e:
+                    print(f"authztools: {e}", file=sys.stderr)
+                    return EXIT_REFUSED
+                line += (
+                    "; confirmed by dogwood replay" if ok else "; NOT confirmed by replay (abstraction only)"
+                )
+            for e in r.trace:
+                verdict = "" if e.allowed is None else (" ALLOW" if e.allowed else " deny")
+                line += f"\n    @{e.time} {e.action} {e.kind} {e.fields or ''}{verdict}"
+        print(line)
+        failed += r.status != "proved"
+    print("assumptions: one session per trace; non-decreasing time; Cedar conditions over-approximated")
+    return EXIT_UNSOUND if failed else 0
+
+
+def _add_temporal_parsers(sub: Any) -> None:
+    tp = sub.add_parser("temporal", help="Dogwood temporal properties")
+    tps = tp.add_subparsers(dest="temporal_command", required=True)
+    tpp = tps.add_parser(
+        "prove", help="prove rate, budget and prerequisite properties for traces up to k events"
+    )
+    tpp.add_argument("--policies", type=Path, required=True, help="Cedar + Dogwood policies (.dw)")
+    tpp.add_argument("--properties", type=Path, required=True, help="bounded.yaml: k, properties, replay")
+    tpp.add_argument("--k", type=int, help="trace length bound (default: the file's k)")
+    tpp.add_argument("--timeout", type=int, default=110, help="solver seconds per property")
+    tpp.set_defaults(func=_temporal_prove)
 
 
 def _add_report_parsers(sub: Any) -> None:

@@ -222,6 +222,19 @@ CASES: dict[str, Case] = {
     "cosign_verify_plan_ok": _verify("plan.txt"),
     "cosign_verify_tampered": _verify("tampered.json"),
     "cosign_verify_wrong_type": _verify("report.json", predicate_type="https://example.com/other/v1"),
+    # --- cvc5 (bounded-trace encodings) and dogwood replay
+    "cvc5_check_sat": lambda tc: tc.cvc5.check(
+        "(set-logic ALL)\n(declare-const x Int)\n(declare-const b Bool)\n(assert (and b (< x (- 3))))"
+    ),
+    "cvc5_check_unsat": lambda tc: tc.cvc5.check(
+        "(set-logic ALL)\n(declare-const x Int)\n(assert (and (< x 0) (> x 0)))"
+    ),
+    "cvc5_check_parse_error": lambda tc: tc.cvc5.check("(set-logic ALL)\n(assert (= 1 (undeclared)))"),
+    "dogwood_replay_t2_rate": lambda tc: tc.dogwood.replay(
+        Path("tests/fixtures/dogwood/replay/policies.dw"),
+        Path("tests/fixtures/dogwood/replay/schema.cedarschema"),
+        Path("tests/fixtures/dogwood/replay/t2_rate.log"),
+    ),
     # --- dogwood
     "dogwood_check_parse_ok": lambda tc: tc.dogwood.check_parse(REF / "policies.dw"),
     "dogwood_check_parse_syntax_error": lambda tc: tc.dogwood.check_parse(SYM / "syntax_error.dw"),

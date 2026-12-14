@@ -140,6 +140,17 @@ class DogwoodParseResult:
 
 
 @dataclass(frozen=True)
+class ReplayVerdict:
+    """One request decision from `dogwood replay` (the Lean-specified reference evaluator)."""
+
+    index: int  # position among the trace's request events
+    timestamp: int
+    verdict: str  # allow | deny
+    determining_rules: tuple[int, ...]  # policy positions in the source
+    errors: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class LowerResult:
     cedar_policies: str
     cedar_schema: str

@@ -1,0 +1,23 @@
+{
+  "case": "cvc5_check_unsat",
+  "calls": [
+    {
+      "argv": [
+        "<cvc5>",
+        "--lang=smt2",
+        "--produce-models",
+        "--dump-models",
+        "--tlimit=60000",
+        "<tmp>/query.smt2"
+      ],
+      "returncode": 0,
+      "stdout": "unsat\n",
+      "stderr": "",
+      "timed_out": false
+    }
+  ],
+  "result": {
+    "status": "unsat",
+    "model": {}
+  }
+}

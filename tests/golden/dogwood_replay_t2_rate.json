@@ -1,0 +1,78 @@
+{
+  "case": "dogwood_replay_t2_rate",
+  "calls": [
+    {
+      "argv": [
+        "<dogwood>",
+        "replay",
+        "--format",
+        "json",
+        "--policy-schema",
+        "tests/fixtures/dogwood/replay/schema.cedarschema",
+        "--trace",
+        "tests/fixtures/dogwood/replay/t2_rate.log",
+        "tests/fixtures/dogwood/replay/policies.dw"
+      ],
+      "returncode": 0,
+      "stdout": "{\n  \"verdicts\": [\n    {\n      \"index\": 0,\n      \"timestamp\": 0,\n      \"verdict\": \"allow\",\n      \"determining_rules\": [\n        0\n      ],\n      \"errors\": []\n    },\n    {\n      \"index\": 1,\n      \"timestamp\": 10,\n      \"verdict\": \"allow\",\n      \"determining_rules\": [\n        1\n      ],\n      \"errors\": []\n    },\n    {\n      \"index\": 2,\n      \"timestamp\": 20,\n      \"verdict\": \"allow\",\n      \"determining_rules\": [\n        1\n      ],\n      \"errors\": []\n    },\n    {\n      \"index\": 3,\n      \"timestamp\": 30,\n      \"verdict\": \"allow\",\n      \"determining_rules\": [\n        1\n      ],\n      \"errors\": []\n    },\n    {\n      \"index\": 4,\n      \"timestamp\": 40,\n      \"verdict\": \"deny\",\n      \"determining_rules\": [\n        4\n      ],\n      \"errors\": []\n    },\n    {\n      \"index\": 5,\n      \"timestamp\": 400,\n      \"verdict\": \"allow\",\n      \"determining_rules\": [\n        1\n      ],\n      \"errors\": []\n    }\n  ]\n}\n",
+      "stderr": "",
+      "timed_out": false
+    }
+  ],
+  "result": [
+    {
+      "index": 0,
+      "timestamp": 0,
+      "verdict": "allow",
+      "determining_rules": [
+        0
+      ],
+      "errors": []
+    },
+    {
+      "index": 1,
+      "timestamp": 10,
+      "verdict": "allow",
+      "determining_rules": [
+        1
+      ],
+      "errors": []
+    },
+    {
+      "index": 2,
+      "timestamp": 20,
+      "verdict": "allow",
+      "determining_rules": [
+        1
+      ],
+      "errors": []
+    },
+    {
+      "index": 3,
+      "timestamp": 30,
+      "verdict": "allow",
+      "determining_rules": [
+        1
+      ],
+      "errors": []
+    },
+    {
+      "index": 4,
+      "timestamp": 40,
+      "verdict": "deny",
+      "determining_rules": [
+        4
+      ],
+      "errors": []
+    },
+    {
+      "index": 5,
+      "timestamp": 400,
+      "verdict": "allow",
+      "determining_rules": [
+        1
+      ],
+      "errors": []
+    }
+  ]
+}
