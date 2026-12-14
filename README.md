@@ -61,7 +61,7 @@ policy (*.cedar, *.dw) ──► lint ──► verify (SymCC proofs, counterexa
 | Keto deployment safety checks and tuple apply | **Working** | `src/authztools/translate/keto/{safety,apply}.py` |
 | Counterexamples: confirmed, minimised, replayable (`authztools explain`) | **Working** | `src/authztools/verify/{counterexample,evidence,values}.py` |
 | Dogwood temporal-profile lint (`authztools lint dogwood`) | **Working** | `src/authztools/lint/dogwood/` |
-| Bounded-trace proofs of temporal properties (`authztools temporal prove`) | **Prototype** | `src/authztools/verify/bounded.py` |
+| Proofs of temporal rate, budget and prerequisite properties (`authztools temporal prove`; also in `authztools report`) | **Working** | `src/authztools/verify/unbounded.py`, `bounded.py` |
 | IR: rule conditions with leaf polarity and fail-closed folding; ReBAC userset rewrites and derived edges (`authztools lint rebac`) | **Working** | `src/authztools/ir/` |
 | `verify`: invariants proved with SymCC, rule hygiene, evidence bundle | **Working** | `src/authztools/verify/` |
 | Audit report: JSON (schema-valid, deterministic), Markdown, HTML, SARIF, compliance evidence status (`authztools report`) | **Working** (signing planned) | `src/authztools/report/` |
@@ -293,24 +293,45 @@ port of Dogwood's own grammar and reports:
 
 The command exits 1 if there is any error.
 
-### Prove temporal properties over bounded traces (prototype)
+### Prove temporal properties (rate, budget, prerequisite)
 
 SymCC treats each lowered temporal condition as a free boolean. It proves
 "modulo history", but cannot prove what a rate limit or budget means over
-a session. `authztools temporal prove` encodes one session's event trace of
-up to *k* events in SMT (cvc5). It proves rate, budget and prerequisite
-properties for **every** such trace
+a session. `authztools temporal prove` proves rate, budget and
+prerequisite properties of the Dogwood rules
 ([example](tests/fixtures/dogwood/bounded.yaml)):
 
 ```bash
-uv run authztools temporal prove --policies policies.dw --properties bounded.yaml   # --k 10
+uv run authztools temporal prove --policies policies.dw --properties bounded.yaml
 ```
 
 ```
-TP-RATE: proved for every trace of at most 10 events (0.12s)
-TP-BUDGET: proved for every trace of at most 10 events (4.39s)
-TP-PREREQ: proved for every trace of at most 10 events (0.12s)
+TP-RATE: proved for every trace (0.03s)
+TP-BUDGET: proved for every trace (0.03s)
+TP-PREREQ: proved for every trace (0.01s)
 ```
+
+It tries two methods, in order:
+
+1. **Window-aggregate abstraction: traces of any length.** Every
+   `count`/`sum`/`formerly` over a window ending at the current event
+   becomes one unknown. The unknowns are related only by facts that hold
+   for every trace:
+   - a narrower filter or window gives a smaller aggregate;
+   - counts are non-negative, and so are sums over non-negative filters;
+   - the current event is in every window.
+
+   For T2 the argument is: allowed refunds are a subset of the refund
+   attempts, and the forbid caps the attempts. If the abstraction proves a
+   property, it holds for every session trace. If it cannot, the result is
+   "unknown", never a refutation, and method 2 runs.
+2. **Bounded encoding: traces of up to k events.** One session's trace is
+   encoded event by event, and a counterexample is replayed with
+   `dogwood replay` before it is reported as confirmed.
+
+Each mutation of the reference rules loses exactly the property it breaks:
+T2 tripping at 5, a narrower T2 window, a doubled T3 cap, T3 counting
+negative amounts, a wider T1 window. The bounded encoding then refutes it.
 
 - **Semantics.** The encoding follows the Dogwood reference evaluator, as
   measured with `dogwood replay`:
@@ -321,10 +342,10 @@ TP-PREREQ: proved for every trace of at most 10 events (0.12s)
   Agreement is tested on the spike's traces and on seeded random traces
   around the window edges. In each, the encoding's slot values decide
   Dogwood's own lowered Cedar, and the result is compared with replay.
-- **Abstraction.** A rule's Cedar condition is a free boolean per event. A
-  proved upper bound therefore holds for the real policy. A refutation is
-  replayed with `dogwood replay` (the config's `replay` section) and
-  reported as confirmed, or as "abstraction only".
+- **Abstraction of Cedar.** A rule's Cedar condition is a free boolean per
+  event, so a proved upper bound holds for the real policy. A bounded
+  refutation is reported as confirmed only when replay (the config's
+  `replay` section) reproduces it.
 - **Profile.** Only lint-clean temporal rules are encoded (`formerly`,
   `count`/`sum` with `tp(t)` inside the past operator, `exists n. agg == n`).
   `since`, `previous`, macros, guardrails and DW-TP-1 shapes are refused
@@ -332,9 +353,13 @@ TP-PREREQ: proved for every trace of at most 10 events (0.12s)
 - **Assumptions.** One session per trace (AgentCore scopes history to a
   caller-chosen session id: see DW-SESSION-1), and non-decreasing time.
   `dogwood replay` itself accepts decreasing timestamps.
-- **Scaling.** On the reference policy, rate and prerequisite are proved to
-  k = 16 (about 12 s and 10 s), and budget to k = 10 (about 5 s). Budget
-  times out from k = 12.
+- **In the audit report.** With `temporal: {policies, properties}` in
+  `authztools.yaml`, each property is a `trace-property`:
+  - `proof` when the abstraction proves it;
+  - `tested`, with a domain of "every trace of at most k events", when
+    only the bounded encoding does;
+  - `violated` with a `history` counterexample and a `replay-trace`
+    artifact when replay confirms a refutation.
 
 The command exits 1 if a property is refuted or not decided.
 

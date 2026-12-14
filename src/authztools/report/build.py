@@ -135,7 +135,9 @@ class ReportBuilder:
             "evidence": evidence,
         }
         if "domain" in extra:
-            p["assurance"]["domain"] = extra.pop("domain")
+            domain = extra.pop("domain")
+            if domain is not None:
+                p["assurance"]["domain"] = domain
         p.update({k: v for k, v in extra.items() if v not in (None, [], "")})
         self.properties[pid] = p
 

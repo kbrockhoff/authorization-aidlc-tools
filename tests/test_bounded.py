@@ -205,7 +205,7 @@ def test_cli(toolchain: Toolchain, tmp_path: Path, capsys: pytest.CaptureFixture
     del toolchain
     args = ["temporal", "prove", "--properties", str(D / "bounded.yaml"), "--k", "8", "--policies"]
     assert main([*args, str(REF)]) == 0
-    assert "TP-BUDGET: proved for every trace of at most 8 events" in capsys.readouterr().out
+    assert "TP-BUDGET: proved for every trace (" in capsys.readouterr().out  # unbounded (authztools-oe9)
     # weaken T2 in both the proved policy and the replay copy the config points to
     shutil.copytree(D, tmp_path / "d")
     weak_replay = tmp_path / "d" / "replay" / "policies.dw"

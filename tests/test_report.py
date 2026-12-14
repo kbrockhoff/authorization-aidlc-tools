@@ -70,6 +70,9 @@ def test_reference_report_is_schema_valid_and_has_the_example_structure(
         "I6.aws-agentcore",
         "I6.aws-lf",
         "I6.gcp-agent-gateway",
+        "TP.TP-RATE",
+        "TP.TP-BUDGET",
+        "TP.TP-PREREQ",
     }
     # The same verdict as the design example: Google soundness is exhaustive, proof is required.
     assert r["verdict"] == EXAMPLE["verdict"]

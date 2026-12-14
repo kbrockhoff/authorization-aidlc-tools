@@ -552,7 +552,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _temporal_prove(args: argparse.Namespace) -> int:
-    from authztools.verify import bounded  # noqa: PLC0415
+    from authztools.verify import bounded, unbounded  # noqa: PLC0415
 
     tc = Toolchain.discover()
     try:
@@ -565,20 +565,18 @@ def _temporal_prove(args: argparse.Namespace) -> int:
     failed = 0
     for p in cfg.properties:
         try:
-            r = bounded.prove(tc, rules, p, k, timeout_ms=args.timeout * 1000)
+            r = unbounded.check_property(tc, rules, p, k, cfg.replay, timeout_ms=args.timeout * 1000)
         except bounded.BoundedError as e:
-            print(f"authztools: outside the bounded-trace profile: {e}", file=sys.stderr)
+            print(f"authztools: {e}", file=sys.stderr)
             return EXIT_REFUSED
-        line = f"{p.id}: {r.status} for every trace of at most {k} events ({r.seconds:.2f}s)"
+        scope = "every trace" if r.scope == "unbounded" else f"every trace of at most {r.k} events"
+        line = f"{p.id}: {r.status} for {scope} ({r.seconds:.2f}s)"
         if r.status == "refuted":
-            if cfg.replay is not None:
-                try:
-                    ok = bounded.confirm(tc, rules, cfg.replay, p, r.trace)
-                except bounded.BoundedError as e:
-                    print(f"authztools: {e}", file=sys.stderr)
-                    return EXIT_REFUSED
+            if r.confirmed is not None:
                 line += (
-                    "; confirmed by dogwood replay" if ok else "; NOT confirmed by replay (abstraction only)"
+                    "; confirmed by dogwood replay"
+                    if r.confirmed
+                    else "; NOT confirmed by replay (abstraction only)"
                 )
             for e in r.trace:
                 verdict = "" if e.allowed is None else (" ALLOW" if e.allowed else " deny")

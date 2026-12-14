@@ -56,7 +56,7 @@ from authztools.translate.google.translator import translate as translate_google
 from authztools.translate.lakeformation.emit import files as lf_files
 from authztools.translate.lakeformation.translator import MODEL_AND_BINDINGS, AccountState, LakeFormationPlan
 from authztools.translate.lakeformation.translator import translate as translate_lakeformation
-from authztools.verify import evidence
+from authztools.verify import bounded, evidence, unbounded
 from authztools.verify.counterexample import Replay, record
 from authztools.verify.hygiene import hygiene
 from authztools.verify.invariants import load as load_invariants
@@ -79,6 +79,15 @@ class TargetSpec:
 
 
 @dataclass(frozen=True)
+class TemporalSpec:
+    """Dogwood trace properties (`temporal:`): policies, a bounded.yaml, the required assurance."""
+
+    policies: Path
+    properties: Path
+    required_assurance: str = "tested"  # design §5.3 default for trace-property
+
+
+@dataclass(frozen=True)
 class ReportConfig:
     path: Path
     schema: Path
@@ -90,6 +99,7 @@ class ReportConfig:
     targets: tuple[TargetSpec, ...] = ()
     acknowledged: frozenset[str] = frozenset()
     compliance: Path | None = None
+    temporal: TemporalSpec | None = None
     lint: LintConfig = field(default_factory=LintConfig)
     signing: Signing = field(default_factory=Signing)
     extra: dict[str, Any] = field(default_factory=dict[str, Any])
@@ -133,6 +143,15 @@ def load_config(path: Path) -> ReportConfig:
         compliance=(base / str(d["compliance"])) if d.get("compliance") else None,
         lint=_lint_config(path, cast("dict[str, Any]", d.get("lint") or {}), targets),
         signing=_signing(base, cast("dict[str, Any]", d.get("signing") or {})),
+        temporal=_temporal_spec(base, cast("dict[str, Any] | None", d.get("temporal"))),
+    )
+
+
+def _temporal_spec(base: Path, d: dict[str, Any] | None) -> TemporalSpec | None:
+    if d is None:
+        return None
+    return TemporalSpec(
+        base / str(d["policies"]), base / str(d["properties"]), str(d.get("required_assurance", "tested"))
     )
 
 
@@ -205,6 +224,8 @@ def generate(
     _base_assumptions(b)
     _lint(tc, b, cfg)
     _verify(tc, b, cfg, out)
+    if cfg.temporal is not None:
+        _temporal(tc, b, cfg.temporal, out)
     if cfg.hygiene:
         _hygiene(tc, b, cfg)
     schema_json = tc.cedar.translate_schema(cfg.schema)
@@ -288,6 +309,120 @@ def _lint(tc: Toolchain, b: ReportBuilder, cfg: ReportConfig) -> None:
             "unvalidated" if failed & {"L0", "L3"} else "validated",
             method="lint L3 on every run",
         )
+
+
+def _temporal(tc: Toolchain, b: ReportBuilder, spec: TemporalSpec, out: Path) -> None:
+    """Dogwood trace properties: unbounded proof (window abstraction), else bounded with replay."""
+    b.add_input(spec.policies, "source-temporal-policy")
+    b.add_input(spec.properties, "invariants")
+    tcfg = bounded.load_config(spec.properties)
+    rules = bounded.load(spec.policies)
+    if tcfg.replay is not None:
+        b.add_input(tcfg.replay.policies, "source-temporal-policy")
+    b.add_assumption(
+        "T-DW-SESSION",
+        "temporal",
+        "Temporal history is one session: AgentCore scopes it to a caller-chosen session id, so a new "
+        "session starts with empty history (DW-SESSION-1); trace properties hold per session",
+        "validated",
+        method="dogwood replay trace t2_rate_new_session",
+    )
+    b.add_assumption(
+        "T-DW-TIME",
+        "temporal",
+        "Event timestamps within a session never decrease (dogwood replay accepts decreasing ones)",
+        "unvalidated",
+    )
+    b.add_assumption(
+        "T-DW-SEM",
+        "language-semantics",
+        "The trace encoding matches Dogwood's reference evaluator: inclusive windows, per-event timepoints, "
+        "denied requests counted",
+        "partially-validated",
+        method="agreement with dogwood replay on the spike traces and seeded random boundary traces (tests)",
+    )
+    for p in tcfg.properties:
+        r = unbounded.check_property(tc, rules, p, tcfg.k, tcfg.replay)
+        cxs: list[dict[str, Any]] = []
+        result = {"proved": "holds", "refuted": "violated"}.get(r.status, "unknown")
+        if r.status == "refuted" and not r.confirmed:
+            result = "unknown"  # a refutation of the abstraction only is not a counterexample
+        if r.status == "refuted" and r.confirmed and tcfg.replay is not None:
+            cxs.append(_trace_counterexample(b, out, p, r, tcfg.replay, rules))
+        level, domain = ("proof", None) if r.scope == "unbounded" else ("tested", {
+            "description": f"every session trace of at most {r.k} events, decided symbolically",
+            "size": r.k,
+        })  # fmt: skip
+        method = "window-aggregate abstraction" if r.scope == "unbounded" else f"bounded encoding, k = {r.k}"
+        b.add_property(
+            f"TP.{p.id}",
+            f"{p.kind} property {p.id} of {p.action}",
+            "trace-property",
+            result,
+            level,
+            spec.required_assurance,
+            ["T-DW-SESSION", "T-DW-TIME", "T-DW-SEM", "T-SOLVER"],
+            [{"method": "smt-encoding", "engine": f"authztools {method} + cvc5", "queries": r.queries,
+              "solver_seconds": round(r.seconds, 3)}],
+            domain=domain,
+            counterexamples=cxs or None,
+            statement=_trace_statement(p, r),
+            shortfall_reason=None if level == "proof" else
+            "The window abstraction could not decide this property; the result covers bounded traces only.",
+        )  # fmt: skip
+        if result == "violated":
+            msg = f"{p.id} is violated (confirmed by dogwood replay)"
+            b.add_finding("verify/trace-property-violated", "error", msg, property=f"TP.{p.id}")
+
+
+def _trace_statement(p: bounded.Property, r: unbounded.TraceResult) -> str:
+    scope = (
+        "every session trace" if r.scope == "unbounded" else f"every session trace of at most {r.k} events"
+    )
+    what = {
+        "rate": f"at most {p.max} allowed requests in any {p.window} s",
+        "budget": f"allowed {p.field} totals at most {p.max} in any {p.window} s",
+        "prerequisite": f"each allowed request follows a {(p.requires or ('', ''))[1]} of "
+        f"{(p.requires or ('', ''))[0]} within {p.window} s",
+    }[p.kind]
+    note = "" if r.status != "refuted" or r.confirmed else " Refuted in the abstraction only (not confirmed)."
+    return f"{what}; checked for {scope}.{note}"
+
+
+def _trace_counterexample(
+    b: ReportBuilder,
+    out: Path,
+    p: bounded.Property,
+    r: unbounded.TraceResult,
+    setup: bounded.ReplaySetup,
+    rules: list[Any],
+) -> dict[str, Any]:
+    cx_id = safe_id(f"cx-TP.{p.id}-1")
+    log = out / "evidence" / "counterexamples" / f"{cx_id}.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    fields = bounded.action_fields(rules, [p])
+    log.write_text(bounded.to_log(r.trace, setup, fields))
+    b.add_proof_artifact(cx_id, "replay-trace", log, f"TP.{p.id}")
+    reqs = [e for e in r.trace if e.kind == "request"]
+    last = reqs[-1] if reqs else r.trace[-1]
+    rel = log.relative_to(out).as_posix()
+    return {
+        "id": cx_id,
+        "kind": "wrongly-allowed",
+        "request": {
+            "principal": setup.uid("principal"),
+            "action": last.action,
+            "resource": setup.uid("resource"),
+        },
+        "history": [
+            {"timestamp": e.time, "event": line}
+            for e, line in zip(r.trace, bounded.to_log(r.trace, setup, fields).splitlines(), strict=True)
+        ],
+        "expected": "deny",
+        "actual": "allow",
+        "reproduce": f"dogwood replay --policy-schema {setup.schema} --trace {rel} {setup.policies}",
+        "artifact": cx_id,
+    }
 
 
 def _verify(tc: Toolchain, b: ReportBuilder, cfg: ReportConfig, out: Path) -> None:

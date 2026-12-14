@@ -15,3 +15,6 @@ compliance: ../../../docs/design/examples/compliance/soc2.yaml
 lint:
   ranks: {classification: [0, 2], clearance: [0, 2]}   # public=0, internal=1, confidential=2
   # tool_group defaults to the AgentCore target's (crm)
+temporal:                        # Dogwood trace properties (rate, budget, prerequisite)
+  policies: policies.dw
+  properties: ../dogwood/bounded.yaml
