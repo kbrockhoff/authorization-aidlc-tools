@@ -1,0 +1,63 @@
+"""Lint for Cedar source policies (authztools-b3w). See `rules.py` for the
+rule table. Runs on Cedar's own JSON AST, so there is no second parser to
+trust; the source text is scanned only to locate findings."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, cast
+
+from authztools.lint.cedar.locate import first_line_containing, policy_spans
+from authztools.lint.cedar.rules import Finding, LintConfig, SchemaView, lint_entities, lint_policies
+from authztools.toolchain import Toolchain
+from authztools.toolchain.errors import InputRejectedError
+
+
+@dataclass(frozen=True)
+class Located:
+    finding: Finding
+    path: Path
+    line: int | None = None
+    end_line: int | None = None
+
+
+def _schema_json(tc: Toolchain, schema: Path) -> dict[str, Any]:
+    if schema.suffix == ".json":
+        return cast("dict[str, Any]", json.loads(schema.read_text()))
+    return tc.cedar.translate_schema(schema)
+
+
+def lint(
+    tc: Toolchain, schema: Path, policies: Path, entities: Path | None = None, cfg: LintConfig | None = None
+) -> list[Located]:
+    cfg = cfg or LintConfig()
+    out: list[Located] = []
+    try:  # parse first: validate does not classify a parse error (exit 1)
+        est = tc.cedar.translate_policy(policies)
+    except InputRejectedError as e:
+        out.append(Located(Finding("L0", "error", None, f"cedar cannot parse the policies: {e}"), policies))
+        return out
+    v = tc.cedar.validate(schema, policies, strict=True)
+    if not v.valid:
+        msg = "; ".join(m for d in v.diagnostics for m in d.flatten()) or "rejected"
+        out.append(Located(Finding("L0", "error", None, f"strict validation fails: {msg}"), policies))
+    view = SchemaView.from_json(_schema_json(tc, schema))
+    spans = {s.key: s for s in policy_spans(policies.read_text())}
+    for f in lint_policies(est, view, cfg):
+        if f.file == "schema":
+            out.append(Located(f, schema))
+            continue
+        span = spans.get(f.key) if f.key else None
+        out.append(Located(f, policies, span.start_line, span.end_line) if span else Located(f, policies))
+    if entities is not None:
+        etext = entities.read_text()
+        data = cast("list[dict[str, Any]]", json.loads(etext))
+        for f in lint_entities(data, view, cfg):
+            line = first_line_containing(etext, json.dumps(f.key)) if f.key else None
+            out.append(Located(f, entities, line))
+    return out
+
+
+__all__ = ["Finding", "LintConfig", "Located", "lint"]

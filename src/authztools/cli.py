@@ -226,6 +226,33 @@ def _lint_dogwood(args: argparse.Namespace) -> int:
     return EXIT_UNSOUND if errors else 0
 
 
+def _rank(spec: str) -> tuple[str, tuple[int, int]]:
+    attr, _, rng = spec.partition("=")
+    lo, sep, hi = rng.partition("..")
+    try:
+        if not attr or not sep or int(lo) > int(hi):
+            raise ValueError
+        return attr, (int(lo), int(hi))
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"expected ATTR=LOW..HIGH, got {spec!r}") from None
+
+
+def _lint_cedar(args: argparse.Namespace) -> int:
+    from authztools.lint.cedar import LintConfig, lint  # noqa: PLC0415
+
+    tc = Toolchain.discover()
+    cfg = LintConfig(ranks=dict(args.rank or []), tool_group=args.tool_group)
+    errors = 0
+    for loc in lint(tc, args.schema, args.policies, args.entities, cfg):
+        f = loc.finding
+        where = f"{loc.path}:{loc.line}" if loc.line else str(loc.path)
+        subject = f" [{f.subject}]" if f.subject else ""
+        hole = f" (hole {f.hole_class})" if f.hole_class else ""
+        print(f"{where}: {f.severity} {f.code}{subject}: {f.message}{hole}")
+        errors += f.severity == "error"
+    return EXIT_UNSOUND if errors else 0
+
+
 def _lint_rebac(args: argparse.Namespace) -> int:
     from authztools.ir import rebac  # noqa: PLC0415
 
@@ -454,6 +481,17 @@ def build_parser() -> argparse.ArgumentParser:
 def _add_lint_parsers(sub: Any) -> None:
     li = sub.add_parser("lint", help="lint policy sources")
     lis = li.add_subparsers(dest="lint_target", required=True)
+    lc = lis.add_parser("cedar", help="Cedar source policies: the analyzable fragment and structural rules")
+    lc.add_argument("--schema", type=Path, required=True)
+    lc.add_argument("--policies", type=Path, required=True)
+    lc.add_argument(
+        "--entities", type=Path, help="Cedar entities JSON: also lint rank attributes in the data"
+    )
+    lc.add_argument(
+        "--rank", type=_rank, action="append", metavar="ATTR=LOW..HIGH", help="a rank attribute (repeatable)"
+    )
+    lc.add_argument("--tool-group", help="the action group whose members are agent tools")
+    lc.set_defaults(func=_lint_cedar)
     ld = lis.add_parser("dogwood", help="the restricted Dogwood temporal profile (.dw)")
     ld.add_argument("files", type=Path, nargs="+")
     ld.add_argument("-v", "--verbose", action="store_true", help="also print info findings")

@@ -35,6 +35,8 @@ from typing import Any, cast
 import yaml
 
 from authztools.ir.policy import read_policies
+from authztools.lint.cedar import LintConfig
+from authztools.lint.cedar import lint as lint_cedar
 from authztools.report import render
 from authztools.report.build import (
     RESULT,
@@ -82,6 +84,7 @@ class ReportConfig:
     targets: tuple[TargetSpec, ...] = ()
     acknowledged: frozenset[str] = frozenset()
     compliance: Path | None = None
+    lint: LintConfig = field(default_factory=LintConfig)
     extra: dict[str, Any] = field(default_factory=dict[str, Any])
 
 
@@ -115,7 +118,26 @@ def load_config(path: Path) -> ReportConfig:
         targets=tuple(targets),
         acknowledged=frozenset(str(x) for x in cast("list[object]", d.get("acknowledged", []))),
         compliance=(base / str(d["compliance"])) if d.get("compliance") else None,
+        lint=_lint_config(path, cast("dict[str, Any]", d.get("lint") or {}), targets),
     )
+
+
+def _lint_config(path: Path, d: dict[str, Any], targets: list[TargetSpec]) -> LintConfig:
+    """`lint: {ranks: {attr: [lo, hi]}, tool_group: G}`. The tool group
+    defaults to the AgentCore target's `tool_group`."""
+    ranks: dict[str, tuple[int, int]] = {}
+    for attr, rng in cast("dict[str, Any]", d.get("ranks") or {}).items():
+        r = cast("list[Any]", rng) if isinstance(rng, list) else []
+        if len(r) != 2 or not all(isinstance(x, int) and not isinstance(x, bool) for x in r) or r[0] > r[1]:
+            raise ReportError(f"{path}: lint.ranks.{attr} must be [low, high] integers")
+        ranks[str(attr)] = (int(r[0]), int(r[1]))
+    group = d.get("tool_group")
+    if group is None:
+        for t in targets:
+            if t.kind == "agentcore":
+                group = cast("dict[str, Any]", yaml.safe_load(t.config.read_text()) or {}).get("tool_group")
+                break
+    return LintConfig(ranks=ranks, tool_group=None if group is None else str(group))
 
 
 def _now() -> str:
@@ -152,6 +174,7 @@ def generate(
     b.add_input(cfg.entities, "entity-snapshot")
     b.add_input(cfg.invariants, "invariants")
     _base_assumptions(b)
+    _lint(tc, b, cfg)
     _verify(tc, b, cfg, out)
     if cfg.hygiene:
         _hygiene(tc, b, cfg)
@@ -194,6 +217,41 @@ def _base_assumptions(b: ReportBuilder) -> None:
         "partially-validated",
         method="counterexamples re-evaluated with cedar authorize",
     )
+
+
+def _lint(tc: Toolchain, b: ReportBuilder, cfg: ReportConfig) -> None:
+    roles = {cfg.policies: "source-policy", cfg.schema: "source-schema", cfg.entities: "entity-snapshot"}
+    failed: set[str] = set()
+    for loc in lint_cedar(tc, cfg.schema, cfg.policies, cfg.entities, cfg.lint):
+        f = loc.finding
+        if f.severity == "error":
+            failed.add(f.code)
+        where: dict[str, Any] = {"path": b.add_input(loc.path, roles[loc.path])}
+        if loc.line is not None:
+            where["start_line"] = loc.line
+        if loc.end_line is not None:
+            where["end_line"] = loc.end_line
+        subject = f"{f.subject}: " if f.subject else ""
+        b.add_finding(f.code, f.severity, subject + f.message, location=where, hole_class=f.hole_class)
+    if cfg.lint.ranks:
+        attrs = ", ".join(f"{a} {lo}..{hi}" for a, (lo, hi) in sorted(cfg.lint.ranks.items()))
+        b.add_assumption(
+            "T-RANK",
+            "encoding",
+            f"Rank attributes ({attrs}) stay in range, enforced by lint L2/L4; "
+            "proofs quantify over all Long values.",
+            "unvalidated" if failed & {"L0", "L2", "L4"} else "validated",
+            method="lint L2/L4 on every run",
+        )
+    if cfg.lint.tool_group:
+        b.add_assumption(
+            "T-OPENSET",
+            "encoding",
+            f"Invariants over the tool group {cfg.lint.tool_group!r} cover tools added later through "
+            "sentinel tool actions, together with lint L3 (permits name tools literally).",
+            "unvalidated" if failed & {"L0", "L3"} else "validated",
+            method="lint L3 on every run",
+        )
 
 
 def _verify(tc: Toolchain, b: ReportBuilder, cfg: ReportConfig, out: Path) -> None:

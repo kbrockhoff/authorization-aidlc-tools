@@ -64,7 +64,7 @@ policy (*.cedar, *.dw) ──► lint ──► verify (SymCC proofs, counterexa
 | IR: rule conditions with leaf polarity and fail-closed folding; ReBAC userset rewrites and derived edges (`authztools lint rebac`) | **Working** | `src/authztools/ir/` |
 | `verify`: invariants proved with SymCC, rule hygiene, evidence bundle | **Working** | `src/authztools/verify/` |
 | Audit report: JSON (schema-valid, deterministic), Markdown, HTML, SARIF, compliance evidence status (`authztools report`) | **Working** (signing planned) | `src/authztools/report/` |
-| Cedar lint | Planned | `src/authztools/lint/` |
+| Cedar source lint (`authztools lint cedar`; also run by `authztools report`) | **Working** | `src/authztools/lint/cedar/` |
 | AgentCore: rounding-safe number bounds (`authztools lint agentcore-bounds`) and a weekly live probe | **Working** | `src/authztools/translate/agentcore/bounds.py`, `tools/probes/` |
 | AgentCore translator: restricted Cedar, claims as tags, soundness proof (`authztools translate agentcore`) | **Working** | `src/authztools/translate/agentcore/` |
 | Google Agent Gateway translator: UAP plan, `accept` and `role-class` modes (`authztools translate google`) | **Working** | `src/authztools/translate/google/` |
@@ -240,6 +240,32 @@ print the plan without changing anything.
 
 `authztools keto check-config --config keto.yml` runs only the config
 checks.
+
+### Lint Cedar source policies
+
+```bash
+uv run authztools lint cedar --schema schema.cedarschema --policies policies.cedar \
+  --entities entities.json --rank classification=0..2 --rank clearance=0..2 --tool-group crm
+```
+
+Lint runs on Cedar's own JSON AST (`cedar translate-policy`) and reports
+located findings:
+
+| Code | Severity | What |
+|---|---|---|
+| L0 | error | Cedar cannot parse the policies, or strict validation fails |
+| L1 | error | a policy has no `@id` (traceability) |
+| L2 | error | a literal compared with a `--rank` attribute is outside its range |
+| L3 | error / warning | a permit can match actions added later: unconstrained `action`, or `action in G` for an action group. Error (hole 8b.2) when it can cover `--tool-group` tools |
+| L4 | error | entity data: a `--rank` attribute is missing (untagged resource, hole 8a.5) or out of range |
+| L6 | error | outside the analyzable fragment: templates, the empty set literal `[]` |
+| L7 | warning | a wildcard `like` over a principal attribute that widens access (hole 8b.4) |
+
+`authztools report` runs the same lint. Configure it in `authztools.yaml`
+under `lint: {ranks: {classification: [0, 2]}, tool_group: crm}`; the tool
+group defaults to the AgentCore target's. The findings go into the report
+and SARIF, and back the `T-RANK` and `T-OPENSET` assumptions. The command
+exits 1 if there is any error.
 
 ### Lint Dogwood temporal rules
 

@@ -11,3 +11,6 @@ targets:
     config: google.yaml
     required_assurance: proof   # soundness is exhaustive today, so this shows as a shortfall (as in the design example)
 compliance: ../../../docs/design/examples/compliance/soc2.yaml
+lint:
+  ranks: {classification: [0, 2], clearance: [0, 2]}   # public=0, internal=1, confidential=2
+  # tool_group defaults to the AgentCore target's (crm)

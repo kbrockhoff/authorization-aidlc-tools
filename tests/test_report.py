@@ -196,6 +196,33 @@ def test_deterministic_apart_from_run_fields(toolchain: Toolchain, tmp_path: Pat
 
 
 @pytest.mark.toolchain
+def test_lint_backs_the_encoding_assumptions(bundle: tuple[dict[str, Any], Path]) -> None:
+    r, _ = bundle
+    status = {a["id"]: a["validation"]["status"] for a in r["assumptions"]}
+    assert status["T-RANK"] == status["T-OPENSET"] == "validated"
+    assert "'crm'" in next(a["statement"] for a in r["assumptions"] if a["id"] == "T-OPENSET")
+
+
+@pytest.mark.toolchain
+def test_lint_finding_is_located_and_fails_the_verdict(toolchain: Toolchain, tmp_path: Path) -> None:
+    cfg = _config(tmp_path, "effective_access: false\n", policies="defects/X3/policies.cedar")
+    try:
+        r = generate(toolchain, load_config(cfg), tmp_path / "out")
+    finally:
+        cfg.unlink()
+    (l3,) = [f for f in r["findings"] if f["rule_id"] == "L3"]
+    assert l3["level"] == "error" and l3["hole_class"] == "8b.2" and l3["message"].startswith("X3: ")
+    assert l3["location"]["path"].endswith("defects/X3/policies.cedar")
+    assert l3["location"]["start_line"] == 160
+    assert {"code": "error-finding", "ref": l3["id"]} in r["verdict"]["reasons"]
+    openset = next(a for a in r["assumptions"] if a["id"] == "T-OPENSET")
+    assert openset["validation"]["status"] == "unvalidated"
+    sarif = json.loads((tmp_path / "out" / "findings.sarif").read_text())
+    (res,) = [x for x in sarif["runs"][0]["results"] if x["ruleId"] == "L3"]
+    assert res["locations"][0]["physicalLocation"]["region"] == {"startLine": 160, "endLine": 162}
+
+
+@pytest.mark.toolchain
 def test_violated_property_carries_a_replayable_counterexample(toolchain: Toolchain, tmp_path: Path) -> None:
     cfg = _config(tmp_path, "effective_access: false\n", policies="defects/X7/policies.cedar")
     try:
