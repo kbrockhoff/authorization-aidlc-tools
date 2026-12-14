@@ -127,6 +127,17 @@ CASES: dict[str, Case] = {
         'Table::"sales.orders"',
         schema=SCHEMA,
     ),
+    # --- run-tests (batch authorize): allow with reasons, deny, and evaluation errors
+    "authorize_batch_reference": lambda tc: tc.cedar.authorize_batch(
+        POLICIES,
+        ENTITIES,
+        [
+            ('User::"sales_analyst_us"', 'Action::"read"', 'Table::"sales.orders"'),
+            ('User::"sales_analyst_us"', 'Action::"read"', 'Table::"finance.ledger"'),
+            ('User::"sales_contractor"', 'Action::"read"', 'Table::"sales.customers"'),
+            ('User::"nobody"', 'Action::"read"', 'Table::"sales.orders"'),
+        ],
+    ),
     # --- tpe
     "tpe_unknown_principal": lambda tc: tc.cedar.tpe(
         SCHEMA, POLICIES, ENTITIES, "User", 'Action::"read"', "Table", resource_eid="sales.customers"
@@ -169,7 +180,7 @@ CASES: dict[str, Case] = {
 
 # Placeholders used for the tool paths in recorded argv.
 FAKE_TOOLS = {"cedar": "<cedar>", "cvc5": "<cvc5>", "dogwood": "<dogwood>"}
-_TMP_CONTEXT = re.compile(r"^.*/authztools-[^/]+/context\.json$")
+_TMP_FILE = re.compile(r"^.*/authztools-[^/]+/(?P<name>\w+\.json)$")
 _DROP_KEYS = {"seconds"}  # wall-clock, not part of the format
 
 
@@ -196,7 +207,7 @@ def run_case(case: Case, tc: Toolchain) -> Any:
 
 def normalize_argv(argv: Sequence[str], tool_paths: dict[str, str]) -> list[str]:
     rev = {v: f"<{k}>" for k, v in tool_paths.items()}
-    return ["<tmp>/context.json" if _TMP_CONTEXT.match(a) else rev.get(a, a) for a in argv]
+    return [f"<tmp>/{m['name']}" if (m := _TMP_FILE.match(a)) else rev.get(a, a) for a in argv]
 
 
 class RecordingRunner:

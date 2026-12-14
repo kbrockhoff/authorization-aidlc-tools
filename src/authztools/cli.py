@@ -293,6 +293,42 @@ def _lint_agentcore_bounds(args: argparse.Namespace) -> int:
     return EXIT_UNSOUND if errors else 0
 
 
+def _translate_lakeformation(args: argparse.Namespace) -> int:
+    from authztools.translate.lakeformation.config import LakeFormationError  # noqa: PLC0415
+    from authztools.translate.lakeformation.translator import AccountState, translate  # noqa: PLC0415
+
+    tc = Toolchain.discover()
+    try:
+        account = AccountState.load(args.account_state.read_text()) if args.account_state else None
+        t = translate(
+            tc, args.schema, args.policies, args.entities, args.config.read_text(),
+            account=account, prove=not args.no_proof,
+        )  # fmt: skip
+    except LakeFormationError as e:
+        print(f"authztools: Lake Formation translation refused: {e}", file=sys.stderr)
+        return EXIT_REFUSED
+    t.write(args.out)
+    print(f"wrote {args.out}: {len(t.grants)} tag-expression grants, {len(t.filters)} data cells filters")
+    for r in t.report:
+        if r["status"] != "translated":
+            print(f"  {r['status']} {r['rule']}: {r['via']}")
+    for g in t.gaps:
+        print(f"  completeness gap (fail closed): {g}")
+    if t.i6 is not None:
+        print(f"  I6 (LF model + bindings => source): {t.i6.value}")
+        for f in t.i6_failing:
+            print(f"    {f}")
+        c = t.completeness or {}
+        print(
+            f"  completeness over the snapshot: {c.get('requests')} requests, "
+            f"{len(c.get('source_allows_lf_denies', []))} gaps, "
+            f"{len(c.get('lf_allows_source_denies', []))} LF allows the source denies"
+        )
+        if t.i6.value != "proved":
+            return EXIT_UNSOUND
+    return 0
+
+
 def _translate_agentcore(args: argparse.Namespace) -> int:
     from authztools.translate.agentcore.bounds import BoundsError  # noqa: PLC0415
     from authztools.translate.agentcore.translator import AgentCoreError, translate  # noqa: PLC0415
@@ -445,6 +481,21 @@ def build_parser() -> argparse.ArgumentParser:
     k.add_argument("--out", type=Path, required=True)
     k.add_argument("--no-proof", action="store_true", help="skip the SymCC I6 soundness proof")
     k.set_defaults(func=_translate_keto)
+    lf = trs.add_parser(
+        "lakeformation", help="AWS Lake Formation: LF-Tags, tag-expression grants, data cells filters"
+    )
+    _add_source_args(lf)
+    lf.add_argument(
+        "--config", type=Path, required=True, help="lakeformation.yaml: tags, permissions, row filter"
+    )
+    lf.add_argument("--out", type=Path, required=True, help="directory for lf-plan.json and the Cedar model")
+    lf.add_argument(
+        "--account-state",
+        type=Path,
+        help="account facts outside the plan (IAMAllowedPrincipals, S3 access) to include in the I6 proof",
+    )
+    lf.add_argument("--no-proof", action="store_true", help="skip the I6 proof and the completeness check")
+    lf.set_defaults(func=_translate_lakeformation)
     ag = trs.add_parser("agentcore", help="Amazon Bedrock AgentCore Policy (restricted Cedar)")
     ag.add_argument("--schema", type=Path, required=True)
     ag.add_argument("--policies", type=Path, required=True)

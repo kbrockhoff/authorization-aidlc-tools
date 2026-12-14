@@ -1,0 +1,21 @@
+# Lake Formation translation inputs for the reference policy (authztools-hh7).
+catalog_id: "111122223333"
+principal_type: User
+role_arn: "arn:aws:iam::111122223333:role/{id}"   # source principal id -> IAM role
+permissions:                 # source action -> LF permissions on TABLE grants
+  read: [SELECT]
+  describe: [DESCRIBE]
+  write: [INSERT, DELETE]
+tags:                        # LF-Tag key -> the resource attribute it carries
+  domain: {level: database, attribute: domain}
+  classification:
+    level: table
+    attribute: classification
+    values: {public: 0, internal: 1, confidential: 2}
+  row_filtered: {level: table, has: row_region_column}
+  pii: {level: column, attribute: pii, default: false}
+row_filter:                  # data cells filters for region-restricted reads
+  attribute: region          # Row attribute (finite enum)
+  column: row_region_column  # Table attribute naming the filtered column
+admins:
+  - arn:aws:iam::111122223333:role/policy_deployer

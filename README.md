@@ -68,7 +68,7 @@ policy (*.cedar, *.dw) ──► lint ──► verify (SymCC proofs, counterexa
 | AgentCore: rounding-safe number bounds (`authztools lint agentcore-bounds`) and a weekly live probe | **Working** | `src/authztools/translate/agentcore/bounds.py`, `tools/probes/` |
 | AgentCore translator: restricted Cedar, claims as tags, soundness proof (`authztools translate agentcore`) | **Working** | `src/authztools/translate/agentcore/` |
 | Google Agent Gateway translator: UAP plan, `accept` and `role-class` modes (`authztools translate google`) | **Working** | `src/authztools/translate/google/` |
-| Lake Formation translator | Planned (spike prototype exists) | `spikes/policy-language/cedar/targets/lakeformation/` |
+| Lake Formation translator: LF-Tags, tag-expression grants, data cells filters, I6 proof (`authztools translate lakeformation`) | **Working** | `src/authztools/translate/lakeformation/` |
 
 Work is tracked with [beads](https://github.com/gastownhall/beads):
 `bd ready` lists what is available.
@@ -325,6 +325,41 @@ Lint rejects:
   name its own userset.
 
 `tests/fixtures/rebac-derived/` is a complete example.
+
+### Translate data rules to Lake Formation
+
+`authztools translate lakeformation` compiles the data plane to LF-Tags,
+TABLE tag-expression grants and data cells filters
+([example config](tests/fixtures/reference/lakeformation.yaml)):
+
+```bash
+uv run authztools translate lakeformation --schema schema.cedarschema \
+  --policies policies.cedar --entities entities.json \
+  --config lakeformation.yaml --out lf/ [--account-state account.yaml]
+```
+
+- Each LF-Tag key carries one finite resource attribute: an enum, a ranked
+  `Long`, a `Bool`, or the presence of an optional attribute. The config
+  is refused if a resource attribute is neither a tag nor a catalog link,
+  or if a policy names a single catalog resource. LF could not express
+  either.
+- For every IAM role and permission, the source decides every point of the
+  tag lattice. Forbids are compiled by narrowing, and the allowed points
+  are packed into tag expressions. Every expression names every key, so a
+  resource without a valid tag never matches (8a.5).
+- A role that may read only some rows of a row-filtered table gets a data
+  cells filter, `region IN (...)`, over the values the source allows.
+- **I6**: the plan, re-expressed as Cedar (`lf_model.cedar`), plus binding
+  assumptions that pin the named roles and catalog resources to the
+  snapshot (`lf_bindings.cedar`), is proved by SymCC to imply the source.
+  Completeness is checked exhaustively over the snapshot.
+- `--account-state` adds account facts outside the plan, such as
+  `iam_allowed_principals: [sales]` (8a.1) or
+  `s3_access: {data_engineer: [hr]}` (8a.3). The proof then covers the
+  account as deployed, and refutes these holes with a counterexample.
+
+The command exits 1 if I6 is not proved, and 2 if the translation is
+refused.
 
 ### Translate agent rules to AgentCore Policy
 
