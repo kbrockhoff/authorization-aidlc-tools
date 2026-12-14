@@ -52,7 +52,10 @@ from authztools.translate.agentcore.translator import tools as agentcore_tools
 from authztools.translate.agentcore.translator import translate as translate_agentcore
 from authztools.translate.google.translator import GooglePlan, uap_allows
 from authztools.translate.google.translator import translate as translate_google
+from authztools.translate.lakeformation.translator import MODEL_AND_BINDINGS, AccountState, LakeFormationPlan
+from authztools.translate.lakeformation.translator import translate as translate_lakeformation
 from authztools.verify import evidence
+from authztools.verify.counterexample import Replay, record
 from authztools.verify.hygiene import hygiene
 from authztools.verify.invariants import load as load_invariants
 from authztools.verify.invariants import verify
@@ -70,6 +73,7 @@ class TargetSpec:
     kind: str
     config: Path
     required_assurance: str = "proof"
+    account_state: Path | None = None  # lakeformation: account facts outside the plan
 
 
 @dataclass(frozen=True)
@@ -100,12 +104,18 @@ def load_config(path: Path) -> ReportConfig:
     targets: list[TargetSpec] = []
     for tid, spec in cast("dict[str, dict[str, Any]]", d.get("targets") or {}).items():
         kind = str(spec.get("kind"))
-        if kind not in ("agentcore", "google"):
+        if kind not in ("agentcore", "google", "lakeformation"):
             raise ReportError(
-                f"target {tid}: kind must be agentcore or google (keto runs on its own ReBAC source)"
+                f"target {tid}: kind must be agentcore, google or lakeformation "
+                "(keto runs on its own ReBAC source)"
             )
+        if "account_state" in spec and kind != "lakeformation":
+            raise ReportError(f"target {tid}: account_state applies to lakeformation targets only")
+        acct = base / str(spec["account_state"]) if spec.get("account_state") else None
         targets.append(
-            TargetSpec(tid, kind, base / str(spec["config"]), str(spec.get("required_assurance", "proof")))
+            TargetSpec(
+                tid, kind, base / str(spec["config"]), str(spec.get("required_assurance", "proof")), acct
+            )
         )
     return ReportConfig(
         path=path,
@@ -180,10 +190,10 @@ def generate(
         _hygiene(tc, b, cfg)
     schema_json = tc.cedar.translate_schema(cfg.schema)
     rules = read_policies(tc.cedar.translate_policy(cfg.policies))
-    ac, gp = _targets(tc, b, cfg, out, rules, schema_json)
+    ac, gp, lf = _targets(tc, b, cfg, out, rules, schema_json)
     if cfg.effective_access:
         b.effective = effective_access(
-            tc, schema_json, cfg.policies, cfg.entities, _enforced_on(cfg, ac, gp), b.base
+            tc, schema_json, cfg.policies, cfg.entities, _enforced_on(cfg, ac, gp, lf), b.base
         )
     else:
         b.effective = {"basis": "not computed (effective_access: false)", "principals": []}
@@ -324,13 +334,23 @@ def _targets(
     out: Path,
     rules: list[Any],
     schema_json: dict[str, Any],
-) -> tuple[AgentCoreTranslation | None, GooglePlan | None]:
+) -> tuple[AgentCoreTranslation | None, GooglePlan | None, LakeFormationPlan | None]:
     agent_rules: set[str] = set()
     ac: AgentCoreTranslation | None = None
     gp: GooglePlan | None = None
+    lf: LakeFormationPlan | None = None
     for t in cfg.targets:
         b.add_input(t.config, "platform-model", target=t.id)
-        if t.kind == "agentcore":
+        if t.kind == "lakeformation":
+            acct = None
+            if t.account_state is not None:
+                b.add_input(t.account_state, "platform-model", target=t.id)
+                acct = AccountState.load(t.account_state.read_text())
+            lf = translate_lakeformation(
+                tc, cfg.schema, cfg.policies, cfg.entities, t.config.read_text(), account=acct
+            )
+            _lakeformation(b, t, lf, cfg, out, rules)
+        elif t.kind == "agentcore":
             ac = translate_agentcore(tc, cfg.schema, cfg.policies, t.config.read_text())
             _agentcore(b, t, ac, cfg, out, rules, schema_json)
             agent_rules |= set(ac.agent_tools)
@@ -339,15 +359,20 @@ def _targets(
             _google(b, t, gp, cfg, out, rules)
             agent_rules |= {e["rule"] for e in gp.report}
     b.add_source_rules(rules, cfg.policies, agent_rules)
-    return ac, gp
+    return ac, gp, lf
 
 
-def _enforced_on(cfg: ReportConfig, ac: AgentCoreTranslation | None, gp: GooglePlan | None) -> Any:
-    """Which targets would allow a principal's granted actions (empty for the data plane today)."""
+def _enforced_on(
+    cfg: ReportConfig, ac: AgentCoreTranslation | None, gp: GooglePlan | None, lf: LakeFormationPlan | None
+) -> Any:
+    """Which targets would allow a principal's granted actions."""
 
     def on(principal: str, resource: str, rtype: str, actions: list[str]) -> list[str]:
-        del resource, rtype
         out: list[str] = []
+        if lf is not None:
+            pid, rid = (json.loads(u.split("::", 1)[1]) for u in (principal, resource))
+            if any((pid, a, rtype, rid) in lf.allowed for a in actions):
+                out.append(next(t.id for t in cfg.targets if t.kind == "lakeformation"))
         if ac is not None and any(a in r.tools for r in ac.rules if r.effect == "permit" for a in actions):
             out.append(next(t.id for t in cfg.targets if t.kind == "agentcore"))
         if gp is not None:
@@ -578,6 +603,164 @@ def _google(
             b.link(rule.id, t.id, "narrowed", [], "no role class whose every member is allowed")
         else:
             b.link(rule.id, t.id, "exact", elements, str(e.get("via", ""))[:200] or None)
+
+
+def _lakeformation(
+    b: ReportBuilder, t: TargetSpec, lf: LakeFormationPlan, cfg: ReportConfig, out: Path, rules: list[Any]
+) -> None:
+    plan_dir = out / "plans" / t.id
+    lf.write(plan_dir)
+    plan = b.add_input(plan_dir / "lf-plan.json", "target-plan", target=t.id, derived_from=[cfg.policies])
+    model = b.add_input(plan_dir / "lf_model.cedar", "target-plan", target=t.id, derived_from=[cfg.policies])
+    binds = b.add_input(
+        plan_dir / "lf_bindings.cedar", "target-plan", target=t.id, derived_from=[cfg.entities]
+    )
+    b.add_proof_artifact(f"pa-{t.id}-lf-model", "derived-policy", plan_dir / "lf_model.cedar", f"I6.{t.id}")
+    b.add_proof_artifact(
+        f"pa-{t.id}-lf-bindings", "derived-policy", plan_dir / "lf_bindings.cedar", f"I6.{t.id}"
+    )
+    pid = f"I6.{t.id}"
+    acct_id = f"T-LF-ACCOUNT.{t.id}"
+    cxs: list[dict[str, Any]] = []
+    for n, (env, m) in enumerate(lf.i6_counterexamples, start=1):
+        rec = record(f"cx-{pid}-{n}", m)
+        replay = Replay("implies", env, cfg.schema, (plan_dir / MODEL_AND_BINDINGS, cfg.policies))
+        b.add_proof_artifact(rec["id"], "counterexample", evidence.write(out, rec, replay), pid)
+        cxs.append(rec)
+    b.add_property(
+        pid,
+        "Lake Formation plan allows no more than the source (all attribute values, under bindings)",
+        "translation-soundness",
+        RESULT[lf.i6] if lf.i6 else "not-run",
+        "proof",
+        t.required_assurance,
+        ["T-CEDAR", "T-SOLVER", f"T-LF.{t.id}", f"T-LFBIND.{t.id}", acct_id],
+        [
+            {
+                "method": "symcc",
+                "engine": ENGINE,
+                "queries": len(lf.i6_envs),
+                "solver_seconds": round(lf.i6_seconds, 3),
+                "environments": [f"{p} x {a} x {r}" for p, a, r in lf.i6_envs],
+                "artifacts": [f"pa-{t.id}-lf-model", f"pa-{t.id}-lf-bindings"],
+            }
+        ],
+        target=t.id,
+        counterexamples=cxs or None,
+        statement="For every principal, table/column/row, action and attribute value: "
+        "LF model + bindings allows => the source allows."
+        + (f" Failing: {'; '.join(lf.i6_failing)}" if lf.i6_failing else ""),
+    )
+    b.add_assumption(
+        f"T-LF.{t.id}",
+        "platform-model",
+        "Lake Formation semantics: grants combine as a union, LF-Tags inherit database -> table -> "
+        "column, a full-table grant covers every row, a data cells filter only its rows and columns",
+        "unvalidated",
+        target=t.id,
+        artifact=model,
+        method="integration tests against a real account (planned)",
+    )
+    b.add_assumption(
+        f"T-LFBIND.{t.id}",
+        "data-binding",
+        "The named roles and catalog resources have exactly the attributes of the entity snapshot",
+        "unvalidated",
+        target=t.id,
+        artifact=binds,
+    )
+    acct = lf.account
+    if t.account_state is None:
+        b.add_assumption(
+            acct_id,
+            "platform-model",
+            "No IAMAllowedPrincipals grant and no IAM S3 access to registered locations (8a.1, 8a.3)",
+            "unvalidated",
+            target=t.id,
+        )
+    else:
+        b.add_assumption(
+            acct_id,
+            "platform-model",
+            "The account state lists every IAMAllowedPrincipals grant and IAM S3 access to registered "
+            "locations; they are part of the proved model",
+            "partially-validated",
+            target=t.id,
+            method="declared account state (no live discovery yet)",
+        )
+        text = t.account_state.read_text()
+        where = b.add_input(t.account_state, "platform-model", target=t.id)
+        for db in acct.iam_allowed_principals:
+            b.add_finding(
+                "lakeformation/iam-allowed-principals",
+                "error",
+                f"IAMAllowedPrincipals is still granted on database {db}: every IAM principal with "
+                "Glue and S3 access bypasses the LF plan",
+                hole_class="8a.1",
+                target=t.id,
+                property=pid,
+                location=_loc(where, text, "iam_allowed_principals"),
+            )
+        for p, dbs in acct.s3_access.items():
+            for db in dbs:
+                b.add_finding(
+                    "lakeformation/s3-bypass",
+                    "error",
+                    f"{p} can read the registered S3 location of database {db} directly, bypassing LF",
+                    hole_class="8a.3",
+                    target=t.id,
+                    property=pid,
+                    location=_loc(where, text, p),
+                )
+    for g in lf.gaps:
+        b.add_finding("lakeformation/completeness-gap", "note", f"fail closed: {g}", target=t.id)
+    comp = lf.completeness or {}
+    untrans = [
+        {
+            "rule": e["rule"],
+            "reasons": ["platform-limit"],
+            "handling": "omitted-permit",
+            "detail": e["via"],
+            "acknowledged": _ack(cfg, e["rule"]),
+        }
+        for e in lf.report
+        if e["status"] == "untranslatable"
+    ]
+    b.targets[t.id] = {
+        "id": t.id,
+        "kind": "lakeformation",
+        "plan": [plan, model, binds],
+        "soundness": pid,
+        "completeness": {
+            "requests_checked": int(comp.get("requests", 0)),
+            "gaps": list(comp.get("source_allows_lf_denies", [])),
+        },
+        "untranslatable": untrans,
+        "drift": {"status": "not-checked"},
+    }
+    grants = {n: g for n, g in enumerate(lf.grants, start=1)}
+    by_rule = {e["rule"]: e for e in lf.report}
+    for rule in rules:
+        e = by_rule.get(rule.id)
+        if e is None:
+            b.link(rule.id, t.id, "not-applicable", [])
+            continue
+        elements = [f"{plan}#grant-{n}" for n, g in grants.items() if rule.id in g.source_rules]
+        elements += [f"{plan}#dcf-{f.name}" for f in lf.filters if rule.id in f.source_rules]
+        if e["status"] == "untranslatable":
+            b.link(rule.id, t.id, "untranslatable", [])
+        elif rule.effect == "forbid":
+            b.link(rule.id, t.id, "narrowed", [], str(e["via"]))
+        else:
+            b.link(rule.id, t.id, "exact", elements, None if elements else str(e["via"]))
+
+
+def _loc(path: str, text: str, needle: str) -> dict[str, Any]:
+    """The first non-comment line of a YAML file that mentions `needle`."""
+    for n, line in enumerate(text.splitlines(), start=1):
+        if needle in line and not line.lstrip().startswith("#"):
+            return {"path": path, "start_line": n}
+    return {"path": path}
 
 
 def sha(path: Path) -> str:

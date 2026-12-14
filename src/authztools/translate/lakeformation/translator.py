@@ -40,8 +40,10 @@ import yaml
 from authztools.ir.policy import Rule, read_policies
 from authztools.toolchain import Decision, Env, ProofStatus, Toolchain
 from authztools.translate.lakeformation.config import Config, LakeFormationError, Tag, load_config
+from authztools.verify.counterexample import CounterexampleError, Minimised, Replay, minimise
 
 SYN = "__lf__"
+MODEL_AND_BINDINGS = "lf_model+bindings.cedar"  # the left-hand side of the I6 implication
 
 
 def _o(v: object) -> dict[str, Any]:
@@ -130,7 +132,13 @@ class LakeFormationPlan:
     bindings: str = ""
     i6: ProofStatus | None = None
     i6_failing: list[str] = field(default_factory=list[str])
+    i6_envs: list[Env] = field(default_factory=list[Env])
+    i6_seconds: float = 0.0
+    # refutations confirmed and minimised by the concrete evaluator (replay: MODEL_AND_BINDINGS => source)
+    i6_counterexamples: list[tuple[Env, Minimised]] = field(default_factory=list[tuple[Env, Minimised]])
     completeness: dict[str, Any] | None = None
+    # snapshot requests (principal id, action, resource type, resource id) the LF model allows
+    allowed: set[tuple[str, str, str, str]] = field(default_factory=set[tuple[str, str, str, str]])
 
     def to_json(self) -> dict[str, Any]:
         c = self.config
@@ -141,6 +149,7 @@ class LakeFormationPlan:
             "tag_assignments": self.assignments,
             "grants": [
                 {
+                    "id": f"grant-{n}",
                     "principal": c.arn(g.principal),
                     "permissions": list(g.permissions),
                     "resource": {
@@ -153,10 +162,11 @@ class LakeFormationPlan:
                     "grantable": False,
                     "source_rules": list(g.source_rules),
                 }
-                for g in self.grants
+                for n, g in enumerate(self.grants, start=1)
             ],
             "data_cells_filters": [
                 {
+                    "id": f"dcf-{f.name}",
                     "TableCatalogId": c.catalog_id,
                     "DatabaseName": f.database,
                     "TableName": f.table_name,
@@ -222,6 +232,7 @@ class LakeFormationPlan:
         (out / "lf-plan.json").write_text(json.dumps(self.to_json(), indent=2) + "\n")
         (out / "lf_model.cedar").write_text(self.model)
         (out / "lf_bindings.cedar").write_text(self.bindings)
+        (out / MODEL_AND_BINDINGS).write_text(self.model + "\n" + self.bindings)
 
 
 def _tb(kind: str, text: str) -> dict[str, str]:
@@ -823,7 +834,7 @@ def _envs(src: _Source) -> list[Env]:
 def prove_i6(
     tc: Toolchain, plan: LakeFormationPlan, src: _Source, schema: Path, policies: Path, workdir: Path
 ) -> tuple[ProofStatus, list[str]]:
-    lhs = workdir / "lf_model+bindings.cedar"
+    lhs = workdir / MODEL_AND_BINDINGS
     lhs.write_text(plan.model + "\n" + plan.bindings)
     v = tc.cedar.validate(schema, lhs, strict=True)
     if not v.valid:  # a rendering bug, not a property of the source
@@ -831,8 +842,10 @@ def prove_i6(
         raise LakeFormationError(f"the generated LF model does not validate against the schema: {msg}")
     statuses: set[ProofStatus] = set()
     failing: list[str] = []
-    for env in _envs(src):
+    plan.i6_envs = _envs(src)
+    for env in plan.i6_envs:
         r = tc.cedar.implies(env, schema, lhs, policies)
+        plan.i6_seconds += r.seconds
         statuses.add(r.status)
         if r.status is not ProofStatus.PROVED:
             detail = ""
@@ -840,6 +853,12 @@ def prove_i6(
                 detail = (
                     f": {r.counterexample.principal} {r.counterexample.action} {r.counterexample.resource}"
                 )
+            if r.status is ProofStatus.REFUTED and r.counterexample is not None:
+                try:
+                    m = minimise(tc, Replay("implies", env, schema, (lhs, policies)), r.counterexample)
+                    plan.i6_counterexamples.append((env, m))
+                except CounterexampleError as e:
+                    detail += f" (not confirmed by the concrete evaluator: {e})"
             failing.append(f"{' '.join(env)} {r.status.value}{detail}")
     if not failing:
         return ProofStatus.PROVED, []
@@ -861,6 +880,7 @@ def check_completeness(
             reqs += [(p, a, cfg.types[lv], str(e["uid"]["id"])) for e in src.of_type(lv)]
     s = _decide_all(tc, policies, entities, cfg, reqs)
     m = _decide_all(tc, model, entities, cfg, reqs)
+    plan.allowed = {r for r in reqs if m[r] is not None}
 
     def show(r: Request) -> str:
         return f"{r[0]} {r[1]} {r[2]}::{json.dumps(r[3])}"

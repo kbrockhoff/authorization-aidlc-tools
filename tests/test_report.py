@@ -68,6 +68,7 @@ def test_reference_report_is_schema_valid_and_has_the_example_structure(
         "I7",
         "R1",
         "I6.aws-agentcore",
+        "I6.aws-lf",
         "I6.gcp-agent-gateway",
     }
     # The same verdict as the design example: Google soundness is exhaustive, proof is required.
@@ -166,9 +167,10 @@ def test_compliance_status_for_the_example_mappings(
 
 @pytest.mark.toolchain
 def test_compliance_incomplete_when_evidence_did_not_run(bundle: tuple[dict[str, Any], Path]) -> None:
-    """With Google's requirement met, CC6.1 still lacks I6.aws-lf (no Lake Formation target yet)."""
+    """With every requirement met but the LF target not run, CC6.1 lacks I6.aws-lf."""
     r, _ = bundle
     patched = json.loads(json.dumps(r))
+    patched["properties"] = [p for p in patched["properties"] if p["id"] != "I6.aws-lf"]
     for p in patched["properties"]:
         p["meets_requirement"] = True
     c = compliance_status({"path": "soc2.yaml", "mapping": load_mapping(MAPPINGS / "soc2.yaml")}, patched)
@@ -193,6 +195,66 @@ def test_deterministic_apart_from_run_fields(toolchain: Toolchain, tmp_path: Pat
 
     assert a["report_id"] == b["report_id"]
     assert strip(a) == strip(b)
+
+
+@pytest.mark.toolchain
+def test_lakeformation_target(bundle: tuple[dict[str, Any], Path]) -> None:
+    r, out = bundle
+    i6 = next(p for p in r["properties"] if p["id"] == "I6.aws-lf")
+    assert (i6["result"], i6["assurance"]["level"], i6["meets_requirement"]) == ("holds", "proof", True)
+    assert len(i6["evidence"][0]["environments"]) == 6
+    t = next(t for t in r["targets"] if t["id"] == "aws-lf")
+    assert t["kind"] == "lakeformation" and t["completeness"] == {"requests_checked": 518, "gaps": []}
+    assert all((out / p).is_file() for p in t["plan"])
+    links = {x["rule"]: x for x in r["traceability"]["links"] if x["target"] == "aws-lf"}
+    assert links["P1.table"]["relation"] == "exact" and any(
+        "#grant-" in e for e in links["P1.table"]["elements"]
+    )
+    assert any("#dcf-orders__sales_analyst_us" in e for e in links["P1.table"]["elements"])
+    assert (links["P3"]["relation"], links["A1"]["relation"]) == ("narrowed", "not-applicable")
+    status = {a["id"]: a["validation"]["status"] for a in r["assumptions"]}
+    assert status["T-LF-ACCOUNT.aws-lf"] == "unvalidated"
+    grants = {p["principal"]: p["grants"] for p in r["effective_access"]["principals"]}
+    orders = next(g for g in grants['User::"sales_analyst_us"'] if g["resource"] == 'Table::"sales.orders"')
+    assert "aws-lf" in orders["enforced_on"]
+
+
+@pytest.mark.toolchain
+def test_lakeformation_account_state_fails_the_verdict(toolchain: Toolchain, tmp_path: Path) -> None:
+    text = (
+        (R / "authztools.yaml")
+        .read_text()
+        .replace(
+            "{kind: lakeformation, config: lakeformation.yaml}",
+            "{kind: lakeformation, config: lakeformation.yaml, account_state: defects/Y1/account.yaml}",
+        )
+    )
+    cfg = R / f".tmp-{tmp_path.name}.yaml"
+    cfg.write_text(text + "effective_access: false\n")
+    try:
+        r = generate(toolchain, load_config(cfg), tmp_path / "out")
+    finally:
+        cfg.unlink()
+    i6 = next(p for p in r["properties"] if p["id"] == "I6.aws-lf")
+    assert i6["result"] == "violated" and i6["counterexamples"]
+    cx = i6["counterexamples"][0]["id"]
+    assert main(["explain", "--bundle", str(tmp_path / "out"), "--counterexample", cx]) == 0
+    (f,) = [f for f in r["findings"] if f["rule_id"] == "lakeformation/iam-allowed-principals"]
+    assert f["hole_class"] == "8a.1" and f["location"]["path"].endswith("defects/Y1/account.yaml")
+    assert f["location"]["start_line"] == 3
+    reasons = r["verdict"]["reasons"]
+    assert {"code": "property-violated", "ref": "I6.aws-lf"} in reasons
+    assert {"code": "error-finding", "ref": f["id"]} in reasons
+
+
+def test_account_state_only_on_lakeformation_targets(tmp_path: Path) -> None:
+    cfg = tmp_path / "c.yaml"
+    cfg.write_text(
+        "schema: s\npolicies: p\nentities: e\ninvariants: i\n"
+        "targets:\n  g: {kind: google, config: g.yaml, account_state: a.yaml}\n"
+    )
+    with pytest.raises(ReportError, match="account_state applies to lakeformation"):
+        load_config(cfg)
 
 
 @pytest.mark.toolchain

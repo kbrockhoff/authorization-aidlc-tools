@@ -512,7 +512,7 @@ uv run authztools report --config authztools.yaml --out audit/
 ```
 
 ```
-wrote audit: verdict FAIL (10 properties, 5 findings)
+wrote audit: verdict FAIL (11 properties, 5 findings)
   insufficient-assurance: I6.gcp-agent-gateway (exhaustive < required proof)
 ```
 
@@ -532,7 +532,15 @@ apart from the `run` timestamps and solver durations, and the same
 evidence status: `met`, `failing`, `incomplete` or `absent`. The status
 reflects only this run's evidence; the tool never claims a control is
 met. `effective_access: false` skips the principal × resource × action
-table, which costs one Cedar call per request. The `release` profile
+table, which costs one Cedar call per request.
+
+Targets have a `kind` of `agentcore`, `google` or `lakeformation`. A
+`lakeformation` target may name an `account_state` file. Each
+IAMAllowedPrincipals grant or S3 bypass listed there becomes an error
+finding (hole class 8a.1 or 8a.3) and joins the I6 proof. A refuted proof
+carries a counterexample you can replay with `authztools explain`.
+
+The `release` profile
 will sign the report (authztools-hxb); until then it refuses to run.
 
 ### Exit codes

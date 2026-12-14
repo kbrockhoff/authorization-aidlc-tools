@@ -146,6 +146,7 @@ class ReportBuilder:
         statement: str,
         status: str,
         target: str | None = None,
+        artifact: str | None = None,
         **validation: str,
     ) -> None:
         a: dict[str, Any] = {
@@ -156,6 +157,8 @@ class ReportBuilder:
         }
         if target:
             a["target"] = target
+        if artifact:
+            a["artifact"] = artifact
         self.assumptions[aid] = a
 
     def add_finding(self, rule_id: str, level: str, message: str, **extra: Any) -> None:
