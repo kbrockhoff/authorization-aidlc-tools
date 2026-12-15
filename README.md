@@ -727,7 +727,8 @@ it from the installed package metadata.
 | [`intent.md`](intent.md) | problem, goals, hole classes, success criteria, open questions |
 | [`docs/adr/`](docs/adr/) | decisions: Cedar as source language, target gaps and ownership, Python implementation |
 | [`docs/research/`](docs/research/) | desk research on candidate languages and on each target platform |
-| [`docs/design/`](docs/design/) | audit report design and JSON schema |
+| [`docs/design/`](docs/design/) | audit report design and JSON schema; [shared GitHub Actions workflows](docs/design/shared-workflows.md) spec and [plan](docs/design/shared-workflows-plan.md) |
+| [`docs/guide/`](docs/guide/) | [setting up a policy repository](docs/guide/policy-repository.md): layout, config, CI, maintenance |
 | [`spikes/`](spikes/) | reproducible evidence: language bake-off, Dogwood, ReBAC/Keto, AgentCore probe |
 | `src/authztools/` | the tool |
 | `tools/install-toolchain` | installs the pinned external tools |
