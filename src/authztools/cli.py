@@ -557,6 +557,56 @@ def _config(args: argparse.Namespace) -> int:
     return 0
 
 
+def _google_client(args: argparse.Namespace) -> Any:
+    from authztools.translate.google.live import GoogleClient, http_transport, token_from_env  # noqa: PLC0415
+
+    return GoogleClient(http_transport(token_from_env(args.access_token_env)))
+
+
+def _google_preflight(args: argparse.Namespace) -> int:
+    from authztools.translate.google.live import GoogleApiError, preflight  # noqa: PLC0415
+    from authztools.translate.google.translator import GoogleError, load_config  # noqa: PLC0415
+
+    try:
+        findings = preflight(_google_client(args), load_config(args.config.read_text()))
+    except (GoogleApiError, GoogleError, KeyError) as e:
+        print(f"authztools: google preflight could not run: {e}", file=sys.stderr)
+        return EXIT_REFUSED
+    print(f"preflight: {len(findings)} findings")
+    for f in findings:
+        print(f"  ERROR {f.code}: {f.message}")
+    return EXIT_REFUSED if findings else 0
+
+
+def _google_drift(args: argparse.Namespace) -> int:
+    from authztools.translate.google.live import GoogleApiError, drift  # noqa: PLC0415
+    from authztools.translate.google.translator import GoogleError, translate  # noqa: PLC0415
+
+    try:
+        plan = translate(
+            Toolchain.discover(),
+            args.schema,
+            args.policies,
+            args.entities,
+            args.config.read_text(),
+            check=False,
+        )
+        r = drift(_google_client(args), plan)
+    except (GoogleApiError, GoogleError, KeyError) as e:
+        print(f"authztools: google drift could not run: {e}", file=sys.stderr)
+        return EXIT_REFUSED
+    failing = [i for i in r.items if i.fails_open]
+    print(f"Google drift: {len(r.items)} differences, {len(failing)} fail open")
+    for i in r.items[:50]:
+        tag = "FAIL-OPEN" if i.fails_open else "drift"
+        print(f"  {tag} {i.kind}: {json.dumps(i.detail, sort_keys=True)[:300]}")
+    for n in r.not_checked:
+        print(f"  not checked: {n}")
+    if args.json:
+        args.json.write_text(json.dumps(r.to_json(), indent=1) + "\n")
+    return 0 if r.passed else EXIT_UNSOUND
+
+
 def _add_source_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--schema", type=Path, required=True)
     p.add_argument("--policies", type=Path, required=True)
@@ -689,6 +739,29 @@ def _add_report_parsers(sub: Any) -> None:
         "--signing-key", help="release: cosign key file or KMS URI (default: signing.key, else keyless)"
     )
     rp.set_defaults(func=_report)
+    gg = sub.add_parser("google", help="read-only checks against Google Cloud (Agent Gateway target)")
+    ggs = gg.add_subparsers(dest="google_command", required=True)
+    tok = {
+        "default": "GOOGLE_OAUTH_ACCESS_TOKEN",
+        "help": "environment variable holding an OAuth access token",
+    }
+    gp = ggs.add_parser(
+        "preflight", help="before apply: access policy bindings allowed, binding limit not reached"
+    )
+    gp.add_argument(
+        "--config", type=Path, required=True, help="google.yaml (parent must be projects/<number>)"
+    )
+    gp.add_argument("--access-token-env", **tok)
+    gp.set_defaults(func=_google_preflight)
+    gd = ggs.add_parser(
+        "drift", help="compare deployed access policies, bindings and egressor grants with the plan"
+    )
+    _add_source_args(gd)
+    gd.add_argument("--config", type=Path, required=True, help="google.yaml")
+    gd.add_argument("--access-token-env", **tok)
+    gd.add_argument("--json", type=Path, help="write the drift as JSON")
+    gd.set_defaults(func=_google_drift)
+
     cf = sub.add_parser("config", help="print the validated paths of an authztools.yaml as JSON (for CI)")
     cf.add_argument("--config", type=Path, required=True, help="authztools.yaml")
     cf.add_argument("--target", help="also print this target as `target`; exit 2 if it does not exist")

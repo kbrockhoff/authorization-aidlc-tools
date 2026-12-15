@@ -70,6 +70,7 @@ policy (*.cedar, *.dw) ──► lint ──► verify (SymCC proofs, counterexa
 | AgentCore: rounding-safe number bounds (`authztools lint agentcore-bounds`) and a weekly live probe | **Working** | `src/authztools/translate/agentcore/bounds.py`, `tools/probes/` |
 | AgentCore translator: restricted Cedar, claims as tags, soundness proof (`authztools translate agentcore`) | **Working** | `src/authztools/translate/agentcore/` |
 | Google Agent Gateway translator: UAP plan, `accept` and `role-class` modes (`authztools translate google`) | **Working** | `src/authztools/translate/google/` |
+| Google preflight and drift, read-only (`authztools google preflight`, `authztools google drift`) | **Working** (recorded API shapes; no dry-run check yet) | `src/authztools/translate/google/live.py` |
 | Lake Formation translator: LF-Tags, tag-expression grants, data cells filters, I6 proof (`authztools translate lakeformation`) | **Working** | `src/authztools/translate/lakeformation/` |
 
 Work is tracked with [beads](https://github.com/gastownhall/beads):
@@ -536,6 +537,43 @@ Access Policy plan ([example config](tests/fixtures/reference/google.yaml)):
 Soundness is checked exhaustively on the snapshot against a model of UAP
 evaluation (every user × every tool, including sentinel tools). A plan
 bound in `DRY_RUN`, or an ALLOW without a tool condition, is refuted.
+
+### Check a Google Cloud project (preflight and drift)
+
+Both commands are read-only. They take an OAuth access token from
+`$GOOGLE_OAUTH_ACCESS_TOKEN`, for example from `google-github-actions/auth`
+with `token_format: access_token`. `parent` in `google.yaml` must be
+`projects/<number>`.
+
+```bash
+uv run authztools google preflight --config google.yaml
+uv run authztools google drift --schema … --policies … --entities … --config google.yaml --json drift.json
+```
+
+- **`preflight`** refuses (exit 2) when either of these holds:
+  - `GOOGLE-BINDINGS-DISABLED`: the managed constraint
+    `iam.managed.disableAccessPolicyBindings` is enforced on the project;
+  - `GOOGLE-BINDING-LIMIT`: the gateway already has 5 other access
+    policies bound to it.
+- **`drift`** compares the project with the plan:
+  - the access policy the tool owns (`policy_id`, default
+    `authztools-<mcp_server>`): its rules, compared by meaning rather than
+    description or order;
+  - that policy's binding to the gateway;
+  - other access policies bound to the gateway or the project;
+  - classic `roles/iap.egressor` grants in the project's allow policy.
+
+  It exits 1 on drift that fails open: an extra or widened ALLOW rule, a
+  missing DENY rule, a missing policy or binding, a foreign policy or role
+  that may grant egress, or a classic egressor grant.
+
+Not checked yet, because no documented API was found. Both commands list
+these gaps instead of claiming them:
+
+- whether a policy is in dry run (`authztools-1bp.24`);
+- Agent Registry contents (`authztools-1bp.25`);
+- egressor grants on individual registry resources;
+- bindings at folder or organization level.
 
 ### AgentCore number bounds
 

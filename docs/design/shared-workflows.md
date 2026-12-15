@@ -438,7 +438,7 @@ flowchart TD
     OP -- drift --> D1
 
     subgraph plan [plan job: read-only service account]
-        P1["google-github-actions/auth<br/>Workload Identity Federation"] --> P2["authztools google preflight<br/>org constraint iam.managed.disableAccessPolicyBindings off,<br/>MCP servers registered in Agent Registry"]
+        P1["google-github-actions/auth<br/>Workload Identity Federation"] --> P2["authztools google preflight<br/>org constraint iam.managed.disableAccessPolicyBindings off,<br/>binding limit (Agent Registry check: authztools-1bp.25)"]
         P2 --> P3["authztools translate google<br/>accept or role-class mode, untranslatable report"]
         P3 --> P4["authztools google apply --dry-run<br/>UAPs and bindings to change, split within limits"]
         P4 --> P5["authztools diff vs base bundle"]
@@ -467,7 +467,7 @@ flowchart TD
     A9 -- no --> F1([fail])
 
     subgraph drift [drift job: read-only service account]
-        D1[Workload Identity Federation] --> D2[setup-authztools] --> D3["authztools google drift<br/>UAP rules, bindings, enforcement mode,<br/>roles/iap.egressor grants outside the tool"]
+        D1[Workload Identity Federation] --> D2[setup-authztools] --> D3["authztools google drift<br/>owned UAP rules and binding, foreign UAPs,<br/>project roles/iap.egressor grants"]
         D3 --> D4{drift?}
         D4 -- no --> D5([clean])
         D4 -- yes --> D6["open or update issue labelled authz-drift"] --> D7([fail if fail-open drift or fail-on-drift])
@@ -476,6 +476,11 @@ flowchart TD
 
 Notes:
 
+- **Dry run is unverified** (`authztools-1bp.24`). The IAM v3 API
+  reference shows no dry-run or enforcement-mode field on access policies
+  or bindings. Until the real mechanism is documented or measured, the
+  `DRY_RUN` → `ENFORCED` rollout above is a design intent. Drift does not
+  check the mode, and says so.
 - **Classic allow policies.** A classic IAM grant of `roles/iap.egressor`
   also allows egress (intent §7c). Drift treats any such grant on the
   bound resources as an excess grant.
