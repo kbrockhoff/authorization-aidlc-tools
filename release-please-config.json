@@ -19,7 +19,9 @@
   "packages": {
     ".": {
       "package-name": "authztools",
-      "extra-files": []
+      "extra-files": [
+        { "type": "generic", "path": ".github/workflows/authz-check.yml" }
+      ]
     }
   }
 }

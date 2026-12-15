@@ -92,6 +92,37 @@ jobs:
             exit 1
           fi
 
+  # The shared check workflow as a policy repository calls it, on the ReBAC
+  # fixture (verdict pass). On main the bundle is signed keyless by the nested
+  # workflow and verified for this repository and ref (authztools-1bp.2).
+  authz-check:
+    uses: ./.github/workflows/authz-check.yml
+    permissions:
+      contents: read
+      id-token: write
+      security-events: write
+    with:
+      config: tests/fixtures/rebac/authztools.yaml
+      artifact-name: authz-bundle-rebac
+      authztools-ref: ${{ github.sha }}
+      # fork pull requests get a read-only token, so no code scanning upload
+      sarif: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+
+  authz-check-result:
+    needs: authz-check
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Outputs are set
+        env:
+          VERDICT: ${{ needs.authz-check.outputs.verdict }}
+          SHA: ${{ needs.authz-check.outputs.report-sha256 }}
+          SIGNED: ${{ needs.authz-check.outputs.signed }}
+          ON_MAIN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        run: |
+          test "$VERDICT" = pass
+          [[ "$SHA" =~ ^[0-9a-f]{64}$ ]]
+          if [ "$ON_MAIN" = true ]; then test "$SIGNED" = true; else test -z "$SIGNED"; fi
+
   # Keyless signing of an audit report (design §9; authztools-hxb): the
   # release profile signs with this workflow's OIDC identity through
   # Sigstore (Fulcio certificate, Rekor transparency log entry), and the

@@ -479,7 +479,32 @@ jobs:
 
 Keep only the jobs for the targets you deploy. A repository with no
 deployment yet can call `authz-check.yml` alone to get the checks and
-the signed report.
+the signed report. That workflow is available now:
+
+```yaml
+jobs:
+  authz-check:
+    uses: kbrockhoff/authorization-aidlc-tools/.github/workflows/authz-check.yml@<sha> # vX.Y.Z
+    permissions: {contents: read, id-token: write, security-events: write}
+    with:
+      config: authztools.yaml
+      dogwood-policies: policy/policies.dw   # optional: lint temporal rules first
+      # sarif: false                         # without security-events write
+      # sign: false                          # keep signatures out of the public Rekor log
+      # verify-key: cosign.pub               # when authztools.yaml signs with signing.key
+```
+
+It runs the same `authztools report` as §4, uploads the bundle as the
+`authz-bundle` artifact, sends `findings.sarif` to code scanning, and
+writes the verdict and any `explain` commands to the job summary.
+
+On a push to the default branch, it signs the bundle and verifies the
+signature. The signer must be this workflow, and the GitHub claims must
+name your repository and branch. A failed verdict fails the job only
+after the bundle has been uploaded.
+
+The outputs `verdict`, `report-sha256` and `signed` are available to
+later jobs.
 
 What runs when:
 
