@@ -66,6 +66,7 @@ policy (*.cedar, *.dw) ──► lint ──► verify (SymCC proofs, counterexa
 | `verify`: invariants proved with SymCC, rule hygiene, evidence bundle | **Working** | `src/authztools/verify/` |
 | Audit report: JSON (schema-valid, deterministic), Markdown, HTML, SARIF, compliance evidence status (`authztools report`) | **Working** (signing planned) | `src/authztools/report/` |
 | Cedar source lint (`authztools lint cedar`; also run by `authztools report`) | **Working** | `src/authztools/lint/cedar/` |
+| Access diff between two report bundles (`authztools diff`, G6) | **Working** | `src/authztools/report/diff.py` |
 | AgentCore: rounding-safe number bounds (`authztools lint agentcore-bounds`) and a weekly live probe | **Working** | `src/authztools/translate/agentcore/bounds.py`, `tools/probes/` |
 | AgentCore translator: restricted Cedar, claims as tags, soundness proof (`authztools translate agentcore`) | **Working** | `src/authztools/translate/agentcore/` |
 | Google Agent Gateway translator: UAP plan, `accept` and `role-class` modes (`authztools translate google`) | **Working** | `src/authztools/translate/google/` |
@@ -670,6 +671,64 @@ against the expected key or identity. It then re-hashes every subject in
 the bundle and compares the predicate with `report.json`. It exits 1 on
 any difference. CI signs the reference report keyless on every push to
 `main` and verifies it against the workflow's identity.
+
+When a **reusable workflow** signs the report, the certificate names the
+*called* workflow as its identity, and records the calling repository
+and ref in GitHub extensions. Pin both, so that another repository
+calling the same workflow cannot produce an accepted report. Use
+`--certificate-identity-regexp` to accept any release of the workflow:
+
+```bash
+uv run authztools attestation verify --bundle audit/ \
+  --certificate-identity-regexp '^https://github\.com/kbrockhoff/authorization-aidlc-tools/\.github/workflows/authz-check\.yml@refs/tags/v' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-github-workflow-repository my-org/authz-policy \
+  --certificate-github-workflow-ref refs/heads/main \
+  --subject plans/aws-lf/terraform/main.tf.json
+```
+
+`--subject PATH` (repeatable, relative to the bundle) also requires that
+file to be an attested subject. An apply job names every file it is about
+to deploy, so it cannot deploy a file the signature does not cover.
+
+### Access diff between two reports
+
+`authztools diff` shows who gains or loses which actions on which
+resources (intent G6). It compares the `effective_access` sections of two
+report bundles, typically the pull request's base and head:
+
+```bash
+uv run authztools diff --base audit-base/ --head audit/ --json diff.json --markdown diff.md
+```
+
+With `P3` (PII columns need `pii_access`) removed from the reference
+policy, it prints:
+
+```
+**4 gained**, **0 lost**, 0 with changed enforcement; verdict pass → pass.
+
+| Principal | Action | Resource | Granted by | Enforced on |
+|---|---|---|---|---|
+| `User::"sales_analyst_eu"` | `read` | `Column::"sales.customers.email"` | `P1.column` | `aws-lf` |
+| `User::"sales_analyst_eu"` | `read` | `Column::"sales.customers.full_name"` | `P1.column` | `aws-lf` |
+…
+```
+
+It also lists:
+
+- grants whose enforcing targets changed;
+- properties whose result or assurance level changed;
+- targets whose plan files or untranslatable rules changed.
+
+The JSON follows `src/authztools/report/access-diff.schema.json`. The
+Markdown caps each table at `--max-rows` rows (default 200) for PR
+comments. The JSON is always complete.
+
+The diff decides nothing, so it exits 0 whatever changed. It refuses
+(exit 2) when either bundle has no computed effective access. An empty
+diff would then claim "no access change" without evidence. When the two
+entity snapshots differ, it says so, because some of the changes may come
+from data rather than policy.
 
 ### Exit codes
 

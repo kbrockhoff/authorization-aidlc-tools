@@ -476,18 +476,46 @@ def _report(args: argparse.Namespace) -> int:
 def _verify_attestation(args: argparse.Namespace) -> int:
     from authztools.report.attest import Signing, verify  # noqa: PLC0415
 
-    if not args.key and not (args.certificate_identity and args.certificate_oidc_issuer):
+    keyless = (args.certificate_identity, args.certificate_identity_regexp, args.certificate_oidc_issuer,
+               args.certificate_github_workflow_repository, args.certificate_github_workflow_ref)  # fmt: skip
+    one_identity = bool(args.certificate_identity) != bool(args.certificate_identity_regexp)
+    if args.key and any(keyless):
+        print("authztools: --key cannot be combined with --certificate-* checks", file=sys.stderr)
+        return EXIT_REFUSED
+    if not args.key and not (one_identity and args.certificate_oidc_issuer):
         print(
-            "authztools: give --key, or --certificate-identity and --certificate-oidc-issuer", file=sys.stderr
+            "authztools: give --key, or --certificate-oidc-issuer with exactly one of "
+            "--certificate-identity and --certificate-identity-regexp",
+            file=sys.stderr,
         )
         return EXIT_REFUSED
-    signing = Signing(args.key, args.certificate_identity, args.certificate_oidc_issuer)
-    problems = verify(Toolchain.discover(["cosign"]), args.bundle, signing)
+    signing = Signing(
+        args.key, args.certificate_identity, args.certificate_oidc_issuer, args.certificate_identity_regexp,
+        args.certificate_github_workflow_repository, args.certificate_github_workflow_ref,
+    )  # fmt: skip
+    problems = verify(Toolchain.discover(["cosign"]), args.bundle, signing, args.subject)
     for p in problems:
         print(f"  FAIL {p}")
     print("attestation verified: signature, every subject digest, and the predicate" if not problems
           else f"attestation NOT verified ({len(problems)} problem(s))")  # fmt: skip
     return EXIT_UNSOUND if problems else 0
+
+
+def _diff(args: argparse.Namespace) -> int:
+    from authztools.report.diff import DiffError, diff, load_report, render_markdown  # noqa: PLC0415
+
+    try:
+        d = diff(load_report(args.base), load_report(args.head))
+    except DiffError as e:
+        print(f"authztools: {e}", file=sys.stderr)
+        return EXIT_REFUSED
+    md = render_markdown(d, max_rows=args.max_rows)
+    if args.json:
+        args.json.write_text(json.dumps(d, indent=2, sort_keys=True) + "\n")
+    if args.markdown:
+        args.markdown.write_text(md)
+    print(md, end="")
+    return 0
 
 
 def _add_source_args(p: argparse.ArgumentParser) -> None:
@@ -622,6 +650,14 @@ def _add_report_parsers(sub: Any) -> None:
         "--signing-key", help="release: cosign key file or KMS URI (default: signing.key, else keyless)"
     )
     rp.set_defaults(func=_report)
+    df = sub.add_parser("diff", help="access diff between two report bundles: grants gained and lost (G6)")
+    df.add_argument("--base", type=Path, required=True, help="bundle (or report.json) before the change")
+    df.add_argument("--head", type=Path, required=True, help="bundle (or report.json) after the change")
+    df.add_argument("--json", type=Path, help="write the diff as JSON (access-diff schema)")
+    df.add_argument("--markdown", type=Path, help="also write the Markdown to this file")
+    df.add_argument("--max-rows", type=int, default=200, help="rows per Markdown table (JSON is complete)")
+    df.set_defaults(func=_diff)
+
     at = sub.add_parser("attestation", help="the signed attestation of an audit report bundle")
     ats = at.add_subparsers(dest="attestation_command", required=True)
     av = ats.add_parser("verify", help="check report.intoto.jsonl: signature, subject digests, predicate")
@@ -629,6 +665,26 @@ def _add_report_parsers(sub: Any) -> None:
     av.add_argument("--key", help="public key file or KMS URI (key-signed reports)")
     av.add_argument("--certificate-identity", help="expected signer identity (keyless reports)")
     av.add_argument("--certificate-oidc-issuer", help="expected OIDC issuer (keyless reports)")
+    av.add_argument(
+        "--certificate-identity-regexp",
+        help="expected signer identity as an RE2 regexp (instead of --certificate-identity)",
+    )
+    av.add_argument(
+        "--certificate-github-workflow-repository",
+        help="expected caller repository, owner/name (reports signed by a reusable workflow)",
+    )
+    av.add_argument(
+        "--certificate-github-workflow-ref",
+        help="expected caller ref, e.g. refs/heads/main (reports signed by a reusable workflow)",
+    )
+    av.add_argument(
+        "--subject",
+        type=Path,
+        action="append",
+        default=[],
+        metavar="PATH",
+        help="a file that must be an attested subject (relative to the bundle; repeatable)",
+    )
     av.set_defaults(func=_verify_attestation)
 
 
