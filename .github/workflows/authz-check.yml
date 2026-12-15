@@ -7,8 +7,10 @@ name: authz-check
 # caller's repository and ref. Every target workflow calls this first; a
 # repository with nothing deployed yet can call it on its own.
 #
-# Caller permissions: contents: read; id-token: write (signing on the default
-# branch); security-events: write when `sarif` is true.
+# Permissions come from the caller (a reusable workflow can only keep or reduce
+# them, so it requests none): contents: read; id-token: write to sign on the
+# default branch (not needed with sign: false); security-events: write when
+# `sarif` is true.
 #
 # Exit codes are kept: any non-zero `authztools` exit fails the job, after
 # the bundle, SARIF and summary are uploaded.
@@ -66,17 +68,14 @@ on:
         description: name of the uploaded bundle artifact
         value: ${{ inputs.artifact-name }}
 
-permissions:
-  contents: read
+defaults:
+  run:
+    shell: bash # -eo pipefail
 
 jobs:
   check:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    permissions:
-      contents: read
-      id-token: write
-      security-events: write
     outputs:
       verdict: ${{ steps.report.outputs.verdict }}
       report-sha256: ${{ steps.report.outputs.report-sha256 }}

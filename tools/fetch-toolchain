@@ -6,7 +6,8 @@
 #   tools/fetch-toolchain --print-platform
 #
 # Each release carries authztools-toolchain-<platform>.tar.gz (bin/ of
-# tools/install-toolchain), SHA256SUMS, and SHA256SUMS.sigstore.json: a keyless
+# tools/install-toolchain), TOOLCHAIN-SHA256SUMS (named apart from the Python
+# distributions' SHA256SUMS), and TOOLCHAIN-SHA256SUMS.sigstore.json: a keyless
 # signature by this repository's release.yml on refs/heads/main. Nothing is
 # extracted before the signature, the archive's sha256 and its file list check.
 #
@@ -55,14 +56,14 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 fetch() { curl -fsSL --retry 3 --proto '=https,file' -o "$tmp/$1" "$BASE/$1"; }
 
-if ! fetch SHA256SUMS; then
+if ! fetch TOOLCHAIN-SHA256SUMS; then
   echo "fetch-toolchain: release v$VERSION has no prebuilt toolchain" >&2; exit 3
 fi
 if ! fetch "$ASSET"; then
   echo "fetch-toolchain: release v$VERSION has no $ASSET" >&2; exit 3
 fi
-if ! fetch SHA256SUMS.sigstore.json; then
-  echo "fetch-toolchain: SHA256SUMS of v$VERSION is not signed" >&2; exit 1
+if ! fetch TOOLCHAIN-SHA256SUMS.sigstore.json; then
+  echo "fetch-toolchain: TOOLCHAIN-SHA256SUMS of v$VERSION is not signed" >&2; exit 1
 fi
 
 # The pinned cosign (downloaded by install-toolchain and checked against its own pinned sha256).
@@ -74,19 +75,19 @@ if [ -n "$KEY" ]; then
 else
   verify=(--certificate-identity "$SIGNER" --certificate-oidc-issuer "$ISSUER")
 fi
-if ! "$COSIGN" verify-blob --bundle "$tmp/SHA256SUMS.sigstore.json" "${verify[@]}" "$tmp/SHA256SUMS" > /dev/null 2>"$tmp/verify.log"; then
+if ! "$COSIGN" verify-blob --bundle "$tmp/TOOLCHAIN-SHA256SUMS.sigstore.json" "${verify[@]}" "$tmp/TOOLCHAIN-SHA256SUMS" > /dev/null 2>"$tmp/verify.log"; then
   cat "$tmp/verify.log" >&2
-  echo "fetch-toolchain: the signature on SHA256SUMS does not verify" >&2; exit 1
+  echo "fetch-toolchain: the signature on TOOLCHAIN-SHA256SUMS does not verify" >&2; exit 1
 fi
 
-want="$(awk -v a="$ASSET" '$2 == a || $2 == "*" a { print $1 }' "$tmp/SHA256SUMS")"
+want="$(awk -v a="$ASSET" '$2 == a || $2 == "*" a { print $1 }' "$tmp/TOOLCHAIN-SHA256SUMS")"
 if [ "$(printf '%s\n' "$want" | grep -c .)" != 1 ]; then
-  echo "fetch-toolchain: SHA256SUMS must list $ASSET exactly once" >&2; exit 1
+  echo "fetch-toolchain: TOOLCHAIN-SHA256SUMS must list $ASSET exactly once" >&2; exit 1
 fi
 if command -v sha256sum > /dev/null; then got="$(sha256sum "$tmp/$ASSET" | cut -d' ' -f1)"
 else got="$(shasum -a 256 "$tmp/$ASSET" | cut -d' ' -f1)"; fi
 if [ "$got" != "$want" ]; then
-  echo "fetch-toolchain: $ASSET sha256 $got does not match the signed SHA256SUMS ($want)" >&2; exit 1
+  echo "fetch-toolchain: $ASSET sha256 $got does not match the signed TOOLCHAIN-SHA256SUMS ($want)" >&2; exit 1
 fi
 
 # Only regular files directly under bin/: no absolute paths, .., links or devices.

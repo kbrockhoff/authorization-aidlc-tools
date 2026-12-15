@@ -509,9 +509,9 @@ def _diff(args: argparse.Namespace) -> int:
         return EXIT_REFUSED
     md = render_markdown(d, max_rows=args.max_rows)
     if args.json:
-        args.json.write_text(json.dumps(d, indent=2, sort_keys=True) + "\n")
+        args.json.write_text(json.dumps(d, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     if args.markdown:
-        args.markdown.write_text(md)
+        args.markdown.write_text(md, encoding="utf-8")
     print(md, end="")
     return 0
 
@@ -541,6 +541,9 @@ def _config(args: argparse.Namespace) -> int:
             for t in cfg.targets
         ],
     }
+    if args.kind is not None and args.target is None:
+        print("authztools: --kind needs --target", file=sys.stderr)
+        return EXIT_REFUSED
     if args.target is not None:
         match = [t for t in out["targets"] if t["id"] == args.target]
         if not match:

@@ -33,6 +33,7 @@ def test_prints_sources_and_the_selected_target(capsys: pytest.CaptureFixture[st
         ["--config", REBAC, "--target", "missing"],
         ["--config", REF, "--target", "aws-lf", "--kind", "keto"],
         ["--config", REBAC + ".absent"],
+        ["--config", REF, "--kind", "keto"],  # --kind constrains a selected target only
     ],
 )
 def test_refuses_unknown_targets_kinds_and_files(args: list[str]) -> None:

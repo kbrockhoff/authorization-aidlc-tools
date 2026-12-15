@@ -1396,6 +1396,13 @@
                             "items": {
                               "$ref": "#/$defs/id"
                             }
+                          },
+                          "enforced_on": {
+                            "description": "Target ids that enforce this action on this resource.",
+                            "type": "array",
+                            "items": {
+                              "$ref": "#/$defs/id"
+                            }
                           }
                         }
                       }
@@ -1414,7 +1421,7 @@
                       "type": "string"
                     },
                     "enforced_on": {
-                      "description": "Target ids that enforce this grant. A grant enforced on no target is a completeness gap.",
+                      "description": "Target ids that enforce every action of this grant; each action's enforced_on says which targets enforce it. A grant enforced on no target is a completeness gap.",
                       "type": "array",
                       "items": {
                         "$ref": "#/$defs/id"

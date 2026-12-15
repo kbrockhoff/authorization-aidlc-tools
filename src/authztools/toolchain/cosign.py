@@ -180,6 +180,7 @@ class CosignCli:
             if (
                 certificate_identity
                 or certificate_identity_regexp
+                or certificate_oidc_issuer
                 or github_workflow_repository
                 or github_workflow_ref
             ):

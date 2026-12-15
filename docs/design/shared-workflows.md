@@ -440,7 +440,7 @@ flowchart TD
     OP -- drift --> D1
 
     subgraph plan [plan job: read-only service account]
-        P1["google-github-actions/auth<br/>Workload Identity Federation"] --> P2["authztools google preflight<br/>org constraint iam.managed.disableAccessPolicyBindings off,<br/>binding limit (Agent Registry check: authztools-1bp.25)"]
+        P1["google-github-actions/auth<br/>Workload Identity Federation"] --> P2["authztools google preflight<br/>org constraint iam.managed.disableAccessPolicyBinding off,<br/>binding limit (Agent Registry check: authztools-1bp.25)"]
         P2 --> P3["authztools translate google<br/>accept or role-class mode, untranslatable report"]
         P3 --> P4["authztools google apply --dry-run<br/>UAPs and bindings to change, split within limits"]
         P4 --> P5["authztools diff vs base bundle"]
@@ -554,8 +554,10 @@ Notes:
 
 - **Reaching the write API.** The write API must be bound to loopback
   (`KETO-WRITE-EXPOSED`). The apply job therefore runs on a self-hosted
-  runner next to Keto (`runs-on` input), or opens a port-forward
-  (`kubectl port-forward`) in a caller-supplied pre-step. Accept
+  runner on the Keto host or in its pod network (`apply-runs-on`). The
+  reusable workflow has no caller-supplied pre-step, so the runner itself
+  must reach the write API; a port-forward has to be set up on the
+  runner, outside the workflow. Accept
   `KETO-WRITE-EXPOSED` only when a network control restricts the write
   API to that runner.
 - **Snapshot freshness.** Tuples are snapshot-bound. A stale

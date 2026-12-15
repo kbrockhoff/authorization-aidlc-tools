@@ -1,6 +1,7 @@
 name: authztools drift issue
 description: >-
-  Keep one open issue labelled authz-drift per target: create or update it
+  Keep one open issue labelled authz-drift per target (the caller serializes runs per target
+  with `concurrency`): create or update it
   while drift is found, close it when the target is clean again.
 
 inputs:
@@ -31,10 +32,15 @@ runs:
         title="authz drift: $TARGET"
         gh label create authz-drift --color B60205 --description "authztools: deployed state differs from the policy" \
           --repo "$GITHUB_REPOSITORY" 2>/dev/null || true
-        num="$(gh issue list --repo "$GITHUB_REPOSITORY" --label authz-drift --state open --search "\"$title\" in:title" \
-          --json number,title --jq ".[] | select(.title == \"$title\") | .number" | head -n1)"
+        # every open authz-drift issue; the title is compared as data, not as jq source
+        num="$(gh issue list --repo "$GITHUB_REPOSITORY" --label authz-drift --state open --limit 1000 \
+          --json number,title | jq -r --arg t "$title" '[.[] | select(.title == $t)][0].number // empty')"
         if [ "$DRIFT" = "true" ]; then
-          body="$(printf 'Drift found by [this run](%s).\n\n%s' "$RUN_URL" "$(head -c 60000 "$BODY_FILE")")"
+          details=""
+          if [ -n "$BODY_FILE" ]; then
+            details="$(head -c 60000 "$BODY_FILE")"  # an unreadable file stops here (set -e)
+          fi
+          body="$(printf 'Drift found by [this run](%s).\n\n%s' "$RUN_URL" "$details")"
           if [ -n "$num" ]; then
             gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "$body" >/dev/null
             echo "updated issue #$num"

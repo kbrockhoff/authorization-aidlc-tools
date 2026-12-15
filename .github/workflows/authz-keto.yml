@@ -14,8 +14,10 @@ name: authz-keto
 #          labelled authz-drift per target
 #
 # The write API must be bound to loopback, so `apply-runs-on` is usually a
-# self-hosted runner next to Keto. Caller permissions: contents: read,
-# id-token: write, security-events: write, pull-requests: write, issues: write.
+# self-hosted runner next to Keto. Permissions come from the caller (this workflow
+# requests none): contents: read; id-token: write to sign for apply;
+# security-events: write when `sarif`; pull-requests: write when `pr-comment`;
+# issues: write for the drift job.
 
 on:
   workflow_call:
@@ -80,6 +82,10 @@ on:
         description: public key when the config signs with signing.key; empty for keyless
         type: string
         default: ""
+      allow-superseded:
+        description: apply even when this revision is no longer the default branch head (deliberate rollback)
+        type: boolean
+        default: false
       serve-local-keto:
         description: testing only - serve the pinned Keto on the runner with the deployed config
         type: boolean
@@ -106,8 +112,9 @@ on:
         description: '"true" when apply ran and left no drift'
         value: ${{ jobs.apply.outputs.applied }}
 
-permissions:
-  contents: read
+defaults:
+  run:
+    shell: bash # -eo pipefail: a failing command before `| tee` fails the step
 
 env:
   AUTHZTOOLS_REF: ${{ inputs.authztools-ref != '' && inputs.authztools-ref || format('v{0}', inputs.authztools-version) }}
@@ -143,10 +150,6 @@ jobs:
     if: needs.route.outputs.operation != 'drift'
     runs-on: ${{ fromJSON(inputs.runs-on) }}
     timeout-minutes: 60
-    permissions:
-      contents: read
-      id-token: write
-      security-events: write
     outputs:
       verdict: ${{ steps.report.outputs.verdict }}
       signed: ${{ steps.report.outputs.signed }}
@@ -178,15 +181,16 @@ jobs:
           artifact-name: authz-bundle-${{ inputs.target }}
           sarif: ${{ inputs.sarif }}
           sign: ${{ inputs.sign }}
+          release: ${{ needs.route.outputs.operation == 'apply' }}
           verify-key: ${{ inputs.verify-key }}
 
   plan:
     needs: [route, check]
     runs-on: ${{ fromJSON(inputs.runs-on) }}
     timeout-minutes: 60
-    permissions:
-      contents: read
-      pull-requests: write
+    concurrency:  # one sticky comment per pull request and target
+      group: authz-keto-plan-${{ github.repository }}-${{ github.event.pull_request.number || github.ref }}-${{ inputs.target }}
+      cancel-in-progress: false
     outputs:
       changes: ${{ steps.dry.outputs.changes }}
     env:
@@ -299,8 +303,16 @@ jobs:
           fi
           authztools report --config "$WORK/base/$CONFIG" --out "$WORK/base-bundle" --profile dev > /dev/null || true
           if [ -f "$WORK/base-bundle/report.json" ]; then
+            set +e
             authztools diff --base "$WORK/base-bundle" --head "$BUNDLE" --json "$WORK/access-diff.json" \
-              --markdown "$WORK/access-diff.md" --max-rows 100 > /dev/null
+              --markdown "$WORK/access-diff.md" --max-rows 100 > /dev/null 2> "$WORK/diff.err"
+            rc=$?
+            set -e
+            if [ "$rc" = 2 ]; then  # refused, e.g. a base report without effective access
+              { echo "Access diff unavailable:"; echo; sed 's/^/    /' "$WORK/diff.err"; } > "$WORK/access-diff.md"
+            elif [ "$rc" != 0 ]; then
+              cat "$WORK/diff.err"; exit "$rc"
+            fi
           else
             echo "The base branch did not produce a report: no access diff." > "$WORK/access-diff.md"
           fi
@@ -382,6 +394,18 @@ jobs:
       - name: Target paths
         run: *paths
 
+      - name: The revision is the default branch head (no rollback by re-running an old run)
+        if: ${{ !inputs.allow-superseded }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          head="$(gh api "repos/$GITHUB_REPOSITORY/commits/$BRANCH" --jq .sha)"
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            echo "::error::$GITHUB_SHA is not the head of $BRANCH ($head): refusing to apply a superseded revision (allow-superseded: true for a deliberate rollback)"
+            exit 1
+          fi
+
       - name: The bundle is signed and attests the plan
         env:
           VERIFY_KEY: ${{ inputs.verify-key }}
@@ -414,7 +438,10 @@ jobs:
           for a in $AZ_ACCEPT; do args+=(--accept "$a"); done
           authztools keto apply "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
           authztools keto drift --schema "$AZ_SCHEMA" --policies "$AZ_POLICIES" --entities "$AZ_ENTITIES" \
-            --read-url "$READ_URL" | tee -a "$GITHUB_STEP_SUMMARY"
+            --read-url "$READ_URL" --json "$WORK/after.json" | tee -a "$GITHUB_STEP_SUMMARY"
+          # exit 0 only means no fail-open drift; applied means no drift at all
+          n="$(jq '.drift | length' "$WORK/after.json")"
+          if [ "$n" != 0 ]; then echo "::error::$n differences remain after apply"; exit 1; fi
           echo "applied=true" >> "$GITHUB_OUTPUT"
 
   drift:
@@ -422,9 +449,9 @@ jobs:
     if: needs.route.outputs.operation == 'drift'
     runs-on: ${{ fromJSON(inputs.runs-on) }}
     timeout-minutes: 30
-    permissions:
-      contents: read
-      issues: write
+    concurrency:  # one drift issue per target
+      group: authz-keto-drift-${{ github.repository }}-${{ inputs.target }}
+      cancel-in-progress: false
     env:
       WORK: ${{ github.workspace }}/.authz-work
       TARGET: ${{ inputs.target }}
@@ -466,13 +493,19 @@ jobs:
           rc=$?
           set -e
           cat "$WORK/drift.txt"
-          n="$(jq '.drift | length' "$WORK/drift.json" 2>/dev/null || echo error)"
           echo "exit=$rc" >> "$GITHUB_OUTPUT"
-          echo "differences=$n" >> "$GITHUB_OUTPUT"
+          # 0 or 1 with a JSON result is a completed comparison; anything else is a failed check
+          if { [ "$rc" = 0 ] || [ "$rc" = 1 ]; } && n="$(jq -e '.drift | length' "$WORK/drift.json")"; then
+            echo "completed=true" >> "$GITHUB_OUTPUT"
+            echo "differences=$n" >> "$GITHUB_OUTPUT"
+          else
+            echo "completed=false" >> "$GITHUB_OUTPUT"
+          fi
           { echo "### Keto drift: target \`$TARGET\`"; echo; echo '```'; head -n 60 "$WORK/drift.txt"; echo '```'; } > "$WORK/drift.md"
           cat "$WORK/drift.md" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Drift issue
+        if: steps.drift.outputs.completed == 'true'
         uses: ./.authztools/.github/actions/authz-drift-issue
         with:
           target: ${{ inputs.target }}
@@ -483,7 +516,11 @@ jobs:
         env:
           RC: ${{ steps.drift.outputs.exit }}
           N: ${{ steps.drift.outputs.differences }}
+          COMPLETED: ${{ steps.drift.outputs.completed }}
           STRICT: ${{ inputs.fail-on-drift }}
         run: |
+          if [ "$COMPLETED" != "true" ]; then
+            echo "::error::the drift check did not complete (exit $RC); the drift issue is left unchanged"; exit 1
+          fi
           if [ "$RC" != "0" ]; then echo "::error::fail-open drift (exit $RC)"; exit 1; fi
           if [ "$N" != "0" ] && [ "$STRICT" = "true" ]; then echo "::error::$N differences"; exit 1; fi

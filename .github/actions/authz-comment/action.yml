@@ -1,6 +1,7 @@
 name: authztools sticky PR comment
 description: >-
-  Create or update one pull request comment per marker (the plan and access
+  Create or update one pull request comment per marker (the caller serializes runs per
+  pull request and marker with `concurrency`) (the plan and access
   diff of one target). Outside a pull request, or on a pull request from a
   fork (read-only token), the body goes to the job summary only.
 
@@ -31,9 +32,12 @@ runs:
           exit 0
         fi
         tag="<!-- $MARKER -->"
-        body="$(printf '%s\n%s' "$tag" "$(head -c 60000 "$BODY_FILE")")"
+        text="$(head -c 60000 "$BODY_FILE")"
+        body="$(printf '%s\n%s' "$tag" "$text")"
+        # this workflow's own comment: posted with GITHUB_TOKEN (github-actions[bot]) and the marker
         id="$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments" \
-          --jq ".[] | select(.body | startswith(\"$tag\")) | .id" | head -n1)"
+          | jq -rs --arg tag "$tag" \
+            '[.[][] | select(.user.login == "github-actions[bot]" and (.body | startswith($tag)))][0].id // empty')"
         if [ -n "$id" ]; then
           gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$body" >/dev/null
           echo "updated comment $id"

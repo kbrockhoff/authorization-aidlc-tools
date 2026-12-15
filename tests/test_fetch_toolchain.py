@@ -23,6 +23,7 @@ from golden_cases import REPO
 
 SCRIPT = REPO / "tools" / "fetch-toolchain"
 VERSION = "9.9.9"
+SUMS = "TOOLCHAIN-SHA256SUMS"
 
 
 def platform() -> str:
@@ -57,7 +58,7 @@ class Release:
         self.dir.mkdir()
         self.prefix = root / "prefix"
         (self.prefix / "bin").mkdir(parents=True)
-        cosign = REPO / ".tools" / "bin" / "cosign"
+        cosign = next(Path(t.path) for t in tc.info() if t.name == "cosign")  # wherever discovery found it
         shutil.copy2(cosign, self.prefix / "bin" / "cosign")  # pinned already: no download
         self.key, self.pub = tc.cosign.generate_key_pair(root / "release-key")
         self.config = root / "signing-config.json"
@@ -66,12 +67,12 @@ class Release:
     def publish(self, data: bytes, *, sign: bool = True, key: Path | None = None) -> None:
         asset = f"authztools-toolchain-{platform()}.tar.gz"
         (self.dir / asset).write_bytes(data)
-        (self.dir / "SHA256SUMS").write_text(f"{hashlib.sha256(data).hexdigest()}  {asset}\n")
+        (self.dir / "TOOLCHAIN-SHA256SUMS").write_text(f"{hashlib.sha256(data).hexdigest()}  {asset}\n")
         if sign:
             subprocess.run(
                 [str(self.prefix / "bin" / "cosign"), "sign-blob", "--yes", "--key", str(key or self.key),
-                 "--signing-config", str(self.config), "--bundle", str(self.dir / "SHA256SUMS.sigstore.json"),
-                 str(self.dir / "SHA256SUMS")],
+                 "--signing-config", str(self.config), "--bundle", str(self.dir / f"{SUMS}.sigstore.json"),
+                 str(self.dir / SUMS)],
                 check=True, capture_output=True, env={**os.environ, "COSIGN_PASSWORD": ""},
             )  # fmt: skip
 
@@ -111,14 +112,14 @@ def test_tampering_is_refused_not_rebuilt(rel: Release) -> None:
     asset.write_bytes(archive({**GOOD, "bin/cedar": b"#!/bin/sh\necho evil\n"}))  # after signing
     r = rel.fetch()
     assert (r.returncode, rel.installed()) == (1, set()), r.stderr
-    assert "does not match the signed SHA256SUMS" in r.stderr
+    assert "does not match the signed TOOLCHAIN-SHA256SUMS" in r.stderr
 
 
 @pytest.mark.toolchain
 def test_edited_sums_or_another_key_fail_the_signature(rel: Release) -> None:
     data = archive(GOOD)
     rel.publish(data)
-    sums = rel.dir / "SHA256SUMS"
+    sums = rel.dir / "TOOLCHAIN-SHA256SUMS"
     sums.write_text(sums.read_text().replace(hashlib.sha256(data).hexdigest()[:8], "00000000"))
     r = rel.fetch()
     assert (r.returncode, rel.installed()) == (1, set()) and "does not verify" in r.stderr

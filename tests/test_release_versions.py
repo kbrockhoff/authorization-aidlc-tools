@@ -56,10 +56,7 @@ def problems(root: Path) -> list[str]:
                 out.append(
                     f"{rel}: `{INPUT}` default {inputs[INPUT].get('default')!r} != package version {version}"
                 )
-            if not any(
-                re.search(rf"\bdefault:\s*\"?{re.escape(version)}\"?\s*#\s*{ANNOTATION}", ln)
-                for ln in annotated
-            ):
+            if not any(re.search(rf"#\s*{ANNOTATION}", ln) for ln in _input_default_lines(text, INPUT)):
                 out.append(f"{rel}: the `{INPUT}` default needs `# {ANNOTATION}`")
         if (annotated or is_shared) and registered.get(rel) != "generic":
             out.append(f"{rel}: not registered as a generic extra file in release-please-config.json")
@@ -67,6 +64,23 @@ def problems(root: Path) -> list[str]:
             if version not in ln:
                 out.append(f"{rel}: annotated line does not carry {version}: {ln.strip()}")
     return out
+
+
+def _input_default_lines(text: str, name: str) -> list[str]:
+    """The `default:` line(s) inside the block of input `name` (by indentation)."""
+    lines = text.splitlines()
+    for i, ln in enumerate(lines):
+        m = re.match(rf"^(\s*){re.escape(name)}:\s*$", ln)
+        if not m:
+            continue
+        indent, out = len(m.group(1)), list[str]()
+        for nxt in lines[i + 1 :]:
+            if nxt.strip() and len(nxt) - len(nxt.lstrip()) <= indent:
+                break
+            if re.match(r"^\s*default:", nxt):
+                out.append(nxt)
+        return out
+    return []
 
 
 def test_repository_workflows_are_versioned_with_the_cli() -> None:
@@ -94,6 +108,18 @@ on:
 jobs: {}
 """
 REG = [{"type": "generic", "path": ".github/workflows/authz-check.yml"}]
+TWO_INPUTS = """\
+on:
+  workflow_call:
+    inputs:
+      other:
+        type: string
+        default: "1.4.0" # x-release-please-version
+      authztools-version:
+        type: string
+        default: "1.4.0"
+jobs: {}
+"""
 
 
 @pytest.mark.parametrize(
@@ -105,6 +131,7 @@ REG = [{"type": "generic", "path": ".github/workflows/authz-check.yml"}]
         (GOOD.replace("1.4.0", "1.3.9"), REG, "!= package version 1.4.0"),
         (GOOD.replace("authztools-version", "version"), REG, "input `authztools-version` is missing"),
         (None, REG, "does not exist"),
+        (TWO_INPUTS, REG, "needs `# x-release-please-version`"),  # annotation on another input only
     ],
 )
 def test_checker(tmp_path: Path, workflow: str | None, extra: list[Any], why: str | None) -> None:

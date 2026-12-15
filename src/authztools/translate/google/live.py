@@ -43,7 +43,11 @@ from authztools.translate.google.translator import PERMISSION, Config, GooglePla
 IAM = "https://iam.googleapis.com/v3"
 ORGPOLICY = "https://orgpolicy.googleapis.com/v2"
 CRM = "https://cloudresourcemanager.googleapis.com/v1"
-BINDINGS_CONSTRAINT = "iam.managed.disableAccessPolicyBindings"
+# The org policy constraints reference lists the singular name; the Agent Platform setup
+# pages write the plural. The singular is tried first, the plural only if the API does not
+# know the singular (400/404).
+BINDINGS_CONSTRAINT = "iam.managed.disableAccessPolicyBinding"
+BINDINGS_CONSTRAINT_ALT = "iam.managed.disableAccessPolicyBindings"
 EGRESSOR = "roles/iap.egressor"
 MAX_ACCESS_POLICIES_PER_RESOURCE = 5  # IAM quotas: at most 5 UAPs bound to one resource
 HTTP_TIMEOUT = 30.0
@@ -51,6 +55,10 @@ HTTP_TIMEOUT = 30.0
 
 class GoogleApiError(RuntimeError):
     """A Google API call failed or answered something unrecognised (never a pass)."""
+
+    def __init__(self, message: str, status: int | None = None) -> None:
+        super().__init__(message)
+        self.status = status
 
 
 class Transport(Protocol):
@@ -68,7 +76,7 @@ def http_transport(token: str) -> Transport:
             with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT) as r:  # noqa: S310
                 raw = r.read()
         except urllib.error.HTTPError as e:
-            raise GoogleApiError(f"{method} {url}: HTTP {e.code}: {e.read()[:300]!r}") from e
+            raise GoogleApiError(f"{method} {url}: HTTP {e.code}: {e.read()[:300]!r}", e.code) from e
         except (urllib.error.URLError, OSError) as e:
             raise GoogleApiError(f"{method} {url}: {e}") from e
         try:
@@ -170,11 +178,17 @@ def preflight(client: GoogleClient, cfg: Config) -> list[Finding]:
     """Checks before apply; any finding refuses it."""
     project = project_of(cfg.parent)
     out: list[Finding] = []
-    if client.constraint_enforced(project, BINDINGS_CONSTRAINT):
+    try:
+        name, enforced = BINDINGS_CONSTRAINT, client.constraint_enforced(project, BINDINGS_CONSTRAINT)
+    except GoogleApiError as e:
+        if e.status not in (400, 404):
+            raise
+        name, enforced = BINDINGS_CONSTRAINT_ALT, client.constraint_enforced(project, BINDINGS_CONSTRAINT_ALT)
+    if enforced:
         out.append(
             Finding(
                 "GOOGLE-BINDINGS-DISABLED",
-                f"the managed constraint {BINDINGS_CONSTRAINT} is enforced on {project}: access policies "
+                f"the managed constraint {name} is enforced on {project}: access policies "
                 "cannot be bound, so nothing the plan grants or denies would take effect",
             )
         )
@@ -306,6 +320,9 @@ def drift(client: GoogleClient, plan: GooglePlan) -> DriftResult:
             bound.setdefault(str(b.get("policy")), set()).add(t)
     if cfg.binding_target not in bound.get(ours, set()):
         res.items.append(DriftItem("missing-binding", True, {"policy": ours, "target": cfg.binding_target}))
+    for extra in sorted(bound.get(ours, set()) - {cfg.binding_target}):
+        # e.g. also bound to the project: its ALLOW rules then apply at every gateway in it
+        res.items.append(DriftItem("unexpected-binding", True, {"policy": ours, "target": extra}))
     for p, ts in sorted(bound.items()):
         if p == ours:
             continue

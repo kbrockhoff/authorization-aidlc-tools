@@ -141,3 +141,34 @@ def test_removing_the_pii_forbid_gains_exactly_pii_column_reads(toolchain: Toolc
         assert attrs[g["resource"]].get("pii") is True
         assert not attrs[g["principal"]].get("pii_access")
         assert "P3" not in g["by"]
+
+
+def test_enforcement_change_of_one_action_is_reported() -> None:
+    """authztools-1bp.26 (review): with per-action enforced_on, losing a target for one action of a
+    grant row shows up even though the row keeps its other actions enforced."""
+    b, h = base(), base()
+    for r in (b, h):
+        for p in r["effective_access"]["principals"]:
+            for g in p["grants"]:
+                for a in g["actions"]:
+                    a["enforced_on"] = list(g.get("enforced_on", []))
+    g = next(g for p in h["effective_access"]["principals"] for g in p["grants"]
+             if len(g["actions"]) > 1 and g["enforced_on"])  # fmt: skip
+    lost = g["actions"][0]
+    lost["enforced_on"] = []
+    moved = diff(b, h)["access"]["enforcement_changed"]
+    assert [(m["resource"], m["action"], m["head"]) for m in moved] == [(g["resource"], lost["action"], [])]
+
+
+def test_snapshot_change_is_flagged_by_content_even_with_no_access_change() -> None:
+    """Review: same basis text but different entity-snapshot digest is a different snapshot, and the
+    Markdown says so even when nothing else changed."""
+    b, h = base(), base()
+    snap = next(i for i in h["inputs"] if i["role"] == "entity-snapshot")
+    snap["sha256"] = "f" * 64
+    d = diff(b, h)
+    assert d["basis"]["base"] == d["basis"]["head"] and not d["basis"]["same"]
+    assert not changed(d)
+    md = render_markdown(d)
+    assert "No change in access" in md and "The two snapshots differ" in md
+    assert diff(b, base())["basis"]["same"]

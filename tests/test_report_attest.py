@@ -298,6 +298,7 @@ def test_keyless_argv_pins_identity_and_caller() -> None:
         },
         {"certificate_identity": "a"},  # no issuer
         {"key": "k.pub", "github_workflow_repository": "me/policy"},  # certificate checks with a key
+        {"key": "k.pub", "certificate_oidc_issuer": GH_ISSUER},  # an issuer constraint with a key
     ],
 )
 def test_ambiguous_or_incomplete_verification_is_refused(kw: dict[str, Any]) -> None:

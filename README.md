@@ -552,7 +552,7 @@ uv run authztools google drift --schema … --policies … --entities … --conf
 
 - **`preflight`** refuses (exit 2) when either of these holds:
   - `GOOGLE-BINDINGS-DISABLED`: the managed constraint
-    `iam.managed.disableAccessPolicyBindings` is enforced on the project;
+    `iam.managed.disableAccessPolicyBinding` is enforced on the project (the Agent Platform pages spell it with a trailing s; that name is tried too);
   - `GOOGLE-BINDING-LIMIT`: the gateway already has 5 other access
     policies bound to it.
 - **`drift`** compares the project with the plan:
@@ -567,8 +567,8 @@ uv run authztools google drift --schema … --policies … --entities … --conf
   missing DENY rule, a missing policy or binding, a foreign policy or role
   that may grant egress, or a classic egressor grant.
 
-Not checked yet, because no documented API was found. Both commands list
-these gaps instead of claiming them:
+Not checked yet, because no documented API was found. `drift` lists
+these gaps in its output instead of claiming them:
 
 - whether a policy is in dry run (`authztools-1bp.24`);
 - Agent Registry contents (`authztools-1bp.25`);
@@ -810,8 +810,8 @@ Releases are automated with
    [PyPI](https://pypi.org/project/authztools/) with trusted publishing.
 4. It also builds the pinned toolchain for `linux-amd64`, `linux-arm64`
    and `darwin-arm64`, and attaches `authztools-toolchain-<platform>.tar.gz`.
-   The toolchain's checksums go in their own `SHA256SUMS`, signed keyless
-   by `release.yml` on `main` (`SHA256SUMS.sigstore.json`).
+   The toolchain's checksums go in `TOOLCHAIN-SHA256SUMS`, named apart from the Python distributions' `SHA256SUMS`, signed keyless
+   by `release.yml` on `main` (`TOOLCHAIN-SHA256SUMS.sigstore.json`).
 
    `tools/fetch-toolchain --version X.Y.Z` installs one of these archives.
    It checks the signer, the archive's digest and that the archive holds

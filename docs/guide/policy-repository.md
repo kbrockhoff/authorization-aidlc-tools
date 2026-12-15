@@ -343,8 +343,9 @@ finding:
 - `max_read_depth` is at least what the translation needs;
 - the write API is bound to loopback.
 
-`authztools keto check-config --config targets/keto.yml` runs the same
-checks on their own. The tool owns every tuple. Applications must not write tuples:
+`authztools keto check-config --schema … --policies … --entities …
+--config targets/keto.yml` runs the same checks on their own. It needs
+the source, because the required read depth comes from the translation. The tool owns every tuple. Applications must not write tuples:
 drift reports them as excess grants.
 
 ## 6. Continuous integration
@@ -398,11 +399,14 @@ provider for GitHub, and two service accounts:
 
 Allow the GitHub principal for your repository (and, for apply, the
 environment) to impersonate each one. The organisation constraint
-`iam.managed.disableAccessPolicyBindings` must be off.
+`iam.managed.disableAccessPolicyBinding` must be off. The Agent
+Platform pages spell it with a trailing s.
 
 **Keto.** The write API must not be reachable from outside. Register a
-self-hosted runner next to Keto, with a label such as `keto-apply`, or
-run apply from a runner that can open a `kubectl port-forward` to it.
+self-hosted runner, with a label such as `keto-apply`, that reaches
+`write-url` itself. Put it on the Keto host or in its pod network, or
+keep a port-forward running on that runner. The reusable workflow cannot
+run a step of yours before apply.
 
 ### 6.2 The caller workflow
 
@@ -473,7 +477,8 @@ jobs:
       read-url: http://keto.internal:4466
       write-url: http://127.0.0.1:4467       # as the apply runner reaches it
       exposed-urls: https://keto.example.com  # client-facing: the write API must not answer here
-      apply-runs-on: '["self-hosted", "keto-apply"]'
+      runs-on: '["self-hosted", "keto-read"]'        # check, plan, drift: must reach read-url
+      apply-runs-on: '["self-hosted", "keto-apply"]' # apply: must reach the loopback write API
 ```
 
 Keep only the jobs for the targets you deploy. A repository with no
@@ -586,9 +591,15 @@ The nightly job opens or updates one issue per target labelled
 `authz-drift`.
 
 - **Fail-open drift** is an excess grant, a removed deny, or a mode
-  downgraded to `LOG_ONLY` or `DRY_RUN`. Treat it as an incident: find
-  who changed it, then re-run the `apply` operation to restore the
-  policy.
+  downgraded to `LOG_ONLY` or `DRY_RUN`. Treat it as an incident:
+  1. Find who changed it.
+  2. Restore the policy: run the workflow manually on the default branch
+     with `operation: apply`.
+
+  That run signs its bundle like a push to the default branch does. It
+  applies only the current head of the branch. Re-running an older run
+  is refused unless you set `allow-superseded: true` for a deliberate
+  rollback.
 - **Fail-closed drift** is a missing grant. It is usually an apply that
   did not run.
 

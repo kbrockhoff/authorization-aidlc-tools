@@ -37,6 +37,8 @@ class FakeGoogle:
         self.policies = policies
         self.bindings = bindings  # target -> policy names
         self.enforced: bool | None = False
+        self.constraints = {"iam.managed.disableAccessPolicyBinding"}  # the reference's (singular) name
+        self.unknown_status = 400
         self.iam: list[dict[str, Any]] = [{"role": "roles/viewer", "members": ["user:a@example.com"]}]
         self.page_size = 1000
         self.calls: list[str] = []
@@ -68,13 +70,14 @@ class FakeGoogle:
                 ]
             }  # fmt: skip
         if method == "GET" and u.netloc == "orgpolicy.googleapis.com":
-            assert (
-                u.path == f"/v2/{PROJECT}/policies/iam.managed.disableAccessPolicyBindings:getEffectivePolicy"
-            )
+            prefix, suffix = f"/v2/{PROJECT}/policies/", ":getEffectivePolicy"
+            assert u.path.startswith(prefix) and u.path.endswith(suffix)
+            name = u.path.removeprefix(prefix).removesuffix(suffix)
+            if name not in self.constraints:
+                raise GoogleApiError(f"GET {url}: HTTP {self.unknown_status}", self.unknown_status)
             if self.enforced is None:
-                return {"name": "projects/123/policies/iam.managed.disableAccessPolicyBindings"}
-            return {"name": "projects/123/policies/iam.managed.disableAccessPolicyBindings",
-                    "spec": {"rules": [{"enforce": self.enforced}]}}  # fmt: skip
+                return {"name": f"projects/123/policies/{name}"}
+            return {"name": f"projects/123/policies/{name}", "spec": {"rules": [{"enforce": self.enforced}]}}
         if method == "POST" and u.netloc == "cloudresourcemanager.googleapis.com":
             assert u.path == f"/v1/{PROJECT}:getIamPolicy" and body == {
                 "options": {"requestedPolicyVersion": 3}
@@ -125,6 +128,20 @@ def test_preflight_passes_and_refuses() -> None:
     assert [f.code for f in preflight(GoogleClient(g), cfg)] == ["GOOGLE-BINDING-LIMIT"]
     g.bindings[GATEWAY] = [*g.bindings[GATEWAY][:4], OURS]  # our own binding does not count
     assert preflight(GoogleClient(g), cfg) == []
+
+
+def test_preflight_constraint_name_fallback() -> None:
+    """The singular name is the reference's; an API that only knows the plural is still asked."""
+    cfg = load_config((R / "google.yaml").read_text())
+    g = FakeGoogle([], {})
+    g.constraints = {"iam.managed.disableAccessPolicyBindings"}
+    g.enforced = True
+    (f,) = preflight(GoogleClient(g), cfg)
+    assert f.code == "GOOGLE-BINDINGS-DISABLED" and "disableAccessPolicyBindings" in f.message
+    assert sum("orgpolicy" in c for c in g.calls) == 2
+    g.unknown_status = 403  # not "unknown constraint": no fallback, fail closed
+    with pytest.raises(GoogleApiError, match="HTTP 403"):
+        preflight(GoogleClient(g), cfg)
 
 
 def test_preflight_fails_closed_on_unrecognised_answers() -> None:
@@ -179,7 +196,9 @@ def test_missing_policy_or_binding_fails_open(plan: GooglePlan) -> None:
     assert kinds(g, plan) == [("missing-binding", True), ("missing-policy", True)]
     g = fake(plan)
     g.bindings = {PROJECT_TARGET: [OURS]}  # bound to the project, not to the configured gateway
-    assert kinds(g, plan) == [("missing-binding", True)]
+    assert kinds(g, plan) == [("missing-binding", True), ("unexpected-binding", True)]
+    g.bindings = {GATEWAY: [OURS], PROJECT_TARGET: [OURS]}  # also at every gateway of the project
+    assert kinds(g, plan) == [("unexpected-binding", True)]
 
 
 @pytest.mark.toolchain

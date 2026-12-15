@@ -67,7 +67,8 @@ def _grants(report: dict[str, Any]) -> dict[Key, dict[str, Any]]:
                 out[(str(p["principal"]), str(a["action"]), str(g["resource"]))] = {
                     "resource_type": str(g.get("resource_type", "")),
                     "by": sorted(str(x) for x in a.get("by", [])),
-                    "enforced_on": sorted(str(x) for x in g.get("enforced_on", [])),
+                    # per action when the report has it (authztools-1bp.26), else the row's
+                    "enforced_on": sorted(str(x) for x in a.get("enforced_on", g.get("enforced_on", []))),
                 }
     return out
 
@@ -136,6 +137,15 @@ def _targets(base: dict[str, Any], head: dict[str, Any]) -> list[dict[str, Any]]
     return out
 
 
+def _snapshots(r: dict[str, Any]) -> list[str]:
+    """Digests of the entity snapshots the effective access was computed from."""
+    return sorted(
+        str(i.get("sha256"))
+        for i in cast("list[dict[str, Any]]", r.get("inputs", []))
+        if i.get("role") == "entity-snapshot"
+    )
+
+
 def diff(base: dict[str, Any], head: dict[str, Any]) -> dict[str, Any]:
     bg, hg = _grants(base), _grants(head)
     gained = [_row(k, hg[k]) for k in sorted(hg.keys() - bg.keys())]
@@ -151,7 +161,8 @@ def diff(base: dict[str, Any], head: dict[str, Any]) -> dict[str, Any]:
         "$schema": SCHEMA_ID,
         "base": {"report_id": base.get("report_id"), "verdict": _obj(base.get("verdict")).get("status")},
         "head": {"report_id": head.get("report_id"), "verdict": _obj(head.get("verdict")).get("status")},
-        "basis": {"base": bb, "head": hb, "same": bb == hb},
+        # same snapshot = same entity-snapshot contents (digests), not just the same description
+        "basis": {"base": bb, "head": hb, "same": bb == hb and _snapshots(base) == _snapshots(head)},
         "access": {"gained": gained, "lost": lost, "enforcement_changed": moved},
         "properties": _properties(base, head),
         "targets": _targets(base, head),
@@ -188,14 +199,18 @@ def render_markdown(d: dict[str, Any], max_rows: int = 200) -> str:
     a = d["access"]
     lines = ["## Access diff", ""]
     verdicts = f"verdict {d['base']['verdict']} → {d['head']['verdict']}"
+    snapshot_note = ["", "> The two snapshots differ, so some changes may come from data, not policy."]
     if not changed(d):
-        return "\n".join([*lines, f"No change in access, properties or target plans ({verdicts}).", ""])
+        note = [] if d["basis"]["same"] else snapshot_note
+        return "\n".join(
+            [*lines, f"No change in access, properties or target plans ({verdicts}).", *note, ""]
+        )
     lines.append(
         f"**{len(a['gained'])} gained**, **{len(a['lost'])} lost**, "
         f"{len(a['enforcement_changed'])} with changed enforcement; {verdicts}."
     )
     if not d["basis"]["same"]:
-        lines += ["", "> The two snapshots differ, so some changes may come from data, not policy."]
+        lines += snapshot_note
     for title, grants in (("Gained", a["gained"]), ("Lost", a["lost"])):
         if grants:
             lines += ["", f"### {title}", ""]

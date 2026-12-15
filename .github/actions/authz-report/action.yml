@@ -30,6 +30,12 @@ inputs:
     description: '"true" to sign on a push to the default branch'
     required: false
     default: "true"
+  release:
+    description: >-
+      "true" to sign also outside a push: an explicitly requested apply on the default branch
+      (the caller has checked the ref). Ignored unless sign is "true".
+    required: false
+    default: "false"
   verify-key:
     description: public key (file or KMS URI) when the config signs with signing.key; empty for keyless
     required: false
@@ -57,9 +63,11 @@ runs:
       shell: bash
       env:
         SIGN: ${{ inputs.sign }}
+        RELEASE: ${{ inputs.release }}
         DEFAULT_REF: refs/heads/${{ github.event.repository.default_branch }}
       run: |
-        if [ "$SIGN" = "true" ] && [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF" = "$DEFAULT_REF" ]; then
+        if [ "$SIGN" = "true" ] && [ "$GITHUB_REF" = "$DEFAULT_REF" ] \
+           && { [ "$GITHUB_EVENT_NAME" = "push" ] || [ "$RELEASE" = "true" ]; }; then
           echo "profile=release" >> "$GITHUB_OUTPUT"
         else
           echo "profile=dev" >> "$GITHUB_OUTPUT"
@@ -81,6 +89,8 @@ runs:
         PROFILE: ${{ steps.profile.outputs.profile }}
         BUNDLE: ${{ github.workspace }}/${{ inputs.bundle-dir }}
       run: |
+        # a fresh directory: a refused run must not leave an earlier bundle to be published
+        rm -rf "$BUNDLE"
         set +e
         authztools report --config "$CONFIG" --out "$BUNDLE" --profile "$PROFILE"
         rc=$?
@@ -149,9 +159,11 @@ runs:
           n="$(jq '[.properties[].counterexamples[]?] | length' "$r")"
           if [ "$n" != "0" ]; then
             echo
-            echo "Replay a counterexample from the \`$ARTIFACT\` artifact:"
+            echo "Reproduce each counterexample with its own command (\`authztools explain --bundle .\` runs inside"
+            echo "the downloaded \`$ARTIFACT\` artifact; \`dogwood replay\` takes the trace from it):"
             echo
-            jq -r --arg b "$ARTIFACT" '.properties[].counterexamples[]? | "    authztools explain --bundle \($b) --counterexample \(.id)"' "$r" | sort -u | head -20
+            # each counterexample carries its own command (authztools explain, or dogwood replay for traces)
+            jq -r '.properties[].counterexamples[]? | "    \(.reproduce)"' "$r" | sort -u | head -20
           fi
           echo
           echo "Bundle: artifact \`$ARTIFACT\`, report.json sha256 \`$(sha256sum "$r" | cut -d' ' -f1)\`."

@@ -142,3 +142,26 @@ def test_enforced_on_follows_the_tuples(toolchain: Toolchain) -> None:
     on = _enforced_on(cfg, None, None, None, kt)
     assert on('User::"dave"', 'Document::"budget"', "Document", ["edit"]) == []
     assert on('Group::"sales"', 'Document::"budget"', "Document", ["view"]) == []  # not a principal type
+
+
+@pytest.mark.toolchain
+def test_enforced_on_is_per_action(toolchain: Toolchain) -> None:
+    """authztools-1bp.26 (review): a target that enforces one action of a grant is not credited
+    with the others; the grant row lists only targets that enforce every action."""
+    from authztools.report.build import effective_access  # noqa: PLC0415
+
+    cfg = load_config(F / "authztools.yaml")
+    schema = toolchain.cedar.translate_schema(cfg.schema)
+
+    def only_view(principal: str, resource: str, rtype: str, actions: list[str]) -> list[str]:
+        del principal, resource, rtype
+        return ["T"] if actions == ["view"] else []
+
+    ea = effective_access(toolchain, schema, cfg.policies, cfg.entities, only_view, F)
+    rows = [g for p in ea["principals"] for g in p["grants"]]
+    mixed = [g for g in rows if {a["action"] for a in g["actions"]} > {"view"}]
+    assert mixed and all(g["enforced_on"] == [] for g in mixed)
+    for g in rows:
+        for a in g["actions"]:
+            assert a["enforced_on"] == (["T"] if a["action"] == "view" else [])
+    assert all(g["enforced_on"] == ["T"] for g in rows if [a["action"] for a in g["actions"]] == ["view"])

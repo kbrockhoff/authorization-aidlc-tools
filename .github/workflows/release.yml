@@ -25,6 +25,10 @@ concurrency:
   group: release
   cancel-in-progress: false
 
+defaults:
+  run:
+    shell: bash # -eo pipefail
+
 jobs:
   release-please:
     runs-on: ubuntu-24.04
@@ -101,7 +105,7 @@ jobs:
 
   # Prebuilt toolchain archives (authztools-1bp.18): cedar and dogwood take minutes to
   # build from crates.io in every caller. Each archive holds bin/ of tools/install-toolchain
-  # for one platform; SHA256SUMS is signed keyless by this workflow on refs/heads/main,
+  # for one platform; TOOLCHAIN-SHA256SUMS is signed keyless by this workflow on refs/heads/main,
   # the identity tools/fetch-toolchain requires.
   toolchain:
     needs: release-please
@@ -139,7 +143,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
-      id-token: write # keyless signature of SHA256SUMS
+      id-token: write # keyless signature of TOOLCHAIN-SHA256SUMS
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -152,11 +156,11 @@ jobs:
           merge-multiple: true
           path: toolchain/
 
-      - name: Sign SHA256SUMS keyless
+      - name: Sign TOOLCHAIN-SHA256SUMS keyless
         run: |
           tools/install-toolchain --only cosign
-          (cd toolchain && sha256sum authztools-toolchain-*.tar.gz > SHA256SUMS && cat SHA256SUMS)
-          .tools/bin/cosign sign-blob --yes --bundle toolchain/SHA256SUMS.sigstore.json toolchain/SHA256SUMS
+          (cd toolchain && sha256sum authztools-toolchain-*.tar.gz > TOOLCHAIN-SHA256SUMS && cat TOOLCHAIN-SHA256SUMS)
+          .tools/bin/cosign sign-blob --yes --bundle toolchain/TOOLCHAIN-SHA256SUMS.sigstore.json toolchain/TOOLCHAIN-SHA256SUMS
 
       - name: Verify as a caller would (signer, digest, file list)
         env:
