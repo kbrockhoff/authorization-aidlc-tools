@@ -462,19 +462,18 @@ jobs:
     secrets:
       plan-service-account: ${{ secrets.AUTHZ_GOOGLE_PLAN_SA }}
 
-  keto:
+  keto:                                     # available now (authztools-1bp.19)
     uses: kbrockhoff/authorization-aidlc-tools/.github/workflows/authz-keto.yml@<sha> # vX.Y.Z
-    permissions: {contents: read, id-token: write, pull-requests: write, issues: write}
+    permissions: {contents: read, id-token: write, security-events: write, pull-requests: write, issues: write}
     with:
-      schema: rebac/schema.cedarschema
-      policies: rebac/policies.cedar
-      entities: rebac/entities.json
-      keto-config: targets/keto.yml
-      read-url: http://keto.internal:4466
-      write-url: http://127.0.0.1:4467
-      runs-on: '["self-hosted", "keto-apply"]'
+      config: authztools.yaml                 # Cedar ReBAC source + a `kind: keto` target (§5.4)
+      target: app-keto
       environment: prod-app
       operation: ${{ inputs.operation || 'auto' }}
+      read-url: http://keto.internal:4466
+      write-url: http://127.0.0.1:4467       # as the apply runner reaches it
+      exposed-urls: https://keto.example.com  # client-facing: the write API must not answer here
+      apply-runs-on: '["self-hosted", "keto-apply"]'
 ```
 
 Keep only the jobs for the targets you deploy. A repository with no

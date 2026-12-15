@@ -516,6 +516,47 @@ def _diff(args: argparse.Namespace) -> int:
     return 0
 
 
+def _config(args: argparse.Namespace) -> int:
+    """The validated paths of an authztools.yaml (for CI workflows), as JSON."""
+    from authztools.report.run import ReportError, load_config  # noqa: PLC0415
+
+    try:
+        cfg = load_config(args.config)
+    except (ReportError, OSError, ValueError) as e:
+        print(f"authztools: {e}", file=sys.stderr)
+        return EXIT_REFUSED
+    out: dict[str, Any] = {
+        "schema": str(cfg.schema),
+        "policies": str(cfg.policies),
+        "entities": str(cfg.entities),
+        "invariants": str(cfg.invariants),
+        "targets": [
+            {
+                "id": t.id,
+                "kind": t.kind,
+                "config": str(t.config),
+                "account_state": None if t.account_state is None else str(t.account_state),
+                "accept": list(t.accept),
+            }
+            for t in cfg.targets
+        ],
+    }
+    if args.target is not None:
+        match = [t for t in out["targets"] if t["id"] == args.target]
+        if not match:
+            print(f"authztools: no target {args.target!r} in {args.config}", file=sys.stderr)
+            return EXIT_REFUSED
+        if args.kind is not None and match[0]["kind"] != args.kind:
+            print(
+                f"authztools: target {args.target} is kind {match[0]['kind']}, not {args.kind}",
+                file=sys.stderr,
+            )
+            return EXIT_REFUSED
+        out["target"] = match[0]
+    print(json.dumps(out, indent=1))
+    return 0
+
+
 def _add_source_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--schema", type=Path, required=True)
     p.add_argument("--policies", type=Path, required=True)
@@ -648,6 +689,14 @@ def _add_report_parsers(sub: Any) -> None:
         "--signing-key", help="release: cosign key file or KMS URI (default: signing.key, else keyless)"
     )
     rp.set_defaults(func=_report)
+    cf = sub.add_parser("config", help="print the validated paths of an authztools.yaml as JSON (for CI)")
+    cf.add_argument("--config", type=Path, required=True, help="authztools.yaml")
+    cf.add_argument("--target", help="also print this target as `target`; exit 2 if it does not exist")
+    cf.add_argument(
+        "--kind", choices=["agentcore", "google", "keto", "lakeformation"], help="require this kind"
+    )
+    cf.set_defaults(func=_config)
+
     df = sub.add_parser("diff", help="access diff between two report bundles: grants gained and lost (G6)")
     df.add_argument("--base", type=Path, required=True, help="bundle (or report.json) before the change")
     df.add_argument("--head", type=Path, required=True, help="bundle (or report.json) after the change")

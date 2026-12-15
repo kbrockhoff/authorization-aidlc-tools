@@ -1,0 +1,489 @@
+name: authz-keto
+
+# Ory Keto target for a policy repository (docs/design/shared-workflows.md
+# §7.4; authztools-1bp.19). The repository's authztools.yaml has a Cedar
+# ReBAC source and a `kind: keto` target whose config is the deployed keto.yml.
+#
+#   check  the audit report (invariants, I6, deployed keto.yml checks); signed
+#          on a push to the default branch
+#   plan   live differential check, tuple changes (dry run), drift, access
+#          diff against the base branch; sticky PR comment
+#   apply  default branch only, behind the GitHub environment's reviewers:
+#          verify the attested tuples, then `keto apply` (restrictive first)
+#   drift  scheduled: compare the running Keto with the policy; one issue
+#          labelled authz-drift per target
+#
+# The write API must be bound to loopback, so `apply-runs-on` is usually a
+# self-hosted runner next to Keto. Caller permissions: contents: read,
+# id-token: write, security-events: write, pull-requests: write, issues: write.
+
+on:
+  workflow_call:
+    inputs:
+      config:
+        description: authztools.yaml of the policy repository
+        type: string
+        default: authztools.yaml
+      target:
+        description: id of the keto target (kind keto) in the config
+        type: string
+        required: true
+      environment:
+        description: GitHub environment that gates apply (required reviewers, default branch only)
+        type: string
+        required: true
+      operation:
+        description: auto, plan, apply or drift (auto - pull_request plan, push to the default branch apply, schedule drift)
+        type: string
+        default: auto
+      read-url:
+        description: Keto read API as the plan, apply and drift runners reach it
+        type: string
+        required: true
+      write-url:
+        description: Keto write API as the apply runner reaches it (loopback)
+        type: string
+        default: http://127.0.0.1:4467
+      exposed-urls:
+        description: client-facing Keto URLs where the write API must not answer (space-separated)
+        type: string
+        default: ""
+      rebac-declarations:
+        description: rebac.yaml userset rewrites to lint the snapshot against (optional)
+        type: string
+        default: ""
+      runs-on:
+        description: JSON runner label(s) for check, plan and drift
+        type: string
+        default: '"ubuntu-24.04"'
+      apply-runs-on:
+        description: JSON runner label(s) for apply; must reach the loopback write API
+        type: string
+        default: '"ubuntu-24.04"'
+      fail-on-drift:
+        description: fail the drift job on any drift (fail-open drift always fails)
+        type: boolean
+        default: true
+      pr-comment:
+        description: post the plan and access diff as a sticky pull request comment
+        type: boolean
+        default: true
+      sarif:
+        description: upload findings.sarif to code scanning
+        type: boolean
+        default: true
+      sign:
+        description: sign the bundle on the default branch (apply requires a signed bundle)
+        type: boolean
+        default: true
+      verify-key:
+        description: public key when the config signs with signing.key; empty for keyless
+        type: string
+        default: ""
+      serve-local-keto:
+        description: testing only - serve the pinned Keto on the runner with the deployed config
+        type: boolean
+        default: false
+      authztools-version:
+        description: authztools release to install
+        type: string
+        default: "0.0.0" # x-release-please-version
+      authztools-ref:
+        description: install authztools from this git ref instead of the release (testing only)
+        type: string
+        default: ""
+    outputs:
+      operation:
+        description: the operation that ran
+        value: ${{ jobs.route.outputs.operation }}
+      verdict:
+        description: report verdict (plan and apply)
+        value: ${{ jobs.check.outputs.verdict }}
+      changes:
+        description: tuple changes planned
+        value: ${{ jobs.plan.outputs.changes }}
+      applied:
+        description: '"true" when apply ran and left no drift'
+        value: ${{ jobs.apply.outputs.applied }}
+
+permissions:
+  contents: read
+
+env:
+  AUTHZTOOLS_REF: ${{ inputs.authztools-ref != '' && inputs.authztools-ref || format('v{0}', inputs.authztools-version) }}
+
+jobs:
+  route:
+    runs-on: ubuntu-24.04
+    outputs:
+      operation: ${{ steps.op.outputs.operation }}
+    steps:
+      - id: op
+        env:
+          OP: ${{ inputs.operation }}
+          DEFAULT_REF: refs/heads/${{ github.event.repository.default_branch }}
+        run: |
+          case "$OP" in
+            plan|apply|drift) op="$OP" ;;
+            auto)
+              if [ "$GITHUB_EVENT_NAME" = schedule ]; then op=drift
+              elif [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = "$DEFAULT_REF" ]; then op=apply
+              else op=plan; fi ;;
+            *) echo "::error::operation must be auto, plan, apply or drift, got '$OP'"; exit 2 ;;
+          esac
+          if [ "$op" = apply ] && [ "$GITHUB_REF" != "$DEFAULT_REF" ]; then
+            echo "::error::apply runs only on the default branch ($DEFAULT_REF), not $GITHUB_REF"
+            exit 2
+          fi
+          echo "operation=$op" >> "$GITHUB_OUTPUT"
+          echo "operation: $op"
+
+  check:
+    needs: route
+    if: needs.route.outputs.operation != 'drift'
+    runs-on: ${{ fromJSON(inputs.runs-on) }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write
+      security-events: write
+    outputs:
+      verdict: ${{ steps.report.outputs.verdict }}
+      signed: ${{ steps.report.outputs.signed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: kbrockhoff/authorization-aidlc-tools
+          ref: ${{ env.AUTHZTOOLS_REF }}
+          path: .authztools
+          persist-credentials: false
+      - uses: ./.authztools/.github/actions/setup-authztools
+        with:
+          source: .authztools
+
+      - name: The target is a keto target
+        env:
+          CONFIG: ${{ inputs.config }}
+          TARGET: ${{ inputs.target }}
+        run: authztools config --config "$CONFIG" --target "$TARGET" --kind keto > /dev/null
+
+      - name: Report, sign, verify, publish
+        id: report
+        uses: ./.authztools/.github/actions/authz-report
+        with:
+          config: ${{ inputs.config }}
+          artifact-name: authz-bundle-${{ inputs.target }}
+          sarif: ${{ inputs.sarif }}
+          sign: ${{ inputs.sign }}
+          verify-key: ${{ inputs.verify-key }}
+
+  plan:
+    needs: [route, check]
+    runs-on: ${{ fromJSON(inputs.runs-on) }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      pull-requests: write
+    outputs:
+      changes: ${{ steps.dry.outputs.changes }}
+    env:
+      BUNDLE: ${{ github.workspace }}/.authz-bundle
+      WORK: ${{ github.workspace }}/.authz-work
+      TARGET: ${{ inputs.target }}
+      CONFIG: ${{ inputs.config }}
+      READ_URL: ${{ inputs.read-url }}
+      WRITE_URL: ${{ inputs.write-url }}
+      EXPOSED_URLS: ${{ inputs.exposed-urls }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: kbrockhoff/authorization-aidlc-tools
+          ref: ${{ env.AUTHZTOOLS_REF }}
+          path: .authztools
+          persist-credentials: false
+      - uses: ./.authztools/.github/actions/setup-authztools
+        with:
+          source: .authztools
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: authz-bundle-${{ inputs.target }}
+          path: .authz-bundle
+
+      - name: Target paths
+        run: &paths |
+          mkdir -p "$WORK"
+          authztools config --config "$CONFIG" --target "$TARGET" --kind keto > "$RUNNER_TEMP/cfg.json"
+          {
+            echo "AZ_SCHEMA=$(jq -r .schema "$RUNNER_TEMP/cfg.json")"
+            echo "AZ_POLICIES=$(jq -r .policies "$RUNNER_TEMP/cfg.json")"
+            echo "AZ_ENTITIES=$(jq -r .entities "$RUNNER_TEMP/cfg.json")"
+            echo "AZ_KETO_CONFIG=$(jq -r .target.config "$RUNNER_TEMP/cfg.json")"
+            echo "AZ_ACCEPT=$(jq -r '.target.accept | join(" ")' "$RUNNER_TEMP/cfg.json")"
+          } >> "$GITHUB_ENV"
+
+      # What plan and apply act on is the attested plan in the bundle: the translation
+      # here must reproduce it byte for byte, or the run stops.
+      - name: The translation reproduces the plan in the bundle
+        run: &reproduce |
+          authztools translate keto --schema "$AZ_SCHEMA" --policies "$AZ_POLICIES" --entities "$AZ_ENTITIES" \
+            --out "$WORK/plan" --no-proof
+          for f in tuples.json namespaces.keto.ts; do
+            cmp "$WORK/plan/$f" "$BUNDLE/plans/$TARGET/$f" || {
+              echo "::error::$f differs from the bundle's plans/$TARGET/$f"; exit 1; }
+          done
+
+      - name: Serve a local Keto (testing)
+        if: inputs.serve-local-keto
+        run: &serve |
+          d="$RUNNER_TEMP/keto-serve"; mkdir -p "$d"
+          cp "$WORK/plan/namespaces.keto.ts" "$d/"; cp "$AZ_KETO_CONFIG" "$d/keto.yml"
+          if curl -fs "$READ_URL/health/ready" > /dev/null; then
+            echo "::error::something already answers at $READ_URL"; exit 1
+          fi
+          (cd "$d" && { nohup "$AUTHZTOOLS_TOOLCHAIN_DIR/bin/keto" serve -c keto.yml --sqa-opt-out > serve.log 2>&1 &
+                        echo $! > pid; })
+          for _ in $(seq 1 60); do
+            kill -0 "$(cat "$d/pid")" 2> /dev/null || { cat "$d/serve.log"; exit 1; }
+            curl -fs "$READ_URL/health/ready" > /dev/null && exit 0
+            sleep 1
+          done
+          cat "$d/serve.log"; exit 1
+
+      - name: Lint the relationship snapshot
+        if: inputs.rebac-declarations != ''
+        env:
+          DECL: ${{ inputs.rebac-declarations }}
+        run: authztools lint rebac --schema "$AZ_SCHEMA" --declarations "$DECL" --entities "$AZ_ENTITIES"
+
+      - name: Live differential check (a local Keto answers every snapshot request as Cedar)
+        run: |
+          authztools keto diff --schema "$AZ_SCHEMA" --policies "$AZ_POLICIES" --entities "$AZ_ENTITIES" \
+            --json "$WORK/keto-diff.json" | tee "$WORK/keto-diff.txt"
+
+      - name: Tuple changes (dry run)
+        id: dry
+        run: |
+          args=(--schema "$AZ_SCHEMA" --policies "$AZ_POLICIES" --entities "$AZ_ENTITIES" --config "$AZ_KETO_CONFIG"
+                --read-url "$READ_URL" --write-url "$WRITE_URL" --dry-run)
+          for u in $EXPOSED_URLS; do args+=(--exposed-url "$u"); done
+          for a in $AZ_ACCEPT; do args+=(--accept "$a"); done
+          authztools keto apply "${args[@]}" | tee "$WORK/plan.txt"
+          echo "changes=$(sed -n 's/^plan: \([0-9]*\) tuple changes$/\1/p' "$WORK/plan.txt")" >> "$GITHUB_OUTPUT"
+
+      - name: Drift of the running Keto
+        run: |
+          set +e
+          authztools keto drift --schema "$AZ_SCHEMA" --policies "$AZ_POLICIES" --entities "$AZ_ENTITIES" \
+            --read-url "$READ_URL" --json "$WORK/drift.json" > "$WORK/drift.txt"
+          echo "drift exit $?"; cat "$WORK/drift.txt"
+
+      - name: Check out the base branch
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: .authz-work/base
+          persist-credentials: false
+
+      - name: Access diff against the base branch
+        if: github.event_name == 'pull_request'
+        run: |
+          if [ ! -f "$WORK/base/$CONFIG" ]; then
+            echo "No $CONFIG on the base branch: no access diff." > "$WORK/access-diff.md"; exit 0
+          fi
+          authztools report --config "$WORK/base/$CONFIG" --out "$WORK/base-bundle" --profile dev > /dev/null || true
+          if [ -f "$WORK/base-bundle/report.json" ]; then
+            authztools diff --base "$WORK/base-bundle" --head "$BUNDLE" --json "$WORK/access-diff.json" \
+              --markdown "$WORK/access-diff.md" --max-rows 100 > /dev/null
+          else
+            echo "The base branch did not produce a report: no access diff." > "$WORK/access-diff.md"
+          fi
+
+      - name: Plan summary
+        env:
+          VERDICT: ${{ needs.check.outputs.verdict }}
+        run: |
+          {
+            echo "### authztools plan: Keto target \`$TARGET\`"
+            echo
+            echo "Verdict **$VERDICT**. $(grep -m1 '^Keto live diff' "$WORK/keto-diff.txt" || true)"
+            echo
+            echo '```'
+            cat "$WORK/plan.txt"
+            echo
+            head -n 30 "$WORK/drift.txt"
+            echo '```'
+            echo
+            if [ -f "$WORK/access-diff.md" ]; then cat "$WORK/access-diff.md"; fi
+          } > "$WORK/comment.md"
+
+      - name: Pull request comment
+        if: inputs.pr-comment
+        uses: ./.authztools/.github/actions/authz-comment
+        with:
+          marker: authz-plan:${{ inputs.target }}
+          body-file: .authz-work/comment.md
+
+      - name: Upload the plan
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: authz-plan-${{ inputs.target }}
+          path: |
+            .authz-work/*.txt
+            .authz-work/*.json
+            .authz-work/*.md
+          include-hidden-files: true
+          if-no-files-found: warn
+
+  apply:
+    needs: [route, check, plan]
+    if: needs.route.outputs.operation == 'apply'
+    runs-on: ${{ fromJSON(inputs.apply-runs-on) }}
+    timeout-minutes: 60
+    environment: ${{ inputs.environment }}
+    concurrency:
+      group: authz-keto-${{ inputs.target }}-${{ inputs.environment }}
+      cancel-in-progress: false
+    outputs:
+      applied: ${{ steps.apply.outputs.applied }}
+    env:
+      BUNDLE: ${{ github.workspace }}/.authz-bundle
+      WORK: ${{ github.workspace }}/.authz-work
+      TARGET: ${{ inputs.target }}
+      CONFIG: ${{ inputs.config }}
+      READ_URL: ${{ inputs.read-url }}
+      WRITE_URL: ${{ inputs.write-url }}
+      EXPOSED_URLS: ${{ inputs.exposed-urls }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: kbrockhoff/authorization-aidlc-tools
+          ref: ${{ env.AUTHZTOOLS_REF }}
+          path: .authztools
+          persist-credentials: false
+      - uses: ./.authztools/.github/actions/setup-authztools
+        with:
+          source: .authztools
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: authz-bundle-${{ inputs.target }}
+          path: .authz-bundle
+
+      - name: Target paths
+        run: *paths
+
+      - name: The bundle is signed and attests the plan
+        env:
+          VERIFY_KEY: ${{ inputs.verify-key }}
+        run: |
+          subjects=()
+          for f in tuples.json namespaces.keto.ts keto.yml; do subjects+=(--subject "plans/$TARGET/$f"); done
+          if [ -n "$VERIFY_KEY" ]; then
+            authztools attestation verify --bundle "$BUNDLE" --key "$VERIFY_KEY" "${subjects[@]}"
+          else
+            authztools attestation verify --bundle "$BUNDLE" "${subjects[@]}" \
+              --certificate-identity-regexp '^https://github\.com/kbrockhoff/authorization-aidlc-tools/\.github/workflows/authz-keto\.yml@.+$' \
+              --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+              --certificate-github-workflow-repository "$GITHUB_REPOSITORY" \
+              --certificate-github-workflow-ref "$GITHUB_REF"
+          fi
+
+      - name: The translation reproduces the plan in the bundle
+        run: *reproduce
+
+      - name: Serve a local Keto (testing)
+        if: inputs.serve-local-keto
+        run: *serve
+
+      - name: Apply (preflight, then restrictive first; drift must be empty)
+        id: apply
+        run: |
+          args=(--schema "$AZ_SCHEMA" --policies "$AZ_POLICIES" --entities "$AZ_ENTITIES" --config "$AZ_KETO_CONFIG"
+                --read-url "$READ_URL" --write-url "$WRITE_URL")
+          for u in $EXPOSED_URLS; do args+=(--exposed-url "$u"); done
+          for a in $AZ_ACCEPT; do args+=(--accept "$a"); done
+          authztools keto apply "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+          authztools keto drift --schema "$AZ_SCHEMA" --policies "$AZ_POLICIES" --entities "$AZ_ENTITIES" \
+            --read-url "$READ_URL" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "applied=true" >> "$GITHUB_OUTPUT"
+
+  drift:
+    needs: route
+    if: needs.route.outputs.operation == 'drift'
+    runs-on: ${{ fromJSON(inputs.runs-on) }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: write
+    env:
+      WORK: ${{ github.workspace }}/.authz-work
+      TARGET: ${{ inputs.target }}
+      CONFIG: ${{ inputs.config }}
+      READ_URL: ${{ inputs.read-url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: kbrockhoff/authorization-aidlc-tools
+          ref: ${{ env.AUTHZTOOLS_REF }}
+          path: .authztools
+          persist-credentials: false
+      - uses: ./.authztools/.github/actions/setup-authztools
+        with:
+          source: .authztools
+
+      - name: Target paths
+        run: *paths
+
+      - name: Translate (namespaces for a local Keto)
+        if: inputs.serve-local-keto
+        run: |
+          authztools translate keto --schema "$AZ_SCHEMA" --policies "$AZ_POLICIES" --entities "$AZ_ENTITIES" \
+            --out "$WORK/plan" --no-proof
+
+      - name: Serve a local Keto (testing)
+        if: inputs.serve-local-keto
+        run: *serve
+
+      - name: Drift
+        id: drift
+        run: |
+          set +e
+          authztools keto drift --schema "$AZ_SCHEMA" --policies "$AZ_POLICIES" --entities "$AZ_ENTITIES" \
+            --read-url "$READ_URL" --json "$WORK/drift.json" > "$WORK/drift.txt"
+          rc=$?
+          set -e
+          cat "$WORK/drift.txt"
+          n="$(jq '.drift | length' "$WORK/drift.json" 2>/dev/null || echo error)"
+          echo "exit=$rc" >> "$GITHUB_OUTPUT"
+          echo "differences=$n" >> "$GITHUB_OUTPUT"
+          { echo "### Keto drift: target \`$TARGET\`"; echo; echo '```'; head -n 60 "$WORK/drift.txt"; echo '```'; } > "$WORK/drift.md"
+          cat "$WORK/drift.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Drift issue
+        uses: ./.authztools/.github/actions/authz-drift-issue
+        with:
+          target: ${{ inputs.target }}
+          drift: ${{ steps.drift.outputs.differences != '0' }}
+          body-file: .authz-work/drift.md
+
+      - name: Fail on drift
+        env:
+          RC: ${{ steps.drift.outputs.exit }}
+          N: ${{ steps.drift.outputs.differences }}
+          STRICT: ${{ inputs.fail-on-drift }}
+        run: |
+          if [ "$RC" != "0" ]; then echo "::error::fail-open drift (exit $RC)"; exit 1; fi
+          if [ "$N" != "0" ] && [ "$STRICT" = "true" ]; then echo "::error::$N differences"; exit 1; fi

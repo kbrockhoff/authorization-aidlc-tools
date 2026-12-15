@@ -492,8 +492,21 @@ The report proves the invariants and I6 for the Keto configuration, and
 it checks the deployed `keto.yml` (strict mode, read depth, write API) as
 error findings. The only finding a target can `accept` is
 `KETO-WRITE-EXPOSED`. The signed bundle attests `tuples.json`, the OPL and
-`keto.yml`. Extra inputs: `rebac-declarations` (optional), `read-url`,
-`write-url` and `exposed-url`.
+`keto.yml`.
+
+Extra inputs:
+
+- `read-url`, `write-url` and `exposed-urls`. The plan job probes the
+  `exposed-urls` from outside, to check that the write API does not
+  answer there.
+- `rebac-declarations` (optional).
+- `apply-runs-on`.
+- `serve-local-keto`, for testing only. It serves the pinned Keto on the
+  runner with the deployed config.
+
+Plan and apply both re-translate and require `tuples.json` and the OPL to
+match the attested copies byte for byte. Apply also needs a signed
+bundle, with these files as attested subjects.
 
 ```mermaid
 flowchart TD

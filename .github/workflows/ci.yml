@@ -123,6 +123,44 @@ jobs:
           [[ "$SHA" =~ ^[0-9a-f]{64}$ ]]
           if [ "$ON_MAIN" = true ]; then test "$SIGNED" = true; else test -z "$SIGNED"; fi
 
+  # The Keto target workflow on the ReBAC fixture against a Keto served on the
+  # runner (authztools-1bp.19): plan on pull requests (dry run, drift, access
+  # diff, sticky comment); on main, apply with a signed bundle, then no drift.
+  authz-keto:
+    uses: ./.github/workflows/authz-keto.yml
+    permissions:
+      contents: read
+      id-token: write
+      security-events: write
+      pull-requests: write
+      issues: write
+    with:
+      config: tests/fixtures/rebac/authztools.yaml
+      target: app-keto
+      environment: authz-selftest
+      read-url: http://127.0.0.1:4466
+      serve-local-keto: true
+      authztools-ref: ${{ github.sha }}
+      sarif: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+
+  authz-keto-result:
+    needs: authz-keto
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Plan on pull requests; apply with no drift on main
+        env:
+          OP: ${{ needs.authz-keto.outputs.operation }}
+          VERDICT: ${{ needs.authz-keto.outputs.verdict }}
+          CHANGES: ${{ needs.authz-keto.outputs.changes }}
+          APPLIED: ${{ needs.authz-keto.outputs.applied }}
+          ON_MAIN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        run: |
+          echo "operation=$OP verdict=$VERDICT changes=$CHANGES applied=$APPLIED"
+          test "$VERDICT" = pass
+          test "$CHANGES" = 63   # a fresh Keto needs every tuple of the fixture
+          if [ "$ON_MAIN" = true ]; then test "$OP" = apply && test "$APPLIED" = true
+          else test "$OP" = plan && test -z "$APPLIED"; fi
+
   # Keyless signing of an audit report (design §9; authztools-hxb): the
   # release profile signs with this workflow's OIDC identity through
   # Sigstore (Fulcio certificate, Rekor transparency log entry), and the

@@ -1,0 +1,168 @@
+name: authztools report
+description: >-
+  Write, sign, verify and publish the audit report bundle of a policy
+  repository (docs/design/shared-workflows.md §4.2). Used by authz-check.yml
+  and by the check job of every target workflow, after setup-authztools.
+  The bundle, SARIF and summary are published even when the verdict fails;
+  the last step then fails.
+
+inputs:
+  config:
+    description: authztools.yaml of the policy repository
+    required: true
+  bundle-dir:
+    description: where to write the bundle, relative to the workspace
+    required: false
+    default: .authz-bundle
+  dogwood-policies:
+    description: Dogwood temporal rules (.dw) to lint first (optional)
+    required: false
+    default: ""
+  artifact-name:
+    description: name of the uploaded bundle artifact
+    required: false
+    default: authz-bundle
+  sarif:
+    description: '"true" to upload findings.sarif to code scanning (needs security-events write)'
+    required: false
+    default: "true"
+  sign:
+    description: '"true" to sign on a push to the default branch'
+    required: false
+    default: "true"
+  verify-key:
+    description: public key (file or KMS URI) when the config signs with signing.key; empty for keyless
+    required: false
+    default: ""
+
+outputs:
+  verdict:
+    description: pass, fail or error
+    value: ${{ steps.report.outputs.verdict }}
+  exit:
+    description: exit code of authztools report
+    value: ${{ steps.report.outputs.exit }}
+  report-sha256:
+    description: sha256 of report.json
+    value: ${{ steps.report.outputs.report-sha256 }}
+  signed:
+    description: '"true" when the bundle carries a verified attestation'
+    value: ${{ steps.verify.outputs.signed }}
+
+runs:
+  using: composite
+  steps:
+    - name: Choose the profile
+      id: profile
+      shell: bash
+      env:
+        SIGN: ${{ inputs.sign }}
+        DEFAULT_REF: refs/heads/${{ github.event.repository.default_branch }}
+      run: |
+        if [ "$SIGN" = "true" ] && [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF" = "$DEFAULT_REF" ]; then
+          echo "profile=release" >> "$GITHUB_OUTPUT"
+        else
+          echo "profile=dev" >> "$GITHUB_OUTPUT"
+        fi
+
+    - name: Lint Dogwood temporal rules
+      if: inputs.dogwood-policies != ''
+      shell: bash
+      env:
+        DW: ${{ inputs.dogwood-policies }}
+      run: authztools lint dogwood "$DW"
+
+    # Exit 1 (failed verdict) must not stop the uploads below; the last step fails.
+    - name: Audit report
+      id: report
+      shell: bash
+      env:
+        CONFIG: ${{ inputs.config }}
+        PROFILE: ${{ steps.profile.outputs.profile }}
+        BUNDLE: ${{ github.workspace }}/${{ inputs.bundle-dir }}
+      run: |
+        set +e
+        authztools report --config "$CONFIG" --out "$BUNDLE" --profile "$PROFILE"
+        rc=$?
+        set -e
+        echo "exit=$rc" >> "$GITHUB_OUTPUT"
+        if [ -f "$BUNDLE/report.json" ]; then
+          echo "verdict=$(jq -r '.verdict.status' "$BUNDLE/report.json")" >> "$GITHUB_OUTPUT"
+          echo "report-sha256=$(sha256sum "$BUNDLE/report.json" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+        else
+          echo "verdict=error" >> "$GITHUB_OUTPUT"
+        fi
+
+    - name: Verify the attestation (shared workflow; the caller's repository and ref)
+      id: verify
+      if: steps.profile.outputs.profile == 'release' && hashFiles(format('{0}/report.intoto.jsonl', inputs.bundle-dir)) != ''
+      shell: bash
+      env:
+        VERIFY_KEY: ${{ inputs.verify-key }}
+        BUNDLE: ${{ github.workspace }}/${{ inputs.bundle-dir }}
+      run: |
+        # Keyless: the certificate names the shared workflow that ran this job (at any ref) as
+        # the signer; its GitHub extensions name the caller's repository and ref, pinned here.
+        if [ -n "$VERIFY_KEY" ]; then
+          authztools attestation verify --bundle "$BUNDLE" --key "$VERIFY_KEY"
+        else
+          authztools attestation verify --bundle "$BUNDLE" \
+            --certificate-identity-regexp '^https://github\.com/kbrockhoff/authorization-aidlc-tools/\.github/workflows/authz-(check|keto|lakeformation|agentcore|google)\.yml@.+$' \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            --certificate-github-workflow-repository "$GITHUB_REPOSITORY" \
+            --certificate-github-workflow-ref "$GITHUB_REF"
+        fi
+        echo "signed=true" >> "$GITHUB_OUTPUT"
+
+    - name: Upload the bundle
+      if: always() && hashFiles(format('{0}/report.json', inputs.bundle-dir)) != ''
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: ${{ inputs.bundle-dir }}/
+        include-hidden-files: true
+        if-no-files-found: error
+
+    - name: Upload findings to code scanning
+      if: always() && inputs.sarif == 'true' && hashFiles(format('{0}/findings.sarif', inputs.bundle-dir)) != ''
+      uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+      with:
+        sarif_file: ${{ inputs.bundle-dir }}/findings.sarif
+        category: authztools/${{ inputs.artifact-name }}
+
+    - name: Job summary
+      if: always() && hashFiles(format('{0}/report.json', inputs.bundle-dir)) != ''
+      shell: bash
+      env:
+        ARTIFACT: ${{ inputs.artifact-name }}
+        BUNDLE: ${{ github.workspace }}/${{ inputs.bundle-dir }}
+      run: |
+        r="$BUNDLE/report.json"
+        {
+          echo "## authztools: verdict $(jq -r '.verdict.status' "$r" | tr '[:lower:]' '[:upper:]')"
+          echo
+          jq -r '.verdict.reasons[]? | "- **\(.code)** `\(.ref)`" + (if .detail then ": \(.detail)" else "" end)' "$r"
+          echo
+          echo "| Property | Result | Assurance | Required |"
+          echo "|---|---|---|---|"
+          jq -r '.properties[] | "| `\(.id)` \(.title // "") | \(.result) | \(.assurance.level // "-") | \(.required_assurance // "-") |"' "$r"
+          n="$(jq '[.properties[].counterexamples[]?] | length' "$r")"
+          if [ "$n" != "0" ]; then
+            echo
+            echo "Replay a counterexample from the \`$ARTIFACT\` artifact:"
+            echo
+            jq -r --arg b "$ARTIFACT" '.properties[].counterexamples[]? | "    authztools explain --bundle \($b) --counterexample \(.id)"' "$r" | sort -u | head -20
+          fi
+          echo
+          echo "Bundle: artifact \`$ARTIFACT\`, report.json sha256 \`$(sha256sum "$r" | cut -d' ' -f1)\`."
+        } >> "$GITHUB_STEP_SUMMARY"
+
+    - name: Fail on a failed verdict or a refused run
+      shell: bash
+      env:
+        RC: ${{ steps.report.outputs.exit }}
+      run: |
+        if [ "$RC" != "0" ]; then
+          echo "::error::authztools report exited $RC (1: verdict fail; 2: refused; 3: toolchain)"
+          exit 1
+        fi
