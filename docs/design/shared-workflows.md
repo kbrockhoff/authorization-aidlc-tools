@@ -152,14 +152,19 @@ superseded runs.
 
 `.github/actions/setup-authztools` in this repository:
 
-1. checks out `kbrockhoff/authorization-aidlc-tools` at
-   `v<authztools-version>` into `.authztools/` (no credentials kept);
-2. restores `.authztools/.tools` from the cache, keyed on version, OS
-   and architecture; on a miss runs `tools/install-toolchain` (cedar and
-   dogwood build from crates.io and take minutes);
-3. installs the CLI from the same checkout with `uv tool install`;
-4. exports `AUTHZTOOLS_TOOLCHAIN_DIR` and runs `authztools toolchain`,
-   which fails on any pin mismatch.
+1. checks out `kbrockhoff/authorization-aidlc-tools` at `v<version>`
+   (or a given `ref`) into `.authztools/`, without keeping credentials.
+   This repository's own CI passes `source: .` instead;
+2. restores `.authztools/.tools` from the cache. The key is the OS, the
+   architecture and the hash of `tools/install-toolchain` and
+   `tools/install-iac`, which hold the pins. On a miss it runs
+   `tools/install-toolchain`, which takes minutes because cedar and
+   dogwood build from crates.io;
+3. installs the CLI with `uv sync --locked --no-dev`, so dependencies
+   come from the same tree's `uv.lock`. It then puts `.authztools/.venv/bin`
+   on `PATH` and exports `AUTHZTOOLS_TOOLCHAIN_DIR`;
+4. runs `authztools toolchain`, which fails on any pin mismatch, and
+   checks that `authztools --version` equals `version`.
 
 The tool, its toolchain pins and the installer then always come from one
 tagged source tree.

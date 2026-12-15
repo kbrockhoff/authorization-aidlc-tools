@@ -25,27 +25,17 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      # Pinned toolchain (cached), IaC validators and the locked environment,
+      # through the same action the shared workflows use (authztools-1bp.1).
+      - name: Set up authztools from this checkout
+        uses: ./.github/actions/setup-authztools
         with:
-          enable-cache: true
+          source: .
+          iac: "true"
+          dev: "true"
 
-      # cedar and dogwood are built from crates.io (cargo install --locked);
-      # cache the project-local install keyed on the pins.
-      - name: Cache pinned toolchain
-        id: toolchain-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .tools
-          key: toolchain-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/install-toolchain', 'tools/install-iac') }}
-
-      - name: Install pinned toolchain
-        run: tools/install-toolchain
-
-      - name: Install pinned IaC validators (terraform; cfn-lint comes with uv sync)
-        run: tools/install-iac && mkdir -p "$TF_PLUGIN_CACHE_DIR"
-
-      - name: Sync
-        run: uv sync --locked
+      - name: Terraform plugin cache
+        run: mkdir -p "$TF_PLUGIN_CACHE_DIR"
 
       - name: Lint
         run: uv run ruff check . && uv run ruff format --check .
@@ -66,6 +56,42 @@ jobs:
       - name: Toolchain versions
         run: uv run authztools toolchain
 
+  # The setup action as a policy repository uses it: authztools checked out
+  # by ref into .authztools/, nothing from this workspace (authztools-1bp.1).
+  setup-action:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: caller   # the action must not depend on files in the workspace root
+          persist-credentials: false
+
+      - name: Set up authztools by ref
+        id: setup
+        uses: ./caller/.github/actions/setup-authztools
+        with:
+          ref: ${{ github.sha }}
+
+      - name: The CLI and toolchain are on PATH and found without a checkout
+        working-directory: ${{ runner.temp }}
+        env:
+          ROOT: ${{ steps.setup.outputs.root }}
+          CACHE_HIT: ${{ steps.setup.outputs.toolchain-cache-hit }}
+        run: |
+          test "$ROOT" = "$GITHUB_WORKSPACE/.authztools"
+          echo "toolchain cache hit: ${CACHE_HIT:-false}; version ${{ steps.setup.outputs.version }}"
+          authztools toolchain
+          authztools lint dogwood "$GITHUB_WORKSPACE/caller/tests/fixtures/reference/policies.dw"
+
+      - name: A tool that does not match its pin is refused
+        working-directory: ${{ runner.temp }}
+        run: |
+          if CEDAR=/bin/echo authztools toolchain; then
+            echo "::error::authztools toolchain accepted an unpinned cedar"
+            exit 1
+          fi
+
   # Keyless signing of an audit report (design §9; authztools-hxb): the
   # release profile signs with this workflow's OIDC identity through
   # Sigstore (Fulcio certificate, Rekor transparency log entry), and the
@@ -82,34 +108,23 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Set up authztools from this checkout
+        uses: ./.github/actions/setup-authztools
         with:
-          enable-cache: true
-
-      - name: Cache pinned toolchain
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .tools
-          key: toolchain-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/install-toolchain', 'tools/install-iac') }}
-
-      - name: Install pinned toolchain
-        run: tools/install-toolchain
-
-      - name: Sync
-        run: uv sync --locked
+          source: .
 
       # The reference policy's report fails its verdict on purpose (the Google
       # target's assurance shortfall), so exit 1 is expected; the bundle is
       # still written and signed. Any other exit code fails the job.
       - name: Signed reference report (release profile, keyless)
         run: >-
-          uv run authztools report --profile release
+          authztools report --profile release
           --config tests/fixtures/reference/authztools.yaml --out audit
           || test $? -eq 1
 
       - name: Verify the attestation against this workflow's identity
         run: >-
-          uv run authztools attestation verify --bundle audit
+          authztools attestation verify --bundle audit
           --certificate-identity "https://github.com/${{ github.workflow_ref }}"
           --certificate-oidc-issuer https://token.actions.githubusercontent.com
 
