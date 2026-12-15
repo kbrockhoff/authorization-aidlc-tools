@@ -318,11 +318,11 @@ flowchart TD
     AP -- yes --> GATE{{"environment approval<br/>required reviewers"}}
 
     subgraph apply [apply job: environment write role]
-        A1["attestation verify, plan files attested"] --> A2{iac}
-        A2 -- terraform --> A3["terraform apply tfplan<br/>(prevent_destroy on data lake settings)"]
-        A2 -- cloudformation --> A4["execute change set<br/>(APPEND settings, DeletionPolicy Retain)"]
-        A3 & A4 --> A5["revoke-iam-allowed-principals.sh<br/>clear IAM-only defaults in scope"]
-        A5 --> A6["authztools lakeformation drift"]
+        A1["attestation verify, plan files attested"] --> A5["revoke-iam-allowed-principals.sh first<br/>clear IAM-only defaults in scope (can only deny)"]
+        A5 --> A2{iac}
+        A2 -- terraform --> A3["terraform apply tfplan<br/>settings, tags, assignments and filters before grants<br/>(prevent_destroy on data lake settings)"]
+        A2 -- cloudformation --> A4["execute change set, same order via DependsOn<br/>(APPEND settings, DeletionPolicy Retain)"]
+        A3 & A4 --> A6["authztools lakeformation drift"]
         A6 --> A7{drift empty?}
     end
 
@@ -345,11 +345,18 @@ Notes:
   CloudFormation uses `APPEND` with `DeletionPolicy: Retain`, Terraform
   uses `prevent_destroy`, and the revoke script clears the defaults.
   The workflow never runs `terraform destroy` or deletes the stack.
-- **Restrictive-first.** Terraform orders by dependency, not by safety.
-  The emitter adds `depends_on` so that tag assignments, data cells
-  filters and revocations come before new grants
-  (`authztools-1bp.8`). For CloudFormation, the same order comes from
-  `DependsOn`.
+- **Restrictive-first** (`authztools-1bp.8`):
+  - The revoke script runs before the IaC.
+  - The emitted `depends_on` (Terraform) and `DependsOn`
+    (CloudFormation) make every grant wait for the data lake settings,
+    every LF-Tag and every assignment. A filter grant also waits for its
+    filter. A test checks this against Terraform's own graph
+    (`terraform graph`).
+  - Removed grants are destroyed before the tags they relied on.
+    Replacements destroy before they create.
+  - Not yet measured: whether an in-place update of a tag assignment
+    can run before an unrelated grant is destroyed in the same apply.
+    This is tracked as a sandbox check (`authztools-1bp.22`).
 - **IAM bypass** (hole classes 8a.1 to 8a.3) is checked twice: as input
   to the I6 proof through `--account-state`, and by drift.
 

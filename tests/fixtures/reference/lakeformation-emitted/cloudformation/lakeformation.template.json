@@ -542,6 +542,7 @@
         "PermissionsWithGrantOption": []
       },
       "DependsOn": [
+        "DataLakeSettings",
         "LFTagClassification",
         "LFTagDomain",
         "LFTagPii",
@@ -612,6 +613,7 @@
         "PermissionsWithGrantOption": []
       },
       "DependsOn": [
+        "DataLakeSettings",
         "LFTagClassification",
         "LFTagDomain",
         "LFTagPii",
@@ -676,6 +678,7 @@
         "PermissionsWithGrantOption": []
       },
       "DependsOn": [
+        "DataLakeSettings",
         "LFTagClassification",
         "LFTagDomain",
         "LFTagPii",
@@ -744,6 +747,7 @@
         "PermissionsWithGrantOption": []
       },
       "DependsOn": [
+        "DataLakeSettings",
         "LFTagClassification",
         "LFTagDomain",
         "LFTagPii",
@@ -813,6 +817,7 @@
         "PermissionsWithGrantOption": []
       },
       "DependsOn": [
+        "DataLakeSettings",
         "LFTagClassification",
         "LFTagDomain",
         "LFTagPii",
@@ -881,6 +886,7 @@
         "PermissionsWithGrantOption": []
       },
       "DependsOn": [
+        "DataLakeSettings",
         "LFTagClassification",
         "LFTagDomain",
         "LFTagPii",
@@ -948,6 +954,7 @@
         "PermissionsWithGrantOption": []
       },
       "DependsOn": [
+        "DataLakeSettings",
         "LFTagClassification",
         "LFTagDomain",
         "LFTagPii",
@@ -1017,6 +1024,7 @@
         "PermissionsWithGrantOption": []
       },
       "DependsOn": [
+        "DataLakeSettings",
         "LFTagClassification",
         "LFTagDomain",
         "LFTagPii",
@@ -1085,6 +1093,7 @@
         "PermissionsWithGrantOption": []
       },
       "DependsOn": [
+        "DataLakeSettings",
         "LFTagClassification",
         "LFTagDomain",
         "LFTagPii",
@@ -1154,6 +1163,7 @@
         "PermissionsWithGrantOption": []
       },
       "DependsOn": [
+        "DataLakeSettings",
         "LFTagClassification",
         "LFTagDomain",
         "LFTagPii",
@@ -1224,6 +1234,7 @@
         "PermissionsWithGrantOption": []
       },
       "DependsOn": [
+        "DataLakeSettings",
         "LFTagClassification",
         "LFTagDomain",
         "LFTagPii",
@@ -1290,6 +1301,7 @@
         "PermissionsWithGrantOption": []
       },
       "DependsOn": [
+        "DataLakeSettings",
         "LFTagClassification",
         "LFTagDomain",
         "LFTagPii",
@@ -1357,6 +1369,7 @@
         "PermissionsWithGrantOption": []
       },
       "DependsOn": [
+        "DataLakeSettings",
         "LFTagClassification",
         "LFTagDomain",
         "LFTagPii",
@@ -1425,6 +1438,7 @@
         "PermissionsWithGrantOption": []
       },
       "DependsOn": [
+        "DataLakeSettings",
         "LFTagClassification",
         "LFTagDomain",
         "LFTagPii",
@@ -1494,6 +1508,7 @@
         "PermissionsWithGrantOption": []
       },
       "DependsOn": [
+        "DataLakeSettings",
         "LFTagClassification",
         "LFTagDomain",
         "LFTagPii",
@@ -1560,6 +1575,7 @@
         "PermissionsWithGrantOption": []
       },
       "DependsOn": [
+        "DataLakeSettings",
         "LFTagClassification",
         "LFTagDomain",
         "LFTagPii",
@@ -1627,6 +1643,7 @@
         "PermissionsWithGrantOption": []
       },
       "DependsOn": [
+        "DataLakeSettings",
         "LFTagClassification",
         "LFTagDomain",
         "LFTagPii",
@@ -1695,6 +1712,7 @@
         "PermissionsWithGrantOption": []
       },
       "DependsOn": [
+        "DataLakeSettings",
         "LFTagClassification",
         "LFTagDomain",
         "LFTagPii",
@@ -1764,6 +1782,7 @@
         "PermissionsWithGrantOption": []
       },
       "DependsOn": [
+        "DataLakeSettings",
         "LFTagClassification",
         "LFTagDomain",
         "LFTagPii",
@@ -1830,6 +1849,7 @@
         "PermissionsWithGrantOption": []
       },
       "DependsOn": [
+        "DataLakeSettings",
         "LFTagClassification",
         "LFTagDomain",
         "LFTagPii",
@@ -1896,6 +1916,7 @@
         "PermissionsWithGrantOption": []
       },
       "DependsOn": [
+        "DataLakeSettings",
         "LFTagClassification",
         "LFTagDomain",
         "LFTagPii",
@@ -1964,6 +1985,7 @@
         "PermissionsWithGrantOption": []
       },
       "DependsOn": [
+        "DataLakeSettings",
         "LFTagClassification",
         "LFTagDomain",
         "LFTagPii",
@@ -2032,6 +2054,7 @@
         "PermissionsWithGrantOption": []
       },
       "DependsOn": [
+        "DataLakeSettings",
         "LFTagClassification",
         "LFTagDomain",
         "LFTagPii",
@@ -2092,7 +2115,26 @@
         "PermissionsWithGrantOption": []
       },
       "DependsOn": [
-        "FilterOrdersSalesAnalystEu"
+        "DataLakeSettings",
+        "FilterOrdersSalesAnalystEu",
+        "LFTagClassification",
+        "LFTagDomain",
+        "LFTagPii",
+        "LFTagRowFiltered",
+        "TagsFinance",
+        "TagsFinanceLedger",
+        "TagsFinanceRevenueSummary",
+        "TagsHr",
+        "TagsHrEmployees",
+        "TagsHrEmployeesFullName",
+        "TagsHrEmployeesNationalId",
+        "TagsHrEmployeesSalary",
+        "TagsHrOrgChart",
+        "TagsSales",
+        "TagsSalesCustomers",
+        "TagsSalesCustomersEmail",
+        "TagsSalesCustomersFullName",
+        "TagsSalesOrders"
       ]
     },
     "FilterCustomersSalesAnalystEu": {
@@ -2133,7 +2175,26 @@
         "PermissionsWithGrantOption": []
       },
       "DependsOn": [
-        "FilterCustomersSalesAnalystEu"
+        "DataLakeSettings",
+        "FilterCustomersSalesAnalystEu",
+        "LFTagClassification",
+        "LFTagDomain",
+        "LFTagPii",
+        "LFTagRowFiltered",
+        "TagsFinance",
+        "TagsFinanceLedger",
+        "TagsFinanceRevenueSummary",
+        "TagsHr",
+        "TagsHrEmployees",
+        "TagsHrEmployeesFullName",
+        "TagsHrEmployeesNationalId",
+        "TagsHrEmployeesSalary",
+        "TagsHrOrgChart",
+        "TagsSales",
+        "TagsSalesCustomers",
+        "TagsSalesCustomersEmail",
+        "TagsSalesCustomersFullName",
+        "TagsSalesOrders"
       ]
     },
     "FilterOrdersSalesAnalystUs": {
@@ -2176,7 +2237,26 @@
         "PermissionsWithGrantOption": []
       },
       "DependsOn": [
-        "FilterOrdersSalesAnalystUs"
+        "DataLakeSettings",
+        "FilterOrdersSalesAnalystUs",
+        "LFTagClassification",
+        "LFTagDomain",
+        "LFTagPii",
+        "LFTagRowFiltered",
+        "TagsFinance",
+        "TagsFinanceLedger",
+        "TagsFinanceRevenueSummary",
+        "TagsHr",
+        "TagsHrEmployees",
+        "TagsHrEmployeesFullName",
+        "TagsHrEmployeesNationalId",
+        "TagsHrEmployeesSalary",
+        "TagsHrOrgChart",
+        "TagsSales",
+        "TagsSalesCustomers",
+        "TagsSalesCustomersEmail",
+        "TagsSalesCustomersFullName",
+        "TagsSalesOrders"
       ]
     },
     "FilterCustomersSalesAnalystUs": {
@@ -2217,7 +2297,26 @@
         "PermissionsWithGrantOption": []
       },
       "DependsOn": [
-        "FilterCustomersSalesAnalystUs"
+        "DataLakeSettings",
+        "FilterCustomersSalesAnalystUs",
+        "LFTagClassification",
+        "LFTagDomain",
+        "LFTagPii",
+        "LFTagRowFiltered",
+        "TagsFinance",
+        "TagsFinanceLedger",
+        "TagsFinanceRevenueSummary",
+        "TagsHr",
+        "TagsHrEmployees",
+        "TagsHrEmployeesFullName",
+        "TagsHrEmployeesNationalId",
+        "TagsHrEmployeesSalary",
+        "TagsHrOrgChart",
+        "TagsSales",
+        "TagsSalesCustomers",
+        "TagsSalesCustomersEmail",
+        "TagsSalesCustomersFullName",
+        "TagsSalesOrders"
       ]
     },
     "FilterOrdersSalesContractor": {
@@ -2260,7 +2359,26 @@
         "PermissionsWithGrantOption": []
       },
       "DependsOn": [
-        "FilterOrdersSalesContractor"
+        "DataLakeSettings",
+        "FilterOrdersSalesContractor",
+        "LFTagClassification",
+        "LFTagDomain",
+        "LFTagPii",
+        "LFTagRowFiltered",
+        "TagsFinance",
+        "TagsFinanceLedger",
+        "TagsFinanceRevenueSummary",
+        "TagsHr",
+        "TagsHrEmployees",
+        "TagsHrEmployeesFullName",
+        "TagsHrEmployeesNationalId",
+        "TagsHrEmployeesSalary",
+        "TagsHrOrgChart",
+        "TagsSales",
+        "TagsSalesCustomers",
+        "TagsSalesCustomersEmail",
+        "TagsSalesCustomersFullName",
+        "TagsSalesOrders"
       ]
     }
   }
