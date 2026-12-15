@@ -91,8 +91,10 @@ uv sync                   # Python 3.13 environment and locked dependencies
 uv run authztools toolchain
 ```
 
-After the first release, `uv tool install authztools` (or `pip install
-authztools`) installs the CLI from PyPI. The external tools are still
+After the first release, `uv tool install authz-aidlc-tools` (or `pip install
+authz-aidlc-tools`) installs the `authztools` CLI from PyPI. The distribution
+is named `authz-aidlc-tools` because PyPI reserves `authztools` as too close to
+an existing project; the import package and command stay `authztools`. The external tools are still
 needed: install them with `tools/install-toolchain` from a checkout of
 this repository, or point `$CEDAR`, `$CVC5` and `$DOGWOOD` at the pinned
 binaries.
@@ -830,7 +832,7 @@ Releases are automated with
 2. Merge the release PR. That tags `vX.Y.Z` and creates the GitHub release.
 3. The workflow builds the sdist and wheel once, checks them, attaches
    them with `SHA256SUMS` to the release, and publishes them to
-   [PyPI](https://pypi.org/project/authztools/) with trusted publishing.
+   [PyPI](https://pypi.org/project/authz-aidlc-tools/) with trusted publishing.
 4. It also builds the pinned toolchain for `linux-amd64`, `linux-arm64`
    and `darwin-arm64`, and attaches `authztools-toolchain-<platform>.tar.gz`.
    The toolchain's checksums go in `TOOLCHAIN-SHA256SUMS`, named apart from the Python distributions' `SHA256SUMS`, signed keyless
@@ -847,9 +849,10 @@ Releases are automated with
    every tool afterwards.
 
 One-time setup: a repository secret `RELEASE_PLEASE_TOKEN` (a fine-grained
-token with contents and pull-requests read/write, so the release PR runs
-CI), a `pypi` environment, and a PyPI trusted publisher for this
-repository, workflow `release.yml` and environment `pypi`.
+token with contents, pull-requests and workflows read/write, so the release PR
+can bump the shared workflows and runs CI), a `pypi` environment, and a PyPI
+trusted publisher for project `authz-aidlc-tools`, this repository, workflow
+`release.yml` and environment `pypi`.
 
 The version lives in `pyproject.toml`; `authztools --version` reads it
 from the installed package metadata. Each shared workflow
