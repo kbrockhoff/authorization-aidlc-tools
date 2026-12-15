@@ -30,6 +30,12 @@ inputs:
       cfn-lint is a development dependency (set dev too).
     required: false
     default: "false"
+  prebuilt:
+    description: >-
+      On a cache miss, use the release's signed prebuilt toolchain archive when the
+      source tree is exactly a release tag, "true" or "false"
+    required: false
+    default: "true"
   dev:
     description: Also install the development dependencies (tests, linters), "true" or "false".
     required: false
@@ -107,9 +113,35 @@ runs:
         path: ${{ steps.src.outputs.root }}/.tools
         key: authztools-toolchain-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles(format('{0}/tools/install-toolchain', steps.src.outputs.rel), format('{0}/tools/install-iac', steps.src.outputs.rel)) }}
 
+    # On a cache miss, a release tag's signed prebuilt archive saves building cedar and
+    # dogwood (authztools-1bp.18). install-toolchain then checks every tool and builds
+    # whatever is missing or does not run (for example on an older glibc).
     - name: Install pinned toolchain
       shell: bash
-      run: '"${{ steps.src.outputs.root }}/tools/install-toolchain"'
+      env:
+        ROOT: ${{ steps.src.outputs.root }}
+        CACHE_HIT: ${{ steps.cache.outputs.cache-hit }}
+        PREBUILT: ${{ inputs.prebuilt }}
+      run: |
+        set -euo pipefail
+        if [ "$CACHE_HIT" != "true" ] && [ "$PREBUILT" = "true" ]; then
+          v="$(sed -n 's/^version = "\(.*\)"$/\1/p' "$ROOT/pyproject.toml" | head -n1)"
+          tags="$(git -C "$ROOT" tag --points-at HEAD 2>/dev/null || true)"
+          if [ -n "$v" ] && grep -qx "v$v" <<< "$tags"; then
+            set +e
+            "$ROOT/tools/fetch-toolchain" --version "$v" --prefix "$ROOT/.tools"
+            rc=$?
+            set -e
+            case "$rc" in
+              0) ;;
+              3) echo "no prebuilt toolchain for v$v on this platform: building" ;;
+              *) echo "::error::the prebuilt toolchain of v$v failed verification (exit $rc)"; exit "$rc" ;;
+            esac
+          else
+            echo "the source tree is not release tag v$v: building the toolchain"
+          fi
+        fi
+        "$ROOT/tools/install-toolchain"
 
     - name: Install pinned IaC validators
       if: inputs.iac == 'true'

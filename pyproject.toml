@@ -53,7 +53,7 @@ packages = ["src/authztools"]
 
 [tool.hatch.build.targets.sdist]
 # Spikes and design docs are evidence, not part of the distribution.
-include = ["/src/authztools", "/tests", "/tools/install-toolchain", "/README.md", "/LICENSE", "/CHANGELOG.md"]
+include = ["/src/authztools", "/tests", "/tools/install-toolchain", "/tools/fetch-toolchain", "/README.md", "/LICENSE", "/CHANGELOG.md"]
 
 [tool.ruff]
 line-length = 110

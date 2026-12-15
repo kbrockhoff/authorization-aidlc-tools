@@ -99,6 +99,76 @@ jobs:
           (cd dist && sha256sum -- * > SHA256SUMS)
           gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
 
+  # Prebuilt toolchain archives (authztools-1bp.18): cedar and dogwood take minutes to
+  # build from crates.io in every caller. Each archive holds bin/ of tools/install-toolchain
+  # for one platform; SHA256SUMS is signed keyless by this workflow on refs/heads/main,
+  # the identity tools/fetch-toolchain requires.
+  toolchain:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    strategy:
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, platform: linux-amd64}
+          - {runner: ubuntu-24.04-arm, platform: linux-arm64}
+          - {runner: macos-15, platform: darwin-arm64}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
+          persist-credentials: false
+
+      - name: Build the pinned toolchain
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          test "$(tools/fetch-toolchain --print-platform)" = "$PLATFORM"
+          tools/install-toolchain --prefix "$RUNNER_TEMP/tc"
+          tar -C "$RUNNER_TEMP/tc" -czf "authztools-toolchain-$PLATFORM.tar.gz" bin
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: authztools-toolchain-${{ matrix.platform }}
+          path: authztools-toolchain-${{ matrix.platform }}.tar.gz
+          if-no-files-found: error
+
+  toolchain-release:
+    needs: [release-please, toolchain]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write # keyless signature of SHA256SUMS
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: authztools-toolchain-*
+          merge-multiple: true
+          path: toolchain/
+
+      - name: Sign SHA256SUMS keyless
+        run: |
+          tools/install-toolchain --only cosign
+          (cd toolchain && sha256sum authztools-toolchain-*.tar.gz > SHA256SUMS && cat SHA256SUMS)
+          .tools/bin/cosign sign-blob --yes --bundle toolchain/SHA256SUMS.sigstore.json toolchain/SHA256SUMS
+
+      - name: Verify as a caller would (signer, digest, file list)
+        env:
+          VERSION: ${{ needs.release-please.outputs.version }}
+        run: tools/fetch-toolchain --version "$VERSION" --base-url "file://$PWD/toolchain" --prefix "$RUNNER_TEMP/check"
+
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+        run: gh release upload "$TAG" toolchain/* --repo "$GITHUB_REPOSITORY" --clobber
+
   pypi:
     needs: [release-please, build]
     runs-on: ubuntu-24.04

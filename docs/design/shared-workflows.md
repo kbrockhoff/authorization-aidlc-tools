@@ -157,9 +157,11 @@ superseded runs.
    This repository's own CI passes `source: .` instead;
 2. restores `.authztools/.tools` from the cache. The key is the OS, the
    architecture and the hash of `tools/install-toolchain` and
-   `tools/install-iac`, which hold the pins. On a miss it runs
-   `tools/install-toolchain`, which takes minutes because cedar and
-   dogwood build from crates.io;
+   `tools/install-iac`, which hold the pins. On a miss, when the tree is
+   exactly a release tag, it first installs that release's signed
+   prebuilt archive (`tools/fetch-toolchain`, `authztools-1bp.18`). It then
+   runs `tools/install-toolchain`, which builds whatever is still missing.
+   Building cedar and dogwood from crates.io takes minutes;
 3. installs the CLI with `uv sync --locked --no-dev`, so dependencies
    come from the same tree's `uv.lock`. It then puts `.authztools/.venv/bin`
    on `PATH` and exports `AUTHZTOOLS_TOOLCHAIN_DIR`;
@@ -597,6 +599,6 @@ Notes:
 2. Should base bundles come from the last `main` run's artifact instead
    of a rebuild? Rebuilding is self-contained but doubles the check
    time on pull requests.
-3. Prebuilt toolchain archives on each release (`authztools-1bp.18`)
-   would cut cold-cache setup from minutes to seconds. Needs the same
-   signing as the report.
+3. ~~Prebuilt toolchain archives~~ Done (`authztools-1bp.18`): each
+   release signs and attaches one archive per platform. Cold-cache setup
+   time is measured on the first release.

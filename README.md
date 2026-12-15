@@ -808,6 +808,20 @@ Releases are automated with
 3. The workflow builds the sdist and wheel once, checks them, attaches
    them with `SHA256SUMS` to the release, and publishes them to
    [PyPI](https://pypi.org/project/authztools/) with trusted publishing.
+4. It also builds the pinned toolchain for `linux-amd64`, `linux-arm64`
+   and `darwin-arm64`, and attaches `authztools-toolchain-<platform>.tar.gz`.
+   The toolchain's checksums go in their own `SHA256SUMS`, signed keyless
+   by `release.yml` on `main` (`SHA256SUMS.sigstore.json`).
+
+   `tools/fetch-toolchain --version X.Y.Z` installs one of these archives.
+   It checks the signer, the archive's digest and that the archive holds
+   only files under `bin/`; then it extracts. It exits 1 on any failed
+   check, and 3 when there is no archive for the platform.
+
+   On a cache miss, `setup-authztools` uses the archive when its source
+   tree is exactly that release tag. It builds from source otherwise, or
+   when the archive is missing. `tools/install-toolchain` still checks
+   every tool afterwards.
 
 One-time setup: a repository secret `RELEASE_PLEASE_TOKEN` (a fine-grained
 token with contents and pull-requests read/write, so the release PR runs

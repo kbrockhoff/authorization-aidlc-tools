@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# Fetch the prebuilt, signed toolchain archive of an authztools release
+# (authztools-1bp.18) instead of building cedar and dogwood from crates.io.
+#
+#   tools/fetch-toolchain --version X.Y.Z [--prefix DIR] [--base-url URL] [--key PUB]
+#   tools/fetch-toolchain --print-platform
+#
+# Each release carries authztools-toolchain-<platform>.tar.gz (bin/ of
+# tools/install-toolchain), SHA256SUMS, and SHA256SUMS.sigstore.json: a keyless
+# signature by this repository's release.yml on refs/heads/main. Nothing is
+# extracted before the signature, the archive's sha256 and its file list check.
+#
+# Exit: 0 installed into <prefix>/bin; 3 no archive for this release or
+# platform (build instead); 1 verification failed (do NOT fall back: the
+# download was tampered with or mis-signed); 2 usage.
+# --key verifies with a public key instead of the release identity (tests only).
+set -euo pipefail
+
+REPO_URL=https://github.com/kbrockhoff/authorization-aidlc-tools
+SIGNER="$REPO_URL/.github/workflows/release.yml@refs/heads/main"
+ISSUER=https://token.actions.githubusercontent.com
+
+platform() {
+  case "$(uname -s)/$(uname -m)" in
+    Darwin/arm64) echo darwin-arm64 ;;
+    Darwin/x86_64) echo darwin-amd64 ;;
+    Linux/x86_64) echo linux-amd64 ;;
+    Linux/aarch64|Linux/arm64) echo linux-arm64 ;;
+    *) return 1 ;;
+  esac
+}
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+PREFIX="$ROOT/.tools"
+VERSION=""
+BASE=""
+KEY=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --version) VERSION="$2"; shift 2 ;;
+    --prefix) PREFIX="$2"; shift 2 ;;
+    --base-url) BASE="$2"; shift 2 ;;
+    --key) KEY="$2"; shift 2 ;;
+    --print-platform) platform || { echo "unsupported platform" >&2; exit 2; }; exit 0 ;;
+    -h|--help) sed -n '2,17p' "$0"; exit 0 ;;
+    *) echo "unknown argument: $1" >&2; exit 2 ;;
+  esac
+done
+[ -n "$VERSION" ] || { echo "fetch-toolchain: --version is required" >&2; exit 2; }
+PLAT="$(platform)" || { echo "fetch-toolchain: no prebuilt toolchain for $(uname -s)/$(uname -m)" >&2; exit 3; }
+BASE="${BASE:-$REPO_URL/releases/download/v$VERSION}"
+ASSET="authztools-toolchain-$PLAT.tar.gz"
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+fetch() { curl -fsSL --retry 3 --proto '=https,file' -o "$tmp/$1" "$BASE/$1"; }
+
+if ! fetch SHA256SUMS; then
+  echo "fetch-toolchain: release v$VERSION has no prebuilt toolchain" >&2; exit 3
+fi
+if ! fetch "$ASSET"; then
+  echo "fetch-toolchain: release v$VERSION has no $ASSET" >&2; exit 3
+fi
+if ! fetch SHA256SUMS.sigstore.json; then
+  echo "fetch-toolchain: SHA256SUMS of v$VERSION is not signed" >&2; exit 1
+fi
+
+# The pinned cosign (downloaded by install-toolchain and checked against its own pinned sha256).
+mkdir -p "$PREFIX/bin"
+"$ROOT/tools/install-toolchain" --prefix "$PREFIX" --only cosign > /dev/null
+COSIGN="$PREFIX/bin/cosign"
+if [ -n "$KEY" ]; then
+  verify=(--key "$KEY" --insecure-ignore-tlog)
+else
+  verify=(--certificate-identity "$SIGNER" --certificate-oidc-issuer "$ISSUER")
+fi
+if ! "$COSIGN" verify-blob --bundle "$tmp/SHA256SUMS.sigstore.json" "${verify[@]}" "$tmp/SHA256SUMS" > /dev/null 2>"$tmp/verify.log"; then
+  cat "$tmp/verify.log" >&2
+  echo "fetch-toolchain: the signature on SHA256SUMS does not verify" >&2; exit 1
+fi
+
+want="$(awk -v a="$ASSET" '$2 == a || $2 == "*" a { print $1 }' "$tmp/SHA256SUMS")"
+if [ "$(printf '%s\n' "$want" | grep -c .)" != 1 ]; then
+  echo "fetch-toolchain: SHA256SUMS must list $ASSET exactly once" >&2; exit 1
+fi
+if command -v sha256sum > /dev/null; then got="$(sha256sum "$tmp/$ASSET" | cut -d' ' -f1)"
+else got="$(shasum -a 256 "$tmp/$ASSET" | cut -d' ' -f1)"; fi
+if [ "$got" != "$want" ]; then
+  echo "fetch-toolchain: $ASSET sha256 $got does not match the signed SHA256SUMS ($want)" >&2; exit 1
+fi
+
+# Only regular files directly under bin/: no absolute paths, .., links or devices.
+# (Listings go to files: `tar | grep -q` under pipefail can report the wrong status.)
+tar -tvzf "$tmp/$ASSET" > "$tmp/long.txt"
+tar -tzf "$tmp/$ASSET" > "$tmp/names.txt"
+if awk '{ print substr($1, 1, 1) }' "$tmp/long.txt" | grep -v '[-d]' > /dev/null; then
+  echo "fetch-toolchain: $ASSET holds something other than files and directories" >&2; exit 1
+fi
+if grep -Ev '^(\./)?bin/?$|^(\./)?bin/[A-Za-z0-9._-]+$' "$tmp/names.txt" > /dev/null; then
+  echo "fetch-toolchain: $ASSET holds paths outside bin/" >&2; exit 1
+fi
+mkdir -p "$tmp/x"
+tar -xzf "$tmp/$ASSET" -C "$tmp/x"
+for f in "$tmp"/x/bin/*; do
+  [ -f "$f" ] || continue
+  install -m 0755 "$f" "$PREFIX/bin/$(basename "$f")"
+done
+echo "fetch-toolchain: installed $ASSET of v$VERSION into $PREFIX/bin (signed by release.yml)"
