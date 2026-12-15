@@ -1,0 +1,10 @@
+# `authztools report` configuration for the ReBAC fixture with an Ory Keto target.
+schema: schema.cedarschema
+policies: policies.cedar
+entities: entities.json
+invariants: invariants.yaml
+targets:
+  app-keto:
+    kind: keto
+    config: keto.yml   # the deployed keto.yml: strict mode, read depth and write API are checked
+acknowledged: [R5.purge]          # reads context.mfa: Keto has no request context, folded fail closed

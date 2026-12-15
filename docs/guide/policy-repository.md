@@ -196,8 +196,9 @@ Notes:
 - **`acknowledged`** lists rules a target cannot enforce, which you
   accept. They are still folded fail closed (the target denies), and
   the report still lists them. Without the entry the verdict fails.
-- **Keto** is not a `targets` kind. It runs on its own ReBAC source
-  (§5.4).
+- **Keto** (`kind: keto`) needs the report's source to be the Zanzibar
+  encoding of §5.4. In practice, a Keto repository has its own
+  `authztools.yaml`.
 
 Run it locally:
 
@@ -322,16 +323,28 @@ annotations: {Destructive: destructive_hint, ReadOnly: read_only_hint}
 
 Keto uses a Zanzibar-style encoding of the policy (`Userset` entities
 for `object#relation`); see the [README](../../README.md#translate-a-rebac-policy-to-ory-keto)
-and [`tests/fixtures/rebac/`](../../tests/fixtures/rebac/). The workflow
-takes the schema, policies and entities directly, plus the **deployed**
-`keto.yml`:
+and [`tests/fixtures/rebac/`](../../tests/fixtures/rebac/), which has a
+complete `authztools.yaml`. Name the **deployed** `keto.yml` as the
+target's config:
 
-- strict mode on;
-- `max_read_depth` at least what the translation needs;
-- the write API bound to loopback.
+```yaml
+targets:
+  app-keto:
+    kind: keto
+    config: targets/keto.yml
+    # accept: [KETO-WRITE-EXPOSED]   # only if a network control restricts the write API
+acknowledged: [R5.purge]             # rules reading request context are folded fail closed
+```
 
-`authztools keto check-config --config targets/keto.yml` checks all
-three. The tool owns every tuple. Applications must not write tuples:
+The report checks three things in it, and each failure is an error
+finding:
+
+- strict mode is on;
+- `max_read_depth` is at least what the translation needs;
+- the write API is bound to loopback.
+
+`authztools keto check-config --config targets/keto.yml` runs the same
+checks on their own. The tool owns every tuple. Applications must not write tuples:
 drift reports them as excess grants.
 
 ## 6. Continuous integration

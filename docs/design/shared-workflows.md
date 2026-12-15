@@ -485,33 +485,30 @@ Notes:
 
 ### 7.4 `authz-keto.yml`
 
-Keto runs on its own ReBAC source, not through `authztools report`
-(report rejects `kind: keto`). Extra inputs: `schema`, `policies`,
-`entities`, `rebac-declarations` (optional), `keto-config` (the deployed
-`keto.yml`), `read-url`, `write-url`, `exposed-url`, `accept` (only
-`KETO-WRITE-EXPOSED`). The workflow does not use `config`.
+Keto goes through `authztools report` like the other targets
+(`authztools-1bp.17`). The report config's source is the Cedar ReBAC
+encoding, and the target is `{kind: keto, config: <deployed keto.yml>}`.
+The report proves the invariants and I6 for the Keto configuration, and
+it checks the deployed `keto.yml` (strict mode, read depth, write API) as
+error findings. The only finding a target can `accept` is
+`KETO-WRITE-EXPOSED`. The signed bundle attests `tuples.json`, the OPL and
+`keto.yml`. Extra inputs: `rebac-declarations` (optional), `read-url`,
+`write-url` and `exposed-url`.
 
 ```mermaid
 flowchart TD
     S([trigger]) --> OP{operation}
-    OP -- "plan / apply" --> C1
+    OP -- "plan / apply" --> CHK[["authz-check.yml<br/>report with kind: keto: lint, invariants, I6,<br/>deployed keto.yml checks, signed bundle"]]
     OP -- drift --> D1
 
-    subgraph check [check job]
-        C1[setup-authztools] --> C2["authztools lint cedar"]
-        C2 --> C3["authztools lint rebac, if declarations"]
-        C3 --> C4["authztools translate keto<br/>OPL, tuples, keto.yml, depth safety, I6 proof"]
-        C4 --> C5["authztools keto diff<br/>local Keto, every snapshot request vs Cedar"]
-        C5 --> C6["keto bundle; signed on default branch"]
-    end
-
     subgraph plan [plan job: reaches Keto read API]
-        P1["authztools keto check-config --config deployed keto.yml"] --> P2["authztools keto apply --dry-run<br/>tuple changes in safe order"]
+        P0["authztools lint rebac, if declarations"] --> P1["authztools keto diff<br/>local Keto, every snapshot request vs Cedar"]
+        P1 --> P2["authztools keto apply --dry-run<br/>tuple changes in safe order"]
         P2 --> P3["authztools keto drift"]
         P3 --> P4["upload authz-plan; PR comment and summary"]
     end
 
-    C6 --> P1
+    CHK --> P0
     P4 --> AP{"operation is apply<br/>and ref is default branch?"}
     AP -- no --> END1([done])
     AP -- yes --> GATE{{"environment approval"}}
@@ -544,9 +541,10 @@ Notes:
 - **Snapshot freshness.** Tuples are snapshot-bound. A stale
   materialised forbid fails open, so the snapshot must be refreshed and
   applied whenever relationships or attributes change (user guide §7).
-- **Signing.** A Keto bundle with an attestation needs a small change:
-  `translate keto` writes a bundle that `attestation` can sign and
-  verify (`authztools-1bp.17`).
+- **Effective access.** The report's effective-access section does not
+  yet list Keto under "enforced on" (`authztools-1bp.23`). The live
+  `keto diff` in the plan job checks every snapshot request against
+  Cedar instead.
 
 ## 8. Security considerations
 

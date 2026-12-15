@@ -25,6 +25,8 @@ import yaml
 from authztools.toolchain import KetoClient
 
 DEFAULT_MAX_READ_DEPTH = 5
+# Findings an operator may accept, only with a network control the tool cannot see.
+ACCEPTABLE = frozenset({"KETO-WRITE-EXPOSED"})
 
 
 @dataclass(frozen=True)

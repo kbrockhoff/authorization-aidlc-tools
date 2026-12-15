@@ -1,0 +1,7 @@
+# Invariants of the ReBAC fixture, as SymCC checks (authztools-1bp.17).
+invariants:
+  - id: K1
+    title: A ban removes every action on the object
+    checks:
+      - query: implies
+        envelope: envelopes/no_banned.cedar

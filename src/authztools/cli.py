@@ -13,6 +13,7 @@ from typing import Any
 
 from authztools import __version__
 from authztools.toolchain import CORE, Toolchain, ToolchainError, ToolNotFoundError
+from authztools.translate.keto.safety import ACCEPTABLE
 
 EXIT_UNSOUND = 1
 EXIT_REFUSED = 2
@@ -104,9 +105,6 @@ def _keto_drift(args: argparse.Namespace) -> int:
     if args.json:
         args.json.write_text(json.dumps(r.to_json(), indent=1) + "\n")
     return 0 if r.passed else EXIT_UNSOUND
-
-
-ACCEPTABLE = {"KETO-WRITE-EXPOSED"}  # only with a network control the tool cannot see
 
 
 def _print_findings(findings: list[Any], accepted: set[str]) -> list[Any]:
