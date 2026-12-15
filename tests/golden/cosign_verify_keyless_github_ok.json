@@ -1,0 +1,32 @@
+{
+  "case": "cosign_verify_keyless_github_ok",
+  "calls": [
+    {
+      "argv": [
+        "<cosign>",
+        "verify-blob-attestation",
+        "--bundle",
+        "tests/fixtures/cosign/keyless/report.intoto.jsonl",
+        "--type",
+        "https://github.com/kbrockhoff/authorization-aidlc-tools/attestation/authz-audit/v1",
+        "--certificate-identity",
+        "https://github.com/kbrockhoff/authorization-aidlc-tools/.github/workflows/ci.yml@refs/heads/main",
+        "--certificate-oidc-issuer",
+        "https://token.actions.githubusercontent.com",
+        "--certificate-github-workflow-repository",
+        "kbrockhoff/authorization-aidlc-tools",
+        "--certificate-github-workflow-ref",
+        "refs/heads/main",
+        "tests/fixtures/cosign/keyless/report.json"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": "Verified OK\n",
+      "timed_out": false
+    }
+  ],
+  "result": {
+    "verified": true,
+    "message": ""
+  }
+}

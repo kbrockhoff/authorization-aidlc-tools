@@ -21,6 +21,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
@@ -45,6 +46,9 @@ class Signing:
     key: str | None = None  # key file or KMS URI; None: keyless (CI OIDC)
     identity: str | None = None  # expected certificate identity (keyless verification)
     issuer: str | None = None  # expected OIDC issuer (keyless verification)
+    identity_regexp: str | None = None  # alternative to `identity` (keyless verification)
+    github_repository: str | None = None  # caller repository, owner/name (reusable workflows)
+    github_ref: str | None = None  # caller ref, e.g. refs/heads/main (reusable workflows)
 
 
 def _sha256(path: Path) -> str:
@@ -65,6 +69,13 @@ def _inside(out: Path, rel: str) -> Path:
     if not p.is_relative_to(out.resolve()):
         raise AttestationError(f"subject {rel!r} is outside the bundle")
     return p
+
+
+def _relative(out: Path, f: Path) -> str | None:
+    """`f` as a subject name (POSIX path relative to the bundle), or None if outside it."""
+    p = (f if f.is_absolute() else out / f).resolve()
+    root = out.resolve()
+    return p.relative_to(root).as_posix() if p.is_relative_to(root) else None
 
 
 def statement(report: dict[str, Any], out: Path) -> dict[str, Any]:
@@ -98,8 +109,12 @@ def sign(tc: Toolchain, report: dict[str, Any], out: Path, signing: Signing) -> 
     return path
 
 
-def verify(tc: Toolchain, out: Path, signing: Signing) -> list[str]:
-    """Problems found (empty: the attestation verifies and matches every file)."""
+def verify(tc: Toolchain, out: Path, signing: Signing, require: Sequence[Path] = ()) -> list[str]:
+    """Problems found (empty: the attestation verifies and matches every file).
+
+    `require`: files that must be attested subjects, such as the plan an apply
+    job is about to deploy. Each must lie inside the bundle (relative paths are
+    taken relative to it); its digest is checked with every other subject."""
     path = out / ATTESTATION
     if not path.is_file():
         return [f"{ATTESTATION} is missing"]
@@ -113,13 +128,21 @@ def verify(tc: Toolchain, out: Path, signing: Signing) -> list[str]:
     problems: list[str] = []
     r = tc.cosign.verify_blob_attestation(
         out / REPORT, path, PREDICATE_TYPE, key=signing.key, certificate_identity=signing.identity,
-        certificate_oidc_issuer=signing.issuer, ignore_tlog=signing.key is not None,
+        certificate_oidc_issuer=signing.issuer, certificate_identity_regexp=signing.identity_regexp,
+        github_workflow_repository=signing.github_repository, github_workflow_ref=signing.github_ref,
+        ignore_tlog=signing.key is not None,
     )  # fmt: skip
     if not r.verified:
         problems.append(f"signature: {r.message}")
     names = [str(s.get("name")) for s in cast("list[dict[str, Any]]", st.get("subject", []))]
     if REPORT not in names:
         problems.append(f"{REPORT} is not a subject")
+    for f in require:
+        rel = _relative(out, f)
+        if rel is None:
+            problems.append(f"{f}: outside the bundle, so it cannot be an attested subject")
+        elif rel not in names:
+            problems.append(f"{rel}: not an attested subject")
     for s in cast("list[dict[str, Any]]", st.get("subject", [])):
         name = str(s.get("name"))
         try:

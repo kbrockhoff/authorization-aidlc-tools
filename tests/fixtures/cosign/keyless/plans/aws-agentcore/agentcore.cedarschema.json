@@ -1,0 +1,124 @@
+{
+ "AgentCore": {
+  "entityTypes": {
+   "OAuthUser": {
+    "tags": {
+     "type": "String"
+    }
+   },
+   "IamEntity": {
+    "shape": {
+     "type": "Record",
+     "attributes": {
+      "id": {
+       "type": "String"
+      }
+     }
+    }
+   },
+   "Gateway": {}
+  },
+  "actions": {
+   "CallTool": {},
+   "crm": {
+    "memberOf": [
+     {
+      "id": "CallTool"
+     }
+    ]
+   },
+   "crm___delete_customer": {
+    "memberOf": [
+     {
+      "id": "crm"
+     }
+    ],
+    "appliesTo": {
+     "principalTypes": [
+      "OAuthUser"
+     ],
+     "resourceTypes": [
+      "Gateway"
+     ],
+     "context": {
+      "type": "Record",
+      "attributes": {
+       "input": {
+        "type": "Record",
+        "attributes": {
+         "customer_id": {
+          "type": "EntityOrCommon",
+          "name": "String"
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "crm___issue_refund": {
+    "memberOf": [
+     {
+      "id": "crm"
+     }
+    ],
+    "appliesTo": {
+     "principalTypes": [
+      "OAuthUser"
+     ],
+     "resourceTypes": [
+      "Gateway"
+     ],
+     "context": {
+      "type": "Record",
+      "attributes": {
+       "input": {
+        "type": "Record",
+        "attributes": {
+         "amount": {
+          "type": "EntityOrCommon",
+          "name": "decimal",
+          "required": false
+         },
+         "order_id": {
+          "type": "EntityOrCommon",
+          "name": "String"
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "crm___lookup_customer": {
+    "memberOf": [
+     {
+      "id": "crm"
+     }
+    ],
+    "appliesTo": {
+     "principalTypes": [
+      "OAuthUser"
+     ],
+     "resourceTypes": [
+      "Gateway"
+     ],
+     "context": {
+      "type": "Record",
+      "attributes": {
+       "input": {
+        "type": "Record",
+        "attributes": {
+         "customer_id": {
+          "type": "EntityOrCommon",
+          "name": "String"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

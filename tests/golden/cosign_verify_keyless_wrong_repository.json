@@ -1,0 +1,32 @@
+{
+  "case": "cosign_verify_keyless_wrong_repository",
+  "calls": [
+    {
+      "argv": [
+        "<cosign>",
+        "verify-blob-attestation",
+        "--bundle",
+        "tests/fixtures/cosign/keyless/report.intoto.jsonl",
+        "--type",
+        "https://github.com/kbrockhoff/authorization-aidlc-tools/attestation/authz-audit/v1",
+        "--certificate-identity",
+        "https://github.com/kbrockhoff/authorization-aidlc-tools/.github/workflows/ci.yml@refs/heads/main",
+        "--certificate-oidc-issuer",
+        "https://token.actions.githubusercontent.com",
+        "--certificate-github-workflow-repository",
+        "someone/else",
+        "--certificate-github-workflow-ref",
+        "refs/heads/main",
+        "tests/fixtures/cosign/keyless/report.json"
+      ],
+      "returncode": 1,
+      "stdout": "",
+      "stderr": "Error: failed to verify certificate identity: no matching CertificateIdentity found, last error: expected GithubWorkflowRepository to be \"someone/else\", got \"kbrockhoff/authorization-aidlc-tools\"\nerror during command execution: failed to verify certificate identity: no matching CertificateIdentity found, last error: expected GithubWorkflowRepository to be \"someone/else\", got \"kbrockhoff/authorization-aidlc-tools\"\n",
+      "timed_out": false
+    }
+  ],
+  "result": {
+    "verified": false,
+    "message": "failed to verify certificate identity: no matching CertificateIdentity found, last error: expected GithubWorkflowRepository to be \"someone/else\", got \"kbrockhoff/authorization-aidlc-tools\""
+  }
+}
