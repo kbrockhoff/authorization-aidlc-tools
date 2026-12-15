@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/kbrockhoff/authorization-aidlc-tools/access-diff/v1",
+  "title": "authztools access diff",
+  "description": "Differences between two audit report bundles (authztools diff): grants gained or lost, enforcement changes, property results and target plans.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["$schema", "base", "head", "basis", "access", "properties", "targets"],
+  "properties": {
+    "$schema": {"const": "https://github.com/kbrockhoff/authorization-aidlc-tools/access-diff/v1"},
+    "base": {"$ref": "#/$defs/side"},
+    "head": {"$ref": "#/$defs/side"},
+    "basis": {
+      "description": "The effective-access basis of each report. When they differ, the snapshots differ, and access changes may come from data rather than policy.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["base", "head", "same"],
+      "properties": {
+        "base": {"type": "string"},
+        "head": {"type": "string"},
+        "same": {"type": "boolean"}
+      }
+    },
+    "access": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["gained", "lost", "enforcement_changed"],
+      "properties": {
+        "gained": {"type": "array", "items": {"$ref": "#/$defs/grant"}},
+        "lost": {"type": "array", "items": {"$ref": "#/$defs/grant"}},
+        "enforcement_changed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["principal", "action", "resource", "base", "head"],
+            "properties": {
+              "principal": {"type": "string"},
+              "action": {"type": "string"},
+              "resource": {"type": "string"},
+              "base": {"$ref": "#/$defs/ids"},
+              "head": {"$ref": "#/$defs/ids"}
+            }
+          }
+        }
+      }
+    },
+    "properties": {
+      "description": "Properties whose result or assurance level changed; null when absent from one side.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "base", "head"],
+        "properties": {
+          "id": {"type": "string"},
+          "base": {"$ref": "#/$defs/outcome"},
+          "head": {"$ref": "#/$defs/outcome"}
+        }
+      }
+    },
+    "targets": {
+      "description": "Targets added, removed, or whose plan files or untranslatable rules changed.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "kind", "status", "plan", "untranslatable"],
+        "properties": {
+          "id": {"type": "string"},
+          "kind": {"type": "string"},
+          "status": {"enum": ["added", "removed", "changed"]},
+          "plan": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["added", "removed", "changed"],
+            "properties": {
+              "added": {"$ref": "#/$defs/ids"},
+              "removed": {"$ref": "#/$defs/ids"},
+              "changed": {"$ref": "#/$defs/ids"}
+            }
+          },
+          "untranslatable": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["added", "removed"],
+            "properties": {
+              "added": {"$ref": "#/$defs/ids"},
+              "removed": {"$ref": "#/$defs/ids"}
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "ids": {"type": "array", "items": {"type": "string"}},
+    "side": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["report_id", "verdict"],
+      "properties": {
+        "report_id": {"type": ["string", "null"]},
+        "verdict": {"type": ["string", "null"]}
+      }
+    },
+    "grant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["principal", "action", "resource", "resource_type", "by", "enforced_on"],
+      "properties": {
+        "principal": {"type": "string"},
+        "action": {"type": "string"},
+        "resource": {"type": "string"},
+        "resource_type": {"type": "string"},
+        "by": {"description": "Determining policies (@id).", "$ref": "#/$defs/ids"},
+        "enforced_on": {"description": "Target ids that enforce this grant.", "$ref": "#/$defs/ids"}
+      }
+    },
+    "outcome": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["result", "assurance"],
+          "properties": {
+            "result": {"type": ["string", "null"]},
+            "assurance": {"type": ["string", "null"]}
+          }
+        }
+      ]
+    }
+  }
+}

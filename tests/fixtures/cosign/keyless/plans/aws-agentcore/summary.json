@@ -1,0 +1,98 @@
+{
+ "rules": [
+  {
+   "source": "A1",
+   "effect": "permit",
+   "tools": [
+    "crm___lookup_customer"
+   ],
+   "tags": [
+    "clearance",
+    "domains",
+    "employment"
+   ],
+   "bound_changes": [],
+   "untranslatable": []
+  },
+  {
+   "source": "A2.sales",
+   "effect": "permit",
+   "tools": [
+    "crm___issue_refund"
+   ],
+   "tags": [
+    "employment",
+    "role"
+   ],
+   "bound_changes": [
+    {
+     "rule": "A2.sales",
+     "param": "amount",
+     "source": "context.input.amount.lessThanOrEqual(decimal(\"500.0\"))",
+     "emitted": "context.input.amount.lessThan(decimal(\"500.0\"))",
+     "gap": "amount in [500.0 - 0.00005, 500.0] is denied, including 500.0"
+    }
+   ],
+   "untranslatable": []
+  },
+  {
+   "source": "A2.finance",
+   "effect": "permit",
+   "tools": [
+    "crm___issue_refund"
+   ],
+   "tags": [
+    "employment",
+    "role"
+   ],
+   "bound_changes": [
+    {
+     "rule": "A2.finance",
+     "param": "amount",
+     "source": "context.input.amount.lessThanOrEqual(decimal(\"10000.0\"))",
+     "emitted": "context.input.amount.lessThan(decimal(\"10000.0\"))",
+     "gap": "amount in [10000.0 - 0.00005, 10000.0] is denied, including 10000.0"
+    }
+   ],
+   "untranslatable": []
+  },
+  {
+   "source": "A3",
+   "effect": "forbid",
+   "tools": [
+    "crm___delete_customer"
+   ],
+   "tags": [],
+   "bound_changes": [],
+   "untranslatable": []
+  },
+  {
+   "source": "P6.agent",
+   "effect": "forbid",
+   "tools": [
+    "crm___delete_customer",
+    "crm___lookup_customer"
+   ],
+   "tags": [
+    "employment"
+   ],
+   "bound_changes": [],
+   "untranslatable": []
+  }
+ ],
+ "skipped": [],
+ "trust_base": {
+  "claim_encoding": {
+   "role": "string",
+   "employment": "enum",
+   "pii_access": "bool",
+   "can_write": "bool",
+   "clearance": "rank",
+   "domains": "set",
+   "regions": "set"
+  },
+  "exact_number_params": [],
+  "agentcore_schema": "reconstructed from the source tool actions (UNVERIFIED shape)"
+ },
+ "I6_proof": "proved"
+}

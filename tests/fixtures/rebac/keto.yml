@@ -1,0 +1,14 @@
+# The deployed Keto config for the ReBAC fixture (report target `app-keto`).
+version: v0.11.0
+dsn: memory
+namespaces:
+  location: file://./namespaces.keto.ts
+  experimental_strict_mode: true
+limit:
+  max_read_depth: 22
+serve:
+  read:
+    port: 4466
+  write:
+    host: 127.0.0.1
+    port: 4467

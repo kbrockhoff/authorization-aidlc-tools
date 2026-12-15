@@ -18,7 +18,11 @@
   ],
   "packages": {
     ".": {
-      "package-name": "authztools"
+      "package-name": "authztools",
+      "extra-files": [
+        { "type": "generic", "path": ".github/workflows/authz-check.yml" },
+        { "type": "generic", "path": ".github/workflows/authz-keto.yml" }
+      ]
     }
   }
 }

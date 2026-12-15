@@ -170,6 +170,10 @@ is unsupported, then uses it in an example.
 - Prerequisite: the managed constraint
   `constraints/iam.managed.disableAccessPolicyBindings` must be off. It is on
   by default for new organizations [CFG], [SETUP].
+  **Correction (2026-12-15):** the organization policy constraints
+  reference lists the name as `constraints/iam.managed.disableAccessPolicyBinding`
+  (singular). The Agent Platform pages above write it with a trailing s.
+  `authztools google preflight` tries the singular name first.
 - A UAP cannot be deleted while bindings reference it [MGR].
 
 ### 5.2 Combining across UAPs, allow, deny, PAB

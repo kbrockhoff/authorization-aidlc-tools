@@ -73,6 +73,7 @@ class Config:
     sentinels: frozenset[str]
     annotations: dict[str, str]  # source action group -> tool annotation
     classes: tuple[RoleClass, ...] = ()
+    policy_id: str = ""  # the access policy the tool owns (apply creates it; drift reads it)
 
 
 def load_config(text: str) -> Config:
@@ -103,6 +104,7 @@ def load_config(text: str) -> Config:
         all_agents=str(d["all_agents"]),
         default_identity=str(d["default_identity"]),
         mcp_server=str(d["mcp_server"]),
+        policy_id=str(d.get("policy_id") or f"authztools-{d['mcp_server']}"),
         tool_group=str(d["tool_group"]),
         tool_prefix=str(d.get("tool_prefix", "")),
         sentinels=frozenset(_strs(d.get("sentinels"))),

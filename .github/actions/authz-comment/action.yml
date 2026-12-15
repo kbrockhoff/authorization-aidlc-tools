@@ -1,0 +1,47 @@
+name: authztools sticky PR comment
+description: >-
+  Create or update one pull request comment per marker (the caller serializes runs per
+  pull request and marker with `concurrency`) (the plan and access
+  diff of one target). Outside a pull request, or on a pull request from a
+  fork (read-only token), the body goes to the job summary only.
+
+inputs:
+  marker:
+    description: unique per target, e.g. authz-plan:app-keto
+    required: true
+  body-file:
+    description: Markdown file with the comment body
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Post or update the comment
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        MARKER: ${{ inputs.marker }}
+        BODY_FILE: ${{ inputs.body-file }}
+        PR: ${{ github.event.pull_request.number }}
+        SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+      run: |
+        set -euo pipefail
+        cat "$BODY_FILE" >> "$GITHUB_STEP_SUMMARY"
+        if [ -z "$PR" ] || [ "$SAME_REPO" != "true" ]; then
+          echo "not a same-repository pull request: summary only"
+          exit 0
+        fi
+        tag="<!-- $MARKER -->"
+        text="$(head -c 60000 "$BODY_FILE")"
+        body="$(printf '%s\n%s' "$tag" "$text")"
+        # this workflow's own comment: posted with GITHUB_TOKEN (github-actions[bot]) and the marker
+        id="$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments" \
+          | jq -rs --arg tag "$tag" \
+            '[.[][] | select(.user.login == "github-actions[bot]" and (.body | startswith($tag)))][0].id // empty')"
+        if [ -n "$id" ]; then
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$body" >/dev/null
+          echo "updated comment $id"
+        else
+          gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -f body="$body" >/dev/null
+          echo "created a comment on #$PR"
+        fi

@@ -86,6 +86,20 @@ def _verify(blob: str, **kw: Any) -> Case:
     return lambda tc: tc.cosign.verify_blob_attestation(COSIGN / blob, COSIGN / "attestation.json", pt, **kw)
 
 
+def _verify_keyless(**kw: Any) -> Case:
+    k = COSIGN / "keyless"
+    kw.setdefault(
+        "certificate_identity",
+        "https://github.com/kbrockhoff/authorization-aidlc-tools/.github/workflows/ci.yml@refs/heads/main",
+    )
+    kw.setdefault("certificate_oidc_issuer", "https://token.actions.githubusercontent.com")
+    kw.setdefault("github_workflow_repository", "kbrockhoff/authorization-aidlc-tools")
+    kw.setdefault("github_workflow_ref", "refs/heads/main")
+    return lambda tc: tc.cosign.verify_blob_attestation(
+        k / "report.json", k / "report.intoto.jsonl", AUDIT_TYPE, **kw
+    )
+
+
 CASES: dict[str, Case] = {
     # --- symcc: one case per query kind, both verdicts where cheap
     "symcc_implies_I1_proved": lambda tc: tc.cedar.implies(
@@ -222,6 +236,9 @@ CASES: dict[str, Case] = {
     "cosign_verify_plan_ok": _verify("plan.txt"),
     "cosign_verify_tampered": _verify("tampered.json"),
     "cosign_verify_wrong_type": _verify("report.json", predicate_type="https://example.com/other/v1"),
+    # keyless bundle from ci.yml's attest job on main; caller repository and ref pinned (authztools-1bp.3)
+    "cosign_verify_keyless_github_ok": _verify_keyless(),
+    "cosign_verify_keyless_wrong_repository": _verify_keyless(github_workflow_repository="someone/else"),
     # --- cvc5 (bounded-trace encodings) and dogwood replay
     "cvc5_check_sat": lambda tc: tc.cvc5.check(
         "(set-logic ALL)\n(declare-const x Int)\n(declare-const b Bool)\n(assert (and b (< x (- 3))))"

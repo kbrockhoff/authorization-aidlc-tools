@@ -267,3 +267,73 @@ def drift(keto: KetoClient, expected: KetoTranslation) -> DriftResult:
     for t in sorted(want - live, key=KetoTuple.sort_key):
         out.append(DriftItem(f"missing-{role(t)}", t.to_json(), t.relation in mats))
     return DriftResult(out)
+
+
+# --------------------------------------------------------------------------- deployed configuration
+
+
+@dataclass
+class LiveCheckResult:
+    """A running Keto against the attested configuration (OPL + tuples), request by request."""
+
+    requests: int = 0
+    wrongly_allowed: list[tuple[str, str, str, str]] = field(default_factory=list[tuple[str, str, str, str]])
+    wrongly_denied: list[tuple[str, str, str, str]] = field(default_factory=list[tuple[str, str, str, str]])
+    errors: list[tuple[str, str, str, str, str]] = field(default_factory=list[tuple[str, str, str, str, str]])
+
+    @property
+    def passed(self) -> bool:
+        return not (self.wrongly_allowed or self.wrongly_denied or self.errors)
+
+    def to_json(self) -> dict[str, Any]:
+        def rows(rs: list[tuple[str, str, str, str]]) -> list[dict[str, str]]:
+            return [{"subject": u, "action": a, "namespace": n, "object": o} for u, a, n, o in rs]
+
+        return {
+            "requests": self.requests,
+            "wrongly_allowed": rows(self.wrongly_allowed),
+            "wrongly_denied": rows(self.wrongly_denied),
+            "errors": [
+                {"subject": u, "action": a, "namespace": n, "object": o, "detail": d}
+                for u, a, n, o, d in self.errors
+            ],
+        }
+
+
+def verify_live(keto: KetoClient, t: KetoTranslation, entities: Path) -> LiveCheckResult:
+    """Does the running Keto answer every snapshot request as the attested OPL and tuples do?
+
+    Tuples alone do not say which OPL the server evaluates: an OPL-only change leaves them
+    as they were, and a stale OPL still answers. This black-box check catches it (and any
+    tuple drift) by comparing each answer with the offline evaluator (translate/keto/evaluate.py).
+    """
+    from authztools.translate.keto.evaluate import Evaluator  # noqa: PLC0415 - avoids an import cycle
+
+    ev = Evaluator(t)
+    omitted = set(t.omitted_permits)
+    ents = cast("list[dict[str, Any]]", json.loads(entities.read_text()))
+    res = LiveCheckResult()
+    seen: set[tuple[str, str, str, str]] = set()
+    for u, act, ns, obj, _ in requests(t, ents):
+        key = (u, act, ns, obj)
+        if key in seen:  # request context does not reach Keto
+            continue
+        seen.add(key)
+        res.requests += 1
+        k = keto.check(ns, obj, act, u)
+        if k.outcome is KetoCheck.ERROR:
+            res.errors.append((*key, k.detail))
+            continue
+        if k.outcome is KetoCheck.MISSING_RELATION:
+            if f"{ns}.{act}" not in omitted:
+                res.errors.append((*key, f"permit {act} is missing from the deployed OPL (stale OPL?)"))
+                continue
+            allowed = False
+        else:
+            allowed = k.outcome is KetoCheck.ALLOW
+        expected = ev.allows(u, act, ns, obj)
+        if allowed and not expected:
+            res.wrongly_allowed.append(key)
+        elif expected and not allowed:
+            res.wrongly_denied.append(key)
+    return res

@@ -66,9 +66,11 @@ policy (*.cedar, *.dw) ──► lint ──► verify (SymCC proofs, counterexa
 | `verify`: invariants proved with SymCC, rule hygiene, evidence bundle | **Working** | `src/authztools/verify/` |
 | Audit report: JSON (schema-valid, deterministic), Markdown, HTML, SARIF, compliance evidence status (`authztools report`) | **Working** (signing planned) | `src/authztools/report/` |
 | Cedar source lint (`authztools lint cedar`; also run by `authztools report`) | **Working** | `src/authztools/lint/cedar/` |
+| Access diff between two report bundles (`authztools diff`, G6) | **Working** | `src/authztools/report/diff.py` |
 | AgentCore: rounding-safe number bounds (`authztools lint agentcore-bounds`) and a weekly live probe | **Working** | `src/authztools/translate/agentcore/bounds.py`, `tools/probes/` |
 | AgentCore translator: restricted Cedar, claims as tags, soundness proof (`authztools translate agentcore`) | **Working** | `src/authztools/translate/agentcore/` |
 | Google Agent Gateway translator: UAP plan, `accept` and `role-class` modes (`authztools translate google`) | **Working** | `src/authztools/translate/google/` |
+| Google preflight and drift, read-only (`authztools google preflight`, `authztools google drift`) | **Working** (recorded API shapes; no dry-run check yet) | `src/authztools/translate/google/live.py` |
 | Lake Formation translator: LF-Tags, tag-expression grants, data cells filters, I6 proof (`authztools translate lakeformation`) | **Working** | `src/authztools/translate/lakeformation/` |
 
 Work is tracked with [beads](https://github.com/gastownhall/beads):
@@ -242,6 +244,29 @@ print the plan without changing anything.
 
 `authztools keto check-config --config keto.yml` runs only the config
 checks.
+
+### Check that a running Keto answers as the policy says
+
+Tuples alone do not show which OPL a Keto server evaluates. An OPL-only
+policy change leaves every tuple as it was, so drift finds nothing while
+the server still answers with the old rules. `keto verify-live` asks the
+running Keto every request of the snapshot (principal × object × action).
+It compares each answer with the attested OPL and tuples, evaluated
+offline:
+
+```bash
+uv run authztools keto verify-live --schema … --policies … --entities … --read-url http://keto:4466
+```
+
+```
+Keto live check: 256 requests; 0 wrongly allowed, 0 wrongly denied, 0 errors
+```
+
+It exits 1 when any request is answered differently, or when a permit is
+missing from the deployed OPL. `authz-keto.yml` runs it after every apply
+and in the scheduled drift job. Deploying `namespaces.keto.ts` and
+`keto.yml` to the server is your platform's job; this check confirms it
+happened.
 
 ### Lint Cedar source policies
 
@@ -536,6 +561,43 @@ Soundness is checked exhaustively on the snapshot against a model of UAP
 evaluation (every user × every tool, including sentinel tools). A plan
 bound in `DRY_RUN`, or an ALLOW without a tool condition, is refuted.
 
+### Check a Google Cloud project (preflight and drift)
+
+Both commands are read-only. They take an OAuth access token from
+`$GOOGLE_OAUTH_ACCESS_TOKEN`, for example from `google-github-actions/auth`
+with `token_format: access_token`. `parent` in `google.yaml` must be
+`projects/<number>`.
+
+```bash
+uv run authztools google preflight --config google.yaml
+uv run authztools google drift --schema … --policies … --entities … --config google.yaml --json drift.json
+```
+
+- **`preflight`** refuses (exit 2) when either of these holds:
+  - `GOOGLE-BINDINGS-DISABLED`: the managed constraint
+    `iam.managed.disableAccessPolicyBinding` is enforced on the project (the Agent Platform pages spell it with a trailing s; that name is tried too);
+  - `GOOGLE-BINDING-LIMIT`: the gateway already has 5 other access
+    policies bound to it.
+- **`drift`** compares the project with the plan:
+  - the access policy the tool owns (`policy_id`, default
+    `authztools-<mcp_server>`): its rules, compared by meaning rather than
+    description or order;
+  - that policy's binding to the gateway;
+  - other access policies bound to the gateway or the project;
+  - classic `roles/iap.egressor` grants in the project's allow policy.
+
+  It exits 1 on drift that fails open: an extra or widened ALLOW rule, a
+  missing DENY rule, a missing policy or binding, a foreign policy or role
+  that may grant egress, or a classic egressor grant.
+
+Not checked yet, because no documented API was found. `drift` lists
+these gaps in its output instead of claiming them:
+
+- whether a policy is in dry run (`authztools-1bp.24`);
+- Agent Registry contents (`authztools-1bp.25`);
+- egressor grants on individual registry resources;
+- bindings at folder or organization level.
+
 ### AgentCore number bounds
 
 AgentCore rounds a JSON `number` tool argument to 4 places for the policy
@@ -671,6 +733,64 @@ the bundle and compares the predicate with `report.json`. It exits 1 on
 any difference. CI signs the reference report keyless on every push to
 `main` and verifies it against the workflow's identity.
 
+When a **reusable workflow** signs the report, the certificate names the
+*called* workflow as its identity, and records the calling repository
+and ref in GitHub extensions. Pin both, so that another repository
+calling the same workflow cannot produce an accepted report. Use
+`--certificate-identity-regexp` to accept any release of the workflow:
+
+```bash
+uv run authztools attestation verify --bundle audit/ \
+  --certificate-identity-regexp '^https://github\.com/kbrockhoff/authorization-aidlc-tools/\.github/workflows/authz-check\.yml@refs/tags/v' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-github-workflow-repository my-org/authz-policy \
+  --certificate-github-workflow-ref refs/heads/main \
+  --subject plans/aws-lf/terraform/main.tf.json
+```
+
+`--subject PATH` (repeatable, relative to the bundle) also requires that
+file to be an attested subject. An apply job names every file it is about
+to deploy, so it cannot deploy a file the signature does not cover.
+
+### Access diff between two reports
+
+`authztools diff` shows who gains or loses which actions on which
+resources (intent G6). It compares the `effective_access` sections of two
+report bundles, typically the pull request's base and head:
+
+```bash
+uv run authztools diff --base audit-base/ --head audit/ --json diff.json --markdown diff.md
+```
+
+With `P3` (PII columns need `pii_access`) removed from the reference
+policy, it prints:
+
+```
+**4 gained**, **0 lost**, 0 with changed enforcement; verdict pass → pass.
+
+| Principal | Action | Resource | Granted by | Enforced on |
+|---|---|---|---|---|
+| `User::"sales_analyst_eu"` | `read` | `Column::"sales.customers.email"` | `P1.column` | `aws-lf` |
+| `User::"sales_analyst_eu"` | `read` | `Column::"sales.customers.full_name"` | `P1.column` | `aws-lf` |
+…
+```
+
+It also lists:
+
+- grants whose enforcing targets changed;
+- properties whose result or assurance level changed;
+- targets whose plan files or untranslatable rules changed.
+
+The JSON follows `src/authztools/report/access-diff.schema.json`. The
+Markdown caps each table at `--max-rows` rows (default 200) for PR
+comments. The JSON is always complete.
+
+The diff decides nothing, so it exits 0 whatever changed. It refuses
+(exit 2) when either bundle has no computed effective access. An empty
+diff would then claim "no access change" without evidence. When the two
+entity snapshots differ, it says so, because some of the changes may come
+from data rather than policy.
+
 ### Exit codes
 
 | Code | Meaning |
@@ -711,14 +831,38 @@ Releases are automated with
 3. The workflow builds the sdist and wheel once, checks them, attaches
    them with `SHA256SUMS` to the release, and publishes them to
    [PyPI](https://pypi.org/project/authztools/) with trusted publishing.
+4. It also builds the pinned toolchain for `linux-amd64`, `linux-arm64`
+   and `darwin-arm64`, and attaches `authztools-toolchain-<platform>.tar.gz`.
+   The toolchain's checksums go in `TOOLCHAIN-SHA256SUMS`, named apart from the Python distributions' `SHA256SUMS`, signed keyless
+   by `release.yml` on `main` (`TOOLCHAIN-SHA256SUMS.sigstore.json`).
+
+   `tools/fetch-toolchain --version X.Y.Z` installs one of these archives.
+   It checks the signer, the archive's digest and that the archive holds
+   only files under `bin/`; then it extracts. It exits 1 on any failed
+   check, and 3 when there is no archive for the platform.
+
+   On a cache miss, `setup-authztools` uses the archive when its source
+   tree is exactly that release tag. It builds from source otherwise, or
+   when the archive is missing. `tools/install-toolchain` still checks
+   every tool afterwards.
 
 One-time setup: a repository secret `RELEASE_PLEASE_TOKEN` (a fine-grained
 token with contents and pull-requests read/write, so the release PR runs
 CI), a `pypi` environment, and a PyPI trusted publisher for this
 repository, workflow `release.yml` and environment `pypi`.
 
-The version lives only in `pyproject.toml`; `authztools --version` reads
-it from the installed package metadata.
+The version lives in `pyproject.toml`; `authztools --version` reads it
+from the installed package metadata. Each shared workflow
+(`.github/workflows/authz-*.yml`) installs the CLI and toolchain of its own
+release. To keep them in step:
+
+- its `authztools-version` input has the release as its default, marked
+  `# x-release-please-version`;
+- it is listed in `release-please-config.json` `extra-files`, so the
+  release PR bumps the default together with `pyproject.toml`.
+
+`tests/test_release_versions.py` fails when a workflow is missing either
+one, or when its default differs from the package version.
 
 ## Repository layout
 
@@ -727,7 +871,8 @@ it from the installed package metadata.
 | [`intent.md`](intent.md) | problem, goals, hole classes, success criteria, open questions |
 | [`docs/adr/`](docs/adr/) | decisions: Cedar as source language, target gaps and ownership, Python implementation |
 | [`docs/research/`](docs/research/) | desk research on candidate languages and on each target platform |
-| [`docs/design/`](docs/design/) | audit report design and JSON schema |
+| [`docs/design/`](docs/design/) | audit report design and JSON schema; [shared GitHub Actions workflows](docs/design/shared-workflows.md) spec and [plan](docs/design/shared-workflows-plan.md) |
+| [`docs/guide/`](docs/guide/) | [setting up a policy repository](docs/guide/policy-repository.md): layout, config, CI, maintenance |
 | [`spikes/`](spikes/) | reproducible evidence: language bake-off, Dogwood, ReBAC/Keto, AgentCore probe |
 | `src/authztools/` | the tool |
 | `tools/install-toolchain` | installs the pinned external tools |

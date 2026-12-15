@@ -1,0 +1,208 @@
+{
+ "format": "authztools/google-uap-plan/1",
+ "mode": "role-class",
+ "policy": {
+  "parent": "projects/123",
+  "rules": [
+   {
+    "description": "[A3] deny tools annotated destructive_hint (covers tools added later)",
+    "effect": "DENY",
+    "principals": [
+     "principalSet://agents.global.org-123456789012.system.id.goog/*"
+    ],
+    "operation": {
+     "permissions": [
+      "iap.googleapis.com/resources.egressViaIAP"
+     ]
+    },
+    "conditions": {
+     "iap.googleapis.com": {
+      "expression": "destination.agent_registry.mcp_server.name == \"crm\" && destination.agent_registry.mcp_server.tool.annotations.destructive_hint == true"
+     }
+    },
+    "source_rules": [
+     "A3"
+    ]
+   },
+   {
+    "description": "[A3] deny by name",
+    "effect": "DENY",
+    "principals": [
+     "principalSet://agents.global.org-123456789012.system.id.goog/*"
+    ],
+    "operation": {
+     "permissions": [
+      "iap.googleapis.com/resources.egressViaIAP"
+     ]
+    },
+    "conditions": {
+     "iap.googleapis.com": {
+      "expression": "destination.agent_registry.mcp_server.name == \"crm\" && destination.agent_registry.mcp_server.tool.name in [\"delete_customer\"]"
+     }
+    },
+    "source_rules": [
+     "A3"
+    ]
+   },
+   {
+    "description": "allow lookup_customer for sales",
+    "effect": "ALLOW",
+    "principals": [
+     "principal://agents.global.org-123456789012.system.id.goog/resources/aiplatform/projects/123/locations/us-central1/reasoningEngines/crm-assistant-sales"
+    ],
+    "operation": {
+     "permissions": [
+      "iap.googleapis.com/resources.egressViaIAP"
+     ]
+    },
+    "conditions": {
+     "iap.googleapis.com": {
+      "expression": "destination.agent_registry.mcp_server.name == \"crm\" && destination.agent_registry.mcp_server.tool.name in [\"lookup_customer\"]"
+     }
+    },
+    "source_rules": [
+     "A1",
+     "P6.agent"
+    ]
+   }
+  ]
+ },
+ "binding": {
+  "target": "//networkservices.googleapis.com/projects/123/locations/us-central1/agentGateways/egress-gw",
+  "policyKind": "ACCESS",
+  "iamEnforcementMode": "ENFORCED"
+ },
+ "agent_identities": {
+  "sales": "principal://agents.global.org-123456789012.system.id.goog/resources/aiplatform/projects/123/locations/us-central1/reasoningEngines/crm-assistant-sales",
+  "finance": "principal://agents.global.org-123456789012.system.id.goog/resources/aiplatform/projects/123/locations/us-central1/reasoningEngines/crm-assistant-finance",
+  "contractors": "principal://agents.global.org-123456789012.system.id.goog/resources/aiplatform/projects/123/locations/us-central1/reasoningEngines/crm-assistant-contractors",
+  "default": "principal://agents.global.org-123456789012.system.id.goog/resources/aiplatform/projects/123/locations/us-central1/reasoningEngines/crm-assistant"
+ },
+ "translation_report": [
+  {
+   "rule": "A3",
+   "status": "translated",
+   "via": "UAP DENY"
+  },
+  {
+   "rule": "A1",
+   "tools": [
+    "lookup_customer"
+   ],
+   "reads": [
+    "principal"
+   ],
+   "status": "translated",
+   "via": [
+    "allow lookup_customer for sales"
+   ]
+  },
+  {
+   "rule": "A2.sales",
+   "tools": [
+    "issue_refund"
+   ],
+   "reads": [
+    "context",
+    "principal"
+   ],
+   "status": "untranslatable",
+   "acknowledged": true,
+   "reason": "condition on tool arguments: UAP has no argument attributes",
+   "effect_on_target": "no ALLOW for these tools: denied on Google (fail closed)"
+  },
+  {
+   "rule": "A2.finance",
+   "tools": [
+    "issue_refund"
+   ],
+   "reads": [
+    "context",
+    "principal"
+   ],
+   "status": "untranslatable",
+   "acknowledged": true,
+   "reason": "condition on tool arguments: UAP has no argument attributes",
+   "effect_on_target": "no ALLOW for these tools: denied on Google (fail closed)"
+  },
+  {
+   "rule": "P6.agent",
+   "tools": [
+    "delete_customer",
+    "lookup_customer"
+   ],
+   "reads": [
+    "principal"
+   ],
+   "status": "translated",
+   "via": "withheld ALLOW: no identity is granted a tool for which any of its users would be denied"
+  }
+ ],
+ "untranslatable": [
+  {
+   "rule": "A2.sales",
+   "tools": [
+    "issue_refund"
+   ],
+   "reads": [
+    "context",
+    "principal"
+   ],
+   "status": "untranslatable",
+   "acknowledged": true,
+   "reason": "condition on tool arguments: UAP has no argument attributes",
+   "effect_on_target": "no ALLOW for these tools: denied on Google (fail closed)"
+  },
+  {
+   "rule": "A2.finance",
+   "tools": [
+    "issue_refund"
+   ],
+   "reads": [
+    "context",
+    "principal"
+   ],
+   "status": "untranslatable",
+   "acknowledged": true,
+   "reason": "condition on tool arguments: UAP has no argument attributes",
+   "effect_on_target": "no ALLOW for these tools: denied on Google (fail closed)"
+  }
+ ],
+ "trust_base": [
+  {
+   "kind": "platform-model",
+   "text": "UAP evaluation: DRY_RUN enforces nothing; DENY rules first, then ALLOW; default deny at egress"
+  },
+  {
+   "kind": "platform-model",
+   "text": "tool annotations are server-declared (hole class 8c.5); annotation DENY rules are doubled by name for today's tools"
+  },
+  {
+   "kind": "compensating-control",
+   "text": "end-user and argument checks that Google cannot see are left to the delegated token's scopes and the tool itself; never counted as enforcement"
+  },
+  {
+   "kind": "data-binding",
+   "text": "the platform routes users ['sales_analyst_us', 'sales_analyst_eu'] (role class sales) to agent identity principal://agents.global.org-123456789012.system.id.goog/resources/aiplatform/projects/123/locations/us-central1/reasoningEngines/crm-assistant-sales, and nobody else"
+  },
+  {
+   "kind": "data-binding",
+   "text": "the platform routes users ['finance_analyst'] (role class finance) to agent identity principal://agents.global.org-123456789012.system.id.goog/resources/aiplatform/projects/123/locations/us-central1/reasoningEngines/crm-assistant-finance, and nobody else"
+  },
+  {
+   "kind": "data-binding",
+   "text": "the platform routes users ['sales_contractor'] (role class contractors) to agent identity principal://agents.global.org-123456789012.system.id.goog/resources/aiplatform/projects/123/locations/us-central1/reasoningEngines/crm-assistant-contractors, and nobody else"
+  },
+  {
+   "kind": "data-binding",
+   "text": "users in no role class use the default agent identity principal://agents.global.org-123456789012.system.id.goog/resources/aiplatform/projects/123/locations/us-central1/reasoningEngines/crm-assistant"
+  }
+ ],
+ "I6": {
+  "assurance": "exhaustive (snapshot)",
+  "requests": 42,
+  "status": "proved",
+  "unsound": [],
+  "completeness_gaps": 0
+ }
+}

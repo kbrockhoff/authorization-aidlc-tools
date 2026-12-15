@@ -1,0 +1,181 @@
+name: Set up authztools
+description: >-
+  Install the authztools CLI and its pinned toolchain (cedar, cvc5, dogwood,
+  keto, cosign) from one tagged source tree, so the CLI, its pins and the
+  installer always match (docs/design/shared-workflows.md §4.1). The step fails
+  if any tool does not match its pin.
+
+inputs:
+  version:
+    description: >-
+      authztools release to install, without the leading v (for example 1.2.0).
+      Checks out tag v<version> of this repository. Ignored when `source` is set.
+    required: false
+    default: ""
+  ref:
+    description: >-
+      Git ref of this repository to install instead of v<version> (a branch,
+      tag or commit SHA). For testing the action before a release.
+    required: false
+    default: ""
+  source:
+    description: >-
+      Path to an existing checkout of this repository to install from instead
+      (this repository's own CI uses ".").
+    required: false
+    default: ""
+  iac:
+    description: >-
+      Also install the pinned IaC validators, "true" or "false": terraform here;
+      cfn-lint is a development dependency (set dev too).
+    required: false
+    default: "false"
+  prebuilt:
+    description: >-
+      On a cache miss, use the release's signed prebuilt toolchain archive when the
+      source tree is exactly a release tag, "true" or "false"
+    required: false
+    default: "true"
+  dev:
+    description: Also install the development dependencies (tests, linters), "true" or "false".
+    required: false
+    default: "false"
+
+outputs:
+  root:
+    description: Absolute path of the authztools source tree that was installed.
+    value: ${{ steps.src.outputs.root }}
+  version:
+    description: Installed authztools version.
+    value: ${{ steps.check.outputs.version }}
+  toolchain-cache-hit:
+    description: '"true" when the pinned toolchain came from the cache.'
+    value: ${{ steps.cache.outputs.cache-hit }}
+
+runs:
+  using: composite
+  steps:
+    - name: Check inputs
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+        REF: ${{ inputs.ref }}
+        SOURCE: ${{ inputs.source }}
+      run: |
+        set -euo pipefail
+        n=0
+        for v in "$VERSION" "$REF" "$SOURCE"; do [ -n "$v" ] && n=$((n + 1)); done
+        if [ "$n" -ne 1 ]; then
+          echo "::error::setup-authztools: give exactly one of version, ref or source"
+          exit 2
+        fi
+        if [ -n "$VERSION" ] && ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$ ]]; then
+          echo "::error::setup-authztools: version must look like 1.2.3 (no leading v), got '$VERSION'"
+          exit 2
+        fi
+
+    - name: Check out authztools
+      if: inputs.source == ''
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        repository: kbrockhoff/authorization-aidlc-tools
+        ref: ${{ inputs.ref != '' && inputs.ref || format('v{0}', inputs.version) }}
+        path: .authztools
+        persist-credentials: false
+
+    - name: Locate the source tree
+      id: src
+      shell: bash
+      env:
+        SOURCE: ${{ inputs.source }}
+      run: |
+        set -euo pipefail
+        root="$(cd "${SOURCE:-.authztools}" && pwd)"
+        test -x "$root/tools/install-toolchain" || {
+          echo "::error::setup-authztools: $root is not an authztools source tree"
+          exit 2
+        }
+        echo "root=$root" >> "$GITHUB_OUTPUT"
+        # hashFiles() takes paths relative to the workspace.
+        echo "rel=$(realpath --relative-to="$GITHUB_WORKSPACE" "$root" 2>/dev/null || python3 -c 'import os,sys; print(os.path.relpath(sys.argv[1], sys.argv[2]))' "$root" "$GITHUB_WORKSPACE")" >> "$GITHUB_OUTPUT"
+
+    - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        enable-cache: true
+        cache-dependency-glob: ${{ steps.src.outputs.rel }}/uv.lock
+
+    # cedar and dogwood build from crates.io (minutes); cache the install,
+    # keyed on the pins (the installer scripts hold them).
+    - name: Cache pinned toolchain
+      id: cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.src.outputs.root }}/.tools
+        key: authztools-toolchain-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles(format('{0}/tools/install-toolchain', steps.src.outputs.rel), format('{0}/tools/install-iac', steps.src.outputs.rel)) }}
+
+    # On a cache miss, a release tag's signed prebuilt archive saves building cedar and
+    # dogwood (authztools-1bp.18). install-toolchain then checks every tool and builds
+    # whatever is missing or does not run (for example on an older glibc).
+    - name: Install pinned toolchain
+      shell: bash
+      env:
+        ROOT: ${{ steps.src.outputs.root }}
+        CACHE_HIT: ${{ steps.cache.outputs.cache-hit }}
+        PREBUILT: ${{ inputs.prebuilt }}
+      run: |
+        set -euo pipefail
+        if [ "$CACHE_HIT" != "true" ] && [ "$PREBUILT" = "true" ]; then
+          v="$(sed -n 's/^version = "\(.*\)"$/\1/p' "$ROOT/pyproject.toml" | head -n1)"
+          tags="$(git -C "$ROOT" tag --points-at HEAD 2>/dev/null || true)"
+          if [ -n "$v" ] && grep -qx "v$v" <<< "$tags"; then
+            set +e
+            "$ROOT/tools/fetch-toolchain" --version "$v" --prefix "$ROOT/.tools"
+            rc=$?
+            set -e
+            case "$rc" in
+              0) ;;
+              3) echo "no prebuilt toolchain for v$v on this platform: building" ;;
+              *) echo "::error::the prebuilt toolchain of v$v failed verification (exit $rc)"; exit "$rc" ;;
+            esac
+          else
+            echo "the source tree is not release tag v$v: building the toolchain"
+          fi
+        fi
+        "$ROOT/tools/install-toolchain"
+
+    - name: Install pinned IaC validators
+      if: inputs.iac == 'true'
+      shell: bash
+      run: '"${{ steps.src.outputs.root }}/tools/install-iac"'
+
+    - name: Install the CLI from the lockfile
+      shell: bash
+      env:
+        ROOT: ${{ steps.src.outputs.root }}
+        DEV: ${{ inputs.dev }}
+      run: |
+        set -euo pipefail
+        if [ "$DEV" = "true" ]; then
+          uv sync --locked --project "$ROOT"
+        else
+          uv sync --locked --no-dev --project "$ROOT"
+        fi
+        echo "$ROOT/.venv/bin" >> "$GITHUB_PATH"
+        echo "AUTHZTOOLS_TOOLCHAIN_DIR=$ROOT/.tools" >> "$GITHUB_ENV"
+
+    - name: Check the toolchain pins
+      id: check
+      shell: bash
+      env:
+        ROOT: ${{ steps.src.outputs.root }}
+        VERSION: ${{ inputs.version }}
+        AUTHZTOOLS_TOOLCHAIN_DIR: ${{ steps.src.outputs.root }}/.tools
+      run: |
+        set -euo pipefail
+        "$ROOT/.venv/bin/authztools" toolchain
+        got="$("$ROOT/.venv/bin/authztools" --version | awk '{print $2}')"
+        if [ -n "$VERSION" ] && [ "$got" != "$VERSION" ]; then
+          echo "::error::setup-authztools: tag v$VERSION installed authztools $got"
+          exit 1
+        fi
+        echo "version=$got" >> "$GITHUB_OUTPUT"

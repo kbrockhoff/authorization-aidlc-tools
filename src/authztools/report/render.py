@@ -110,7 +110,10 @@ def _sections(r: dict[str, Any]) -> list[tuple[str, list[str | Table]]]:
     erows: list[list[str]] = []
     for p in r["effective_access"]["principals"]:
         for g in p["grants"]:
-            acts = ", ".join(f"{a['action']} (by {'/'.join(a['by'])})" for a in g["actions"])
+            row_on = list(g.get("enforced_on", []))
+            mixed = any(list(a.get("enforced_on", row_on)) != row_on for a in g["actions"])
+
+            acts = ", ".join(_action_cell(a, mixed) for a in g["actions"])
             erows.append([p["principal"], g["resource"], acts, ", ".join(g.get("enforced_on", [])) or "none"])
     eblocks.append((["Principal", "Resource", "Actions", "Enforced on"], erows))
     out.append(("Effective access", eblocks))
@@ -267,3 +270,9 @@ def sarif(r: dict[str, Any]) -> dict[str, Any]:
             }
         ],
     }
+
+
+def _action_cell(a: dict[str, Any], mixed: bool) -> str:
+    """An effective-access action; with its own targets when they differ within the grant."""
+    on = f"; on {', '.join(a.get('enforced_on', [])) or 'none'}" if mixed else ""
+    return f"{a['action']} (by {'/'.join(a['by'])}{on})"

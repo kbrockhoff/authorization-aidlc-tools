@@ -53,6 +53,12 @@ from authztools.translate.agentcore.translator import tools as agentcore_tools
 from authztools.translate.agentcore.translator import translate as translate_agentcore
 from authztools.translate.google.translator import GooglePlan, uap_allows
 from authztools.translate.google.translator import translate as translate_google
+from authztools.translate.keto import TranslationError as KetoTranslationError
+from authztools.translate.keto import translate as translate_keto
+from authztools.translate.keto.evaluate import Evaluator as KetoEvaluator
+from authztools.translate.keto.safety import ACCEPTABLE as KETO_ACCEPTABLE
+from authztools.translate.keto.safety import check_config as keto_check_config
+from authztools.translate.keto.translator import KetoTranslation
 from authztools.translate.lakeformation.emit import PATHS as LF_PATHS
 from authztools.translate.lakeformation.translator import MODEL_AND_BINDINGS, AccountState, LakeFormationPlan
 from authztools.translate.lakeformation.translator import translate as translate_lakeformation
@@ -76,6 +82,7 @@ class TargetSpec:
     config: Path
     required_assurance: str = "proof"
     account_state: Path | None = None  # lakeformation: account facts outside the plan
+    accept: tuple[str, ...] = ()  # keto: deployment findings accepted (KETO_ACCEPTABLE only)
 
 
 @dataclass(frozen=True)
@@ -117,19 +124,35 @@ def load_config(path: Path) -> ReportConfig:
     targets: list[TargetSpec] = []
     for tid, spec in cast("dict[str, dict[str, Any]]", d.get("targets") or {}).items():
         kind = str(spec.get("kind"))
-        if kind not in ("agentcore", "google", "lakeformation"):
+        if kind not in ("agentcore", "google", "keto", "lakeformation"):
+            raise ReportError(f"target {tid}: kind must be agentcore, google, keto or lakeformation")
+        if "config" not in spec:
             raise ReportError(
-                f"target {tid}: kind must be agentcore, google or lakeformation "
-                "(keto runs on its own ReBAC source)"
+                f"target {tid}: `config` is required" + (" (the deployed keto.yml)" if kind == "keto" else "")
             )
         if "account_state" in spec and kind != "lakeformation":
             raise ReportError(f"target {tid}: account_state applies to lakeformation targets only")
+        accept = tuple(str(x) for x in cast("list[object]", spec.get("accept") or []))
+        if accept and kind != "keto":
+            raise ReportError(f"target {tid}: accept applies to keto targets only")
+        if set(accept) - KETO_ACCEPTABLE:
+            raise ReportError(
+                f"target {tid}: cannot accept {sorted(set(accept) - KETO_ACCEPTABLE)}; "
+                f"acceptable: {sorted(KETO_ACCEPTABLE)}"
+            )
         acct = base / str(spec["account_state"]) if spec.get("account_state") else None
         targets.append(
             TargetSpec(
-                tid, kind, base / str(spec["config"]), str(spec.get("required_assurance", "proof")), acct
+                tid,
+                kind,
+                base / str(spec["config"]),
+                str(spec.get("required_assurance", "proof")),
+                acct,
+                accept,
             )
         )
+    if sum(t.kind == "keto" for t in targets) > 1:
+        raise ReportError("at most one keto target per report")
     return ReportConfig(
         path=path,
         schema=p("schema"),
@@ -230,10 +253,10 @@ def generate(
         _hygiene(tc, b, cfg)
     schema_json = tc.cedar.translate_schema(cfg.schema)
     rules = read_policies(tc.cedar.translate_policy(cfg.policies))
-    ac, gp, lf = _targets(tc, b, cfg, out, rules, schema_json)
+    ac, gp, lf, kt = _targets(tc, b, cfg, out, rules, schema_json)
     if cfg.effective_access:
         b.effective = effective_access(
-            tc, schema_json, cfg.policies, cfg.entities, _enforced_on(cfg, ac, gp, lf), b.base
+            tc, schema_json, cfg.policies, cfg.entities, _enforced_on(cfg, ac, gp, lf, kt), b.base
         )
     else:
         b.effective = {"basis": "not computed (effective_access: false)", "principals": []}
@@ -503,11 +526,12 @@ def _targets(
     out: Path,
     rules: list[Any],
     schema_json: dict[str, Any],
-) -> tuple[AgentCoreTranslation | None, GooglePlan | None, LakeFormationPlan | None]:
+) -> tuple[AgentCoreTranslation | None, GooglePlan | None, LakeFormationPlan | None, KetoTranslation | None]:
     agent_rules: set[str] = set()
     ac: AgentCoreTranslation | None = None
     gp: GooglePlan | None = None
     lf: LakeFormationPlan | None = None
+    kt: KetoTranslation | None = None
     for t in cfg.targets:
         b.add_input(t.config, "platform-model", target=t.id)
         if t.kind == "lakeformation":
@@ -523,21 +547,39 @@ def _targets(
             ac = translate_agentcore(tc, cfg.schema, cfg.policies, t.config.read_text())
             _agentcore(b, t, ac, cfg, out, rules, schema_json)
             agent_rules |= set(ac.agent_tools)
+        elif t.kind == "keto":
+            try:
+                kt = translate_keto(tc, cfg.schema, cfg.policies, cfg.entities)
+            except KetoTranslationError as e:
+                raise ReportError(f"target {t.id}: Keto translation refused: {e}") from e
+            _keto(b, t, kt, cfg, out, rules)
         else:
             gp = translate_google(tc, cfg.schema, cfg.policies, cfg.entities, t.config.read_text())
             _google(b, t, gp, cfg, out, rules)
             agent_rules |= {e["rule"] for e in gp.report}
     b.add_source_rules(rules, cfg.policies, agent_rules)
-    return ac, gp, lf
+    return ac, gp, lf, kt
 
 
 def _enforced_on(
-    cfg: ReportConfig, ac: AgentCoreTranslation | None, gp: GooglePlan | None, lf: LakeFormationPlan | None
+    cfg: ReportConfig,
+    ac: AgentCoreTranslation | None,
+    gp: GooglePlan | None,
+    lf: LakeFormationPlan | None,
+    kt: KetoTranslation | None = None,
 ) -> Any:
     """Which targets would allow a principal's granted actions."""
+    keto = KetoEvaluator(kt) if kt is not None else None
 
     def on(principal: str, resource: str, rtype: str, actions: list[str]) -> list[str]:
         out: list[str] = []
+        if keto is not None and kt is not None:
+            ptype, pid = principal.split("::", 1)
+            rid = str(json.loads(resource.split("::", 1)[1]))
+            if ptype == kt.encoding.principal_type and any(
+                keto.allows(str(json.loads(pid)), a, rtype, rid) for a in actions
+            ):
+                out.append(next(t.id for t in cfg.targets if t.kind == "keto"))
         if lf is not None:
             pid, rid = (json.loads(u.split("::", 1)[1]) for u in (principal, resource))
             if any((pid, a, rtype, rid) in lf.allowed for a in actions):
@@ -772,6 +814,101 @@ def _google(
             b.link(rule.id, t.id, "narrowed", [], "no role class whose every member is allowed")
         else:
             b.link(rule.id, t.id, "exact", elements, str(e.get("via", ""))[:200] or None)
+
+
+_KETO_REASONS = {"reads request context": "request-context"}
+
+
+def _keto(
+    b: ReportBuilder, t: TargetSpec, kt: KetoTranslation, cfg: ReportConfig, out: Path, rules: list[Any]
+) -> None:
+    """Ory Keto target (authztools-1bp.17): the report's source is the Cedar ReBAC encoding."""
+    plan_dir = out / "plans" / t.id
+    kt.write(plan_dir)
+    plans = [
+        b.add_input(plan_dir / name, "target-plan", target=t.id,
+                    derived_from=[cfg.entities] if name == "tuples.json" else [cfg.policies])
+        for name in sorted(kt.files())
+        if name != "summary.json"
+    ]  # fmt: skip
+    for name in ("keto_model_plus_assumptions.cedar", "model.cedarschema.json"):
+        b.add_proof_artifact(
+            f"pa-{t.id}-{name.split('.')[0]}", "derived-policy", plan_dir / name, f"I6.{t.id}"
+        )
+    pid = f"I6.{t.id}"
+    i6 = kt.i6.status if kt.i6 is not None else None
+    b.add_property(
+        pid,
+        "Keto configuration (plus materialisation assumptions) allows no more than the source",
+        "translation-soundness",
+        RESULT[i6] if i6 is not None else "not-run",
+        "proof",
+        t.required_assurance,
+        ["T-CEDAR", "T-SOLVER", f"T-KETO-OPL.{t.id}", f"T-KETO-DEPTH.{t.id}", f"T-KETO-SNAPSHOT.{t.id}"],
+        [{"method": "symcc", "engine": ENGINE, "queries": sum(len(a) for a in kt.encoding.actions.values())}],
+        target=t.id,
+        statement="For every principal, object and action: the Cedar model of the generated OPL and tuples, "
+        "with the materialisation assumptions, allows => the source allows.",
+    )
+    b.add_assumption(
+        f"T-KETO-OPL.{t.id}",
+        "platform-model",
+        "Keto evaluates the generated OPL (includes, one-hop traverse, &&, ||, !) as the Cedar model does",
+        "partially-validated",
+        target=t.id,
+        method="authztools keto diff: a live Keto answers every snapshot request as Cedar does (CI)",
+    )
+    b.add_assumption(
+        f"T-KETO-DEPTH.{t.id}",
+        "platform-model",
+        f"max_read_depth {kt.max_read_depth} covers the longest access path "
+        f"(needs {kt.required_read_depth}); relations read under `!` are flattened to direct tuples",
+        "validated",
+        target=t.id,
+        method="computed from this snapshot; translation refuses when depth safety fails",
+    )
+    b.add_assumption(
+        f"T-KETO-SNAPSHOT.{t.id}",
+        "data-binding",
+        "Tuples and materialised attribute relations match the current relationships and attributes, "
+        "and only authztools writes tuples (ADR-0002 decision 3). A stale materialised forbid fails open",
+        "unvalidated",
+        target=t.id,
+    )
+    for f in keto_check_config(t.config.read_text(), kt.required_read_depth):
+        accepted = f.code in t.accept
+        b.add_finding(
+            f"keto/{f.code}",
+            "note" if accepted else "error",
+            f.message + (" (accepted: a network control restricts the write API)" if accepted else ""),
+            target=t.id,
+        )
+    untrans = [
+        {
+            "rule": f.rule,
+            "reasons": [_KETO_REASONS.get(f.reason, "platform-limit")],
+            "handling": "folded-fail-closed",
+            "detail": f"`{f.leaf}`: {f.reason}; replaced with {str(f.replaced_with).lower()}",
+            "acknowledged": _ack(cfg, f.rule),
+        }
+        for f in kt.foldings
+    ]
+    b.targets[t.id] = {
+        "id": t.id,
+        "kind": "ory-keto",
+        "plan": plans,
+        "soundness": pid,
+        "untranslatable": untrans,
+        "drift": {"status": "not-checked"},
+    }
+    folded = {f.rule for f in kt.foldings}
+    translated = {r for ids in kt.sources.values() for r in ids}
+    for rule in rules:
+        if rule.id in translated:
+            rel = "folded-fail-closed" if rule.id in folded else "exact"
+            b.link(rule.id, t.id, rel, [f"plans/{t.id}/namespaces.keto.ts"])
+        else:
+            b.link(rule.id, t.id, "not-applicable", [])
 
 
 def _lakeformation(

@@ -13,6 +13,7 @@ from typing import Any
 
 from authztools import __version__
 from authztools.toolchain import CORE, Toolchain, ToolchainError, ToolNotFoundError
+from authztools.translate.keto.safety import ACCEPTABLE
 
 EXIT_UNSOUND = 1
 EXIT_REFUSED = 2
@@ -106,7 +107,29 @@ def _keto_drift(args: argparse.Namespace) -> int:
     return 0 if r.passed else EXIT_UNSOUND
 
 
-ACCEPTABLE = {"KETO-WRITE-EXPOSED"}  # only with a network control the tool cannot see
+def _keto_verify_live(args: argparse.Namespace) -> int:
+    from authztools.toolchain import KetoClient  # noqa: PLC0415
+    from authztools.translate.keto import TranslationError, translate  # noqa: PLC0415
+    from authztools.translate.keto.live import verify_live  # noqa: PLC0415
+
+    try:
+        t = translate(Toolchain.discover(), args.schema, args.policies, args.entities, prove=False)
+    except TranslationError as e:
+        print(f"authztools: Keto translation refused: {e}", file=sys.stderr)
+        return EXIT_REFUSED
+    r = verify_live(KetoClient(args.read_url), t, args.entities)
+    print(
+        f"Keto live check: {r.requests} requests; {len(r.wrongly_allowed)} wrongly allowed, "
+        f"{len(r.wrongly_denied)} wrongly denied, {len(r.errors)} errors"
+    )
+    for label, rows in (("WRONGLY ALLOWED", r.wrongly_allowed), ("wrongly denied", r.wrongly_denied)):
+        for u, a, n, o in rows[:10]:
+            print(f"  {label}: {u} {a} {n}:{o}")
+    for u, a, n, o, d in r.errors[:10]:
+        print(f"  ERROR: {u} {a} {n}:{o}: {d}")
+    if args.json:
+        args.json.write_text(json.dumps(r.to_json(), indent=1) + "\n", encoding="utf-8")
+    return 0 if r.passed else EXIT_UNSOUND
 
 
 def _print_findings(findings: list[Any], accepted: set[str]) -> list[Any]:
@@ -476,18 +499,140 @@ def _report(args: argparse.Namespace) -> int:
 def _verify_attestation(args: argparse.Namespace) -> int:
     from authztools.report.attest import Signing, verify  # noqa: PLC0415
 
-    if not args.key and not (args.certificate_identity and args.certificate_oidc_issuer):
+    keyless = (args.certificate_identity, args.certificate_identity_regexp, args.certificate_oidc_issuer,
+               args.certificate_github_workflow_repository, args.certificate_github_workflow_ref)  # fmt: skip
+    one_identity = bool(args.certificate_identity) != bool(args.certificate_identity_regexp)
+    if args.key and any(keyless):
+        print("authztools: --key cannot be combined with --certificate-* checks", file=sys.stderr)
+        return EXIT_REFUSED
+    if not args.key and not (one_identity and args.certificate_oidc_issuer):
         print(
-            "authztools: give --key, or --certificate-identity and --certificate-oidc-issuer", file=sys.stderr
+            "authztools: give --key, or --certificate-oidc-issuer with exactly one of "
+            "--certificate-identity and --certificate-identity-regexp",
+            file=sys.stderr,
         )
         return EXIT_REFUSED
-    signing = Signing(args.key, args.certificate_identity, args.certificate_oidc_issuer)
-    problems = verify(Toolchain.discover(["cosign"]), args.bundle, signing)
+    signing = Signing(
+        args.key, args.certificate_identity, args.certificate_oidc_issuer, args.certificate_identity_regexp,
+        args.certificate_github_workflow_repository, args.certificate_github_workflow_ref,
+    )  # fmt: skip
+    problems = verify(Toolchain.discover(["cosign"]), args.bundle, signing, args.subject)
     for p in problems:
         print(f"  FAIL {p}")
     print("attestation verified: signature, every subject digest, and the predicate" if not problems
           else f"attestation NOT verified ({len(problems)} problem(s))")  # fmt: skip
     return EXIT_UNSOUND if problems else 0
+
+
+def _diff(args: argparse.Namespace) -> int:
+    from authztools.report.diff import DiffError, diff, load_report, render_markdown  # noqa: PLC0415
+
+    try:
+        d = diff(load_report(args.base), load_report(args.head))
+    except DiffError as e:
+        print(f"authztools: {e}", file=sys.stderr)
+        return EXIT_REFUSED
+    md = render_markdown(d, max_rows=args.max_rows)
+    if args.json:
+        args.json.write_text(json.dumps(d, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    if args.markdown:
+        args.markdown.write_text(md, encoding="utf-8")
+    print(md, end="")
+    return 0
+
+
+def _config(args: argparse.Namespace) -> int:
+    """The validated paths of an authztools.yaml (for CI workflows), as JSON."""
+    from authztools.report.run import ReportError, load_config  # noqa: PLC0415
+
+    try:
+        cfg = load_config(args.config)
+    except (ReportError, OSError, ValueError) as e:
+        print(f"authztools: {e}", file=sys.stderr)
+        return EXIT_REFUSED
+    out: dict[str, Any] = {
+        "schema": str(cfg.schema),
+        "policies": str(cfg.policies),
+        "entities": str(cfg.entities),
+        "invariants": str(cfg.invariants),
+        "targets": [
+            {
+                "id": t.id,
+                "kind": t.kind,
+                "config": str(t.config),
+                "account_state": None if t.account_state is None else str(t.account_state),
+                "accept": list(t.accept),
+            }
+            for t in cfg.targets
+        ],
+    }
+    if args.kind is not None and args.target is None:
+        print("authztools: --kind needs --target", file=sys.stderr)
+        return EXIT_REFUSED
+    if args.target is not None:
+        match = [t for t in out["targets"] if t["id"] == args.target]
+        if not match:
+            print(f"authztools: no target {args.target!r} in {args.config}", file=sys.stderr)
+            return EXIT_REFUSED
+        if args.kind is not None and match[0]["kind"] != args.kind:
+            print(
+                f"authztools: target {args.target} is kind {match[0]['kind']}, not {args.kind}",
+                file=sys.stderr,
+            )
+            return EXIT_REFUSED
+        out["target"] = match[0]
+    print(json.dumps(out, indent=1))
+    return 0
+
+
+def _google_client(args: argparse.Namespace) -> Any:
+    from authztools.translate.google.live import GoogleClient, http_transport, token_from_env  # noqa: PLC0415
+
+    return GoogleClient(http_transport(token_from_env(args.access_token_env)))
+
+
+def _google_preflight(args: argparse.Namespace) -> int:
+    from authztools.translate.google.live import GoogleApiError, preflight  # noqa: PLC0415
+    from authztools.translate.google.translator import GoogleError, load_config  # noqa: PLC0415
+
+    try:
+        findings = preflight(_google_client(args), load_config(args.config.read_text()))
+    except (GoogleApiError, GoogleError, KeyError) as e:
+        print(f"authztools: google preflight could not run: {e}", file=sys.stderr)
+        return EXIT_REFUSED
+    print(f"preflight: {len(findings)} findings")
+    for f in findings:
+        print(f"  ERROR {f.code}: {f.message}")
+    return EXIT_REFUSED if findings else 0
+
+
+def _google_drift(args: argparse.Namespace) -> int:
+    from authztools.translate.google.live import GoogleApiError, drift  # noqa: PLC0415
+    from authztools.translate.google.translator import GoogleError, translate  # noqa: PLC0415
+
+    try:
+        plan = translate(
+            Toolchain.discover(),
+            args.schema,
+            args.policies,
+            args.entities,
+            args.config.read_text(),
+            check=False,
+        )
+        r = drift(_google_client(args), plan)
+    except (GoogleApiError, GoogleError, KeyError) as e:
+        print(f"authztools: google drift could not run: {e}", file=sys.stderr)
+        return EXIT_REFUSED
+    failing = [i for i in r.items if i.fails_open]
+    print(f"Google drift: {len(r.items)} differences, {len(failing)} fail open")
+    for i in r.items[:50]:
+        tag = "FAIL-OPEN" if i.fails_open else "drift"
+        print(f"  {tag} {i.kind}: {json.dumps(i.detail, sort_keys=True)[:300]}")
+    for n in r.not_checked:
+        print(f"  not checked: {n}")
+    if args.json:
+        args.json.write_text(json.dumps(r.to_json(), indent=1) + "\n")
+    return 0 if r.passed else EXIT_UNSOUND
 
 
 def _add_source_args(p: argparse.ArgumentParser) -> None:
@@ -622,6 +767,45 @@ def _add_report_parsers(sub: Any) -> None:
         "--signing-key", help="release: cosign key file or KMS URI (default: signing.key, else keyless)"
     )
     rp.set_defaults(func=_report)
+    gg = sub.add_parser("google", help="read-only checks against Google Cloud (Agent Gateway target)")
+    ggs = gg.add_subparsers(dest="google_command", required=True)
+    tok = {
+        "default": "GOOGLE_OAUTH_ACCESS_TOKEN",
+        "help": "environment variable holding an OAuth access token",
+    }
+    gp = ggs.add_parser(
+        "preflight", help="before apply: access policy bindings allowed, binding limit not reached"
+    )
+    gp.add_argument(
+        "--config", type=Path, required=True, help="google.yaml (parent must be projects/<number>)"
+    )
+    gp.add_argument("--access-token-env", **tok)
+    gp.set_defaults(func=_google_preflight)
+    gd = ggs.add_parser(
+        "drift", help="compare deployed access policies, bindings and egressor grants with the plan"
+    )
+    _add_source_args(gd)
+    gd.add_argument("--config", type=Path, required=True, help="google.yaml")
+    gd.add_argument("--access-token-env", **tok)
+    gd.add_argument("--json", type=Path, help="write the drift as JSON")
+    gd.set_defaults(func=_google_drift)
+
+    cf = sub.add_parser("config", help="print the validated paths of an authztools.yaml as JSON (for CI)")
+    cf.add_argument("--config", type=Path, required=True, help="authztools.yaml")
+    cf.add_argument("--target", help="also print this target as `target`; exit 2 if it does not exist")
+    cf.add_argument(
+        "--kind", choices=["agentcore", "google", "keto", "lakeformation"], help="require this kind"
+    )
+    cf.set_defaults(func=_config)
+
+    df = sub.add_parser("diff", help="access diff between two report bundles: grants gained and lost (G6)")
+    df.add_argument("--base", type=Path, required=True, help="bundle (or report.json) before the change")
+    df.add_argument("--head", type=Path, required=True, help="bundle (or report.json) after the change")
+    df.add_argument("--json", type=Path, help="write the diff as JSON (access-diff schema)")
+    df.add_argument("--markdown", type=Path, help="also write the Markdown to this file")
+    df.add_argument("--max-rows", type=int, default=200, help="rows per Markdown table (JSON is complete)")
+    df.set_defaults(func=_diff)
+
     at = sub.add_parser("attestation", help="the signed attestation of an audit report bundle")
     ats = at.add_subparsers(dest="attestation_command", required=True)
     av = ats.add_parser("verify", help="check report.intoto.jsonl: signature, subject digests, predicate")
@@ -629,6 +813,26 @@ def _add_report_parsers(sub: Any) -> None:
     av.add_argument("--key", help="public key file or KMS URI (key-signed reports)")
     av.add_argument("--certificate-identity", help="expected signer identity (keyless reports)")
     av.add_argument("--certificate-oidc-issuer", help="expected OIDC issuer (keyless reports)")
+    av.add_argument(
+        "--certificate-identity-regexp",
+        help="expected signer identity as an RE2 regexp (instead of --certificate-identity)",
+    )
+    av.add_argument(
+        "--certificate-github-workflow-repository",
+        help="expected caller repository, owner/name (reports signed by a reusable workflow)",
+    )
+    av.add_argument(
+        "--certificate-github-workflow-ref",
+        help="expected caller ref, e.g. refs/heads/main (reports signed by a reusable workflow)",
+    )
+    av.add_argument(
+        "--subject",
+        type=Path,
+        action="append",
+        default=[],
+        metavar="PATH",
+        help="a file that must be an attested subject (relative to the bundle; repeatable)",
+    )
     av.set_defaults(func=_verify_attestation)
 
 
@@ -687,6 +891,14 @@ def _add_keto_parsers(sub: Any) -> None:
     kr.add_argument("--read-url", required=True, help="Keto read API, e.g. http://keto:4466")
     kr.add_argument("--json", type=Path, help="write the full result as JSON")
     kr.set_defaults(func=_keto_drift)
+    kv = kgs.add_parser(
+        "verify-live",
+        help="ask a running Keto every snapshot request; its answers must match the attested OPL and tuples",
+    )
+    _add_source_args(kv)
+    kv.add_argument("--read-url", required=True, help="Keto read API, e.g. http://keto:4466")
+    kv.add_argument("--json", type=Path, help="write the result as JSON")
+    kv.set_defaults(func=_keto_verify_live)
     acc_help = "accept a finding that a control outside the tool mitigates (only KETO-WRITE-EXPOSED)"
     kc = kgs.add_parser("check-config", help="check a deployed keto.yml: strict mode, read depth, write API")
     _add_source_args(kc)

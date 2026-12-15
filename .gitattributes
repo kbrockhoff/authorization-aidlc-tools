@@ -1,0 +1,2 @@
+# Signed fixtures: their bytes are attested (sha256 / cosign), so never convert line endings.
+tests/fixtures/cosign/** -text

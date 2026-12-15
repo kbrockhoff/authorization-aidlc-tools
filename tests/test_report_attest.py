@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -247,3 +248,115 @@ def test_release_refuses_before_running_without_a_way_to_sign(
         monkeypatch.delenv(v, raising=False)
     with pytest.raises(ReportError, match="keyless signing needs"):
         generate(Toolchain({}), load_config(R / "authztools.yaml"), tmp_path, profile="release")
+
+
+# ------------------------------------------------------- reusable-workflow identity (authztools-1bp.3)
+
+KEYLESS = REPO / "tests" / "fixtures" / "cosign" / "keyless"  # signed by ci.yml's attest job on main
+GH_ISSUER = "https://token.actions.githubusercontent.com"
+GH_REPO = "kbrockhoff/authorization-aidlc-tools"
+CI_IDENTITY = f"https://github.com/{GH_REPO}/.github/workflows/ci.yml@refs/heads/main"
+
+
+def _argv(**kw: Any) -> list[str]:
+    from authztools.toolchain.cosign import CosignCli  # noqa: PLC0415
+
+    seen: list[list[str]] = []
+
+    def runner(argv: Sequence[str], *, timeout: float | None) -> Completed:
+        del timeout
+        seen.append(list(argv))
+        return c("", "Verified OK\n")
+
+    CosignCli(Path("cosign"), runner, 1.0).verify_blob_attestation(Path("b"), Path("a"), "t", **kw)
+    return seen[0]
+
+
+def test_keyless_argv_pins_identity_and_caller() -> None:
+    argv = _argv(
+        certificate_identity_regexp=r"^https://github\.com/o/r/\.github/workflows/authz-check\.yml@refs/tags/v.*$",
+        certificate_oidc_issuer=GH_ISSUER,
+        github_workflow_repository="me/policy",
+        github_workflow_ref="refs/heads/main",
+    )
+    assert "--certificate-identity" not in argv
+    i = argv.index("--certificate-identity-regexp")
+    assert argv[i + 1].startswith("^https://github")
+    assert argv[argv.index("--certificate-github-workflow-repository") + 1] == "me/policy"
+    assert argv[argv.index("--certificate-github-workflow-ref") + 1] == "refs/heads/main"
+    assert "--insecure-ignore-tlog" not in argv
+
+
+@pytest.mark.parametrize(
+    "kw",
+    [
+        {"certificate_oidc_issuer": GH_ISSUER},  # no identity
+        {
+            "certificate_identity": "a",
+            "certificate_identity_regexp": "b",
+            "certificate_oidc_issuer": GH_ISSUER,
+        },
+        {"certificate_identity": "a"},  # no issuer
+        {"key": "k.pub", "github_workflow_repository": "me/policy"},  # certificate checks with a key
+        {"key": "k.pub", "certificate_oidc_issuer": GH_ISSUER},  # an issuer constraint with a key
+    ],
+)
+def test_ambiguous_or_incomplete_verification_is_refused(kw: dict[str, Any]) -> None:
+    with pytest.raises(ValueError):
+        _argv(**kw)
+
+
+def test_cli_refuses_mixed_or_incomplete_flags(tmp_path: Path) -> None:
+    b = ["attestation", "verify", "--bundle", str(tmp_path)]
+    assert main([*b, "--key", "k.pub", "--certificate-github-workflow-repository", "me/policy"]) == 2
+    assert main([*b, "--certificate-identity", "x"]) == 2
+    assert main([*b, "--certificate-identity", "x", "--certificate-identity-regexp", "y",
+                 "--certificate-oidc-issuer", GH_ISSUER]) == 2  # fmt: skip
+
+
+def _passing_tc() -> Toolchain:
+    """A toolchain whose cosign accepts every signature, so only the subject checks decide."""
+    from authztools.toolchain.results import ToolInfo  # noqa: PLC0415
+
+    def runner(argv: Sequence[str], *, timeout: float | None) -> Completed:
+        del argv, timeout
+        return c("", "Verified OK\n")
+
+    return Toolchain({"cosign": ToolInfo("cosign", "3.1.6", "cosign", "0" * 64)}, runner=runner)
+
+
+def test_required_subjects(tmp_path: Path) -> None:
+    import shutil  # noqa: PLC0415
+
+    b = tmp_path / "bundle"
+    shutil.copytree(KEYLESS, b)
+    tc, s = _passing_tc(), Signing(key="k.pub")
+    lf = Path("plans/aws-lf/terraform/main.tf.json")
+    assert verify(tc, b, s, [lf, b / "plans/gcp-agent-gateway/uap-plan.json"]) == []
+    assert verify(tc, b, s, [Path("plans/aws-agentcore/summary.json")]) == [
+        "plans/aws-agentcore/summary.json: not an attested subject"
+    ]
+    assert "outside the bundle" in verify(tc, b, s, [tmp_path / "elsewhere.json"])[0]
+    assert "outside the bundle" in verify(tc, b, s, [Path("../bundle/../x.json")])[0]
+    (b / lf).write_text((b / lf).read_text() + " ")
+    assert verify(tc, b, s, [lf]) == [f"{lf.as_posix()}: sha256 differs from the attestation"]
+
+
+@pytest.mark.toolchain
+def test_keyless_ci_bundle_verifies_with_caller_repository_and_ref(cosign_toolchain: Toolchain) -> None:
+    ok = Signing(
+        identity=CI_IDENTITY, issuer=GH_ISSUER, github_repository=GH_REPO, github_ref="refs/heads/main"
+    )
+    assert verify(cosign_toolchain, KEYLESS, ok, [Path("plans/aws-lf/lf-plan.json")]) == []
+    rx = Signing(
+        identity_regexp=rf"^https://github\.com/{GH_REPO}/\.github/workflows/ci\.yml@refs/heads/.+$",
+        issuer=GH_ISSUER,
+        github_repository=GH_REPO,
+    )
+    assert verify(cosign_toolchain, KEYLESS, rx) == []
+    for wrong in (
+        Signing(identity=CI_IDENTITY, issuer=GH_ISSUER, github_repository="someone/else"),
+        Signing(identity=CI_IDENTITY, issuer=GH_ISSUER, github_ref="refs/heads/feature"),
+    ):
+        problems = verify(cosign_toolchain, KEYLESS, wrong)
+        assert len(problems) == 1 and problems[0].startswith("signature:"), problems

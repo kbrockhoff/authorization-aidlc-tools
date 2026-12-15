@@ -1,0 +1,53 @@
+name: authztools drift issue
+description: >-
+  Keep one open issue labelled authz-drift per target (the caller serializes runs per target
+  with `concurrency`): create or update it
+  while drift is found, close it when the target is clean again.
+
+inputs:
+  target:
+    description: target id
+    required: true
+  drift:
+    description: '"true" when drift was found'
+    required: true
+  body-file:
+    description: Markdown file describing the drift (used when drift is "true")
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Open, update or close the drift issue
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        TARGET: ${{ inputs.target }}
+        DRIFT: ${{ inputs.drift }}
+        BODY_FILE: ${{ inputs.body-file }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      run: |
+        set -euo pipefail
+        title="authz drift: $TARGET"
+        gh label create authz-drift --color B60205 --description "authztools: deployed state differs from the policy" \
+          --repo "$GITHUB_REPOSITORY" 2>/dev/null || true
+        # every open authz-drift issue; the title is compared as data, not as jq source
+        num="$(gh issue list --repo "$GITHUB_REPOSITORY" --label authz-drift --state open --limit 1000 \
+          --json number,title | jq -r --arg t "$title" '[.[] | select(.title == $t)][0].number // empty')"
+        if [ "$DRIFT" = "true" ]; then
+          details=""
+          if [ -n "$BODY_FILE" ]; then
+            details="$(head -c 60000 "$BODY_FILE")"  # an unreadable file stops here (set -e)
+          fi
+          body="$(printf 'Drift found by [this run](%s).\n\n%s' "$RUN_URL" "$details")"
+          if [ -n "$num" ]; then
+            gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "$body" >/dev/null
+            echo "updated issue #$num"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --label authz-drift --body "$body"
+          fi
+        elif [ -n "$num" ]; then
+          gh issue close "$num" --repo "$GITHUB_REPOSITORY" --comment "No drift as of [this run]($RUN_URL)." >/dev/null
+          echo "closed issue #$num"
+        fi

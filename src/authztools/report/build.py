@@ -387,11 +387,16 @@ def effective_access(
     for p in sorted({q[0] for q in requests}):
         rows: list[dict[str, Any]] = []
         for (r, rtype), acts in sorted(grants.get(p, {}).items()):
+            # per action, so a target that enforces one action is not credited with the others
+            for x in acts:
+                x["enforced_on"] = sorted(enforced_on(p, r, rtype, [x["action"]]))
+            per: list[set[str]] = [set(cast("list[str]", x["enforced_on"])) for x in acts]
+            every: set[str] = per[0].intersection(*per[1:]) if per else set()
             row: dict[str, Any] = {
                 "resource": r,
                 "resource_type": rtype,
                 "actions": acts,
-                "enforced_on": sorted(enforced_on(p, r, rtype, [x["action"] for x in acts])),
+                "enforced_on": sorted(every),
             }
             rows.append(row)
         principals.append({"principal": p, "grants": rows})

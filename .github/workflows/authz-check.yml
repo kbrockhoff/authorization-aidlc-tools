@@ -1,0 +1,111 @@
+name: authz-check
+
+# Shared verification for a policy repository (docs/design/shared-workflows.md
+# §4.2; authztools-1bp.2): lint, prove, translate and write the audit report
+# bundle. On a push to the default branch the bundle is signed keyless with
+# this workflow's OIDC identity and verified against it, pinned to the
+# caller's repository and ref. Every target workflow calls this first; a
+# repository with nothing deployed yet can call it on its own.
+#
+# Permissions come from the caller (a reusable workflow can only keep or reduce
+# them, so it requests none): contents: read; id-token: write to sign on the
+# default branch (not needed with sign: false); security-events: write when
+# `sarif` is true.
+#
+# Exit codes are kept: any non-zero `authztools` exit fails the job, after
+# the bundle, SARIF and summary are uploaded.
+
+on:
+  workflow_call:
+    inputs:
+      config:
+        description: authztools.yaml of the policy repository
+        type: string
+        default: authztools.yaml
+      dogwood-policies:
+        description: Dogwood temporal rules (.dw) to lint first, for located annotations (optional)
+        type: string
+        default: ""
+      artifact-name:
+        description: name of the uploaded bundle artifact (unique per run when called more than once)
+        type: string
+        default: authz-bundle
+      sarif:
+        description: upload findings.sarif to code scanning (needs security-events write)
+        type: boolean
+        default: true
+      sign:
+        description: >-
+          sign the bundle on a push to the default branch (keyless, logged in
+          the public Rekor log; or with signing.key from the config)
+        type: boolean
+        default: true
+      verify-key:
+        description: >-
+          public key (file or KMS URI) when the config signs with signing.key;
+          empty: the bundle is signed and verified keyless
+        type: string
+        default: ""
+      authztools-version:
+        description: authztools release to install (its CLI, toolchain pins and installer)
+        type: string
+        default: "0.0.0" # x-release-please-version
+      authztools-ref:
+        description: install authztools from this git ref instead of the release (testing only)
+        type: string
+        default: ""
+    outputs:
+      verdict:
+        description: report verdict, pass or fail
+        value: ${{ jobs.check.outputs.verdict }}
+      report-sha256:
+        description: sha256 of report.json in the bundle
+        value: ${{ jobs.check.outputs.report-sha256 }}
+      signed:
+        description: '"true" when the bundle carries a verified attestation'
+        value: ${{ jobs.check.outputs.signed }}
+      artifact-name:
+        description: name of the uploaded bundle artifact
+        value: ${{ inputs.artifact-name }}
+
+defaults:
+  run:
+    shell: bash # -eo pipefail
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      verdict: ${{ steps.report.outputs.verdict }}
+      report-sha256: ${{ steps.report.outputs.report-sha256 }}
+      signed: ${{ steps.report.outputs.signed }}
+    steps:
+      # The policy repository first: checkout cleans its path, so authztools goes in after.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check out authztools
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: kbrockhoff/authorization-aidlc-tools
+          ref: ${{ inputs.authztools-ref != '' && inputs.authztools-ref || format('v{0}', inputs.authztools-version) }}
+          path: .authztools
+          persist-credentials: false
+
+      - name: Set up authztools
+        uses: ./.authztools/.github/actions/setup-authztools
+        with:
+          source: .authztools
+
+      - name: Report, sign, verify, publish
+        id: report
+        uses: ./.authztools/.github/actions/authz-report
+        with:
+          config: ${{ inputs.config }}
+          dogwood-policies: ${{ inputs.dogwood-policies }}
+          artifact-name: ${{ inputs.artifact-name }}
+          sarif: ${{ inputs.sarif }}
+          sign: ${{ inputs.sign }}
+          verify-key: ${{ inputs.verify-key }}

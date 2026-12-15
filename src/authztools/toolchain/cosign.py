@@ -166,16 +166,41 @@ class CosignCli:
         key: str | None = None,
         certificate_identity: str | None = None,
         certificate_oidc_issuer: str | None = None,
+        certificate_identity_regexp: str | None = None,
+        github_workflow_repository: str | None = None,
+        github_workflow_ref: str | None = None,
         ignore_tlog: bool = False,
     ) -> VerifyResult:
+        """Keyless: the certificate's identity (exact or a regexp) and issuer must match.
+        A reusable workflow's certificate names the *called* workflow as its identity and
+        the caller in the GitHub extensions, so `github_workflow_repository` and
+        `github_workflow_ref` pin the caller's repository and ref."""
         args = ["verify-blob-attestation", "--bundle", str(bundle), "--type", predicate_type]
         if key is not None:
+            if (
+                certificate_identity
+                or certificate_identity_regexp
+                or certificate_oidc_issuer
+                or github_workflow_repository
+                or github_workflow_ref
+            ):
+                raise ValueError("certificate checks apply to keyless verification, not to --key")
             args += ["--key", key]
         else:
-            if not certificate_identity or not certificate_oidc_issuer:
-                raise ValueError("keyless verification needs the expected certificate identity and issuer")
-            args += ["--certificate-identity", certificate_identity, "--certificate-oidc-issuer",
-                     certificate_oidc_issuer]  # fmt: skip
+            if bool(certificate_identity) == bool(certificate_identity_regexp) or not certificate_oidc_issuer:
+                raise ValueError(
+                    "keyless verification needs the OIDC issuer and exactly one of the certificate "
+                    "identity or identity regexp"
+                )
+            if certificate_identity:
+                args += ["--certificate-identity", certificate_identity]
+            else:
+                args += ["--certificate-identity-regexp", str(certificate_identity_regexp)]
+            args += ["--certificate-oidc-issuer", certificate_oidc_issuer]
+            if github_workflow_repository:
+                args += ["--certificate-github-workflow-repository", github_workflow_repository]
+            if github_workflow_ref:
+                args += ["--certificate-github-workflow-ref", github_workflow_ref]
         if ignore_tlog:
             args.append("--insecure-ignore-tlog")
         return parse_verify(self._call(*args, str(blob)))

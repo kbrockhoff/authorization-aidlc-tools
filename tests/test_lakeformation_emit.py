@@ -10,11 +10,12 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
@@ -241,6 +242,89 @@ esac
 """  # noqa: E501
 
 
+def _closure(edges: dict[str, set[str]], node: str) -> set[str]:
+    seen: set[str] = set()
+    todo = [node]
+    while todo:
+        for d in edges.get(todo.pop(), set()) - seen:
+            seen.add(d)
+            todo.append(d)
+    return seen
+
+
+def _assert_restrictive_first(
+    edges: dict[str, set[str]], kinds: dict[str, str], filter_of: dict[str, str]
+) -> None:
+    """Every grant comes after the settings, every LF-Tag and every assignment; a filter grant also
+    after its filter. Tags come after the settings (authztools-1bp.8)."""
+    of = {k: {n for n, t in kinds.items() if t == k} for k in ("settings", "tag", "assoc", "grant")}
+    assert all(of.values()), of
+    for t in of["tag"]:
+        assert of["settings"] <= _closure(edges, t), t
+    for g in of["grant"]:
+        missing = (of["settings"] | of["tag"] | of["assoc"]) - _closure(edges, g)
+        assert not missing, (g, sorted(missing))
+        if g in filter_of:
+            assert filter_of[g] in _closure(edges, g), g
+
+
+def _tf_graph(tf: dict[str, Any]) -> tuple[dict[str, set[str]], dict[str, str], dict[str, str]]:
+    kind = {
+        "aws_lakeformation_data_lake_settings": "settings",
+        "aws_lakeformation_lf_tag": "tag",
+        "aws_lakeformation_resource_lf_tags": "assoc",
+        "aws_lakeformation_permissions": "grant",
+    }
+    res = cast("dict[str, dict[str, dict[str, Any]]]", tf["resource"])
+    kinds = {f"{t}.{n}": kind.get(t, t) for t, rs in res.items() for n in rs}
+    edges = {
+        f"{t}.{n}": {str(d) for d in body.get("depends_on", [])}
+        for t, rs in res.items()
+        for n, body in rs.items()
+    }
+    filter_of = {
+        f"aws_lakeformation_permissions.{n}": "aws_lakeformation_data_cells_filter."
+        + next(f for f, fb in tf["resource"]["aws_lakeformation_data_cells_filter"].items()
+               if fb["table_data"][0]["name"] == body["data_cells_filter"][0]["name"])
+        for n, body in tf["resource"]["aws_lakeformation_permissions"].items()
+        if "data_cells_filter" in body
+    }  # fmt: skip
+    return edges, kinds, filter_of
+
+
+@pytest.mark.toolchain
+def test_restrictive_first_ordering(plan: LakeFormationPlan) -> None:
+    tf = terraform(plan)
+    edges, kinds, filter_of = _tf_graph(tf)
+    assert filter_of, "the reference plan has filter grants"
+    _assert_restrictive_first(edges, kinds, filter_of)
+    assert not any("lifecycle" in b and "create_before_destroy" in b["lifecycle"]
+                   for rs in tf["resource"].values() for b in rs.values())  # fmt: skip
+    cfn = cloudformation(plan)["Resources"]
+    kind = {
+        "AWS::LakeFormation::DataLakeSettings": "settings",
+        "AWS::LakeFormation::Tag": "tag",
+        "AWS::LakeFormation::TagAssociation": "assoc",
+        "AWS::LakeFormation::PrincipalPermissions": "grant",
+    }
+    ckinds = {n: kind.get(str(r["Type"]), str(r["Type"])) for n, r in cfn.items()}
+    cedges = {n: {str(d) for d in r.get("DependsOn", [])} for n, r in cfn.items()}
+    by_ref = {
+        json.dumps(
+            {k: r["Properties"][k] for k in ("TableCatalogId", "DatabaseName", "TableName", "Name")}
+        ): n
+        for n, r in cfn.items()
+        if r["Type"] == "AWS::LakeFormation::DataCellsFilter"
+    }
+    cfilter = {
+        n: by_ref[json.dumps(r["Properties"]["Resource"]["DataCellsFilter"])]
+        for n, r in cfn.items()
+        if "DataCellsFilter" in r["Properties"].get("Resource", {})
+    }
+    assert cfilter
+    _assert_restrictive_first(cedges, ckinds, cfilter)
+
+
 @pytest.mark.toolchain
 @pytest.mark.parametrize(("mode", "code"), [("ok", 0), ("absent", 0), ("stuck", 1)])
 def test_revoke_script(plan: LakeFormationPlan, tmp_path: Path, mode: str, code: int) -> None:
@@ -357,3 +441,29 @@ def test_terraform_validate(plan: LakeFormationPlan, tmp_path: Path) -> None:
         [exe, f"-chdir={tmp_path}", "validate", "-no-color"], capture_output=True, text=True, check=False
     )
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+@pytest.mark.iac
+@pytest.mark.toolchain
+def test_terraform_graph_orders_restrictive_first(plan: LakeFormationPlan, tmp_path: Path) -> None:
+    """Terraform's own dependency graph, not only the emitted depends_on, puts the settings,
+    every tag and every assignment before each grant (authztools-1bp.8)."""
+    exe = _need("terraform")
+    tf = terraform(plan)
+    (tmp_path / "main.tf.json").write_text(json.dumps(tf))
+    init = subprocess.run(
+        [exe, f"-chdir={tmp_path}", "init", "-backend=false", "-input=false", "-no-color"],
+        capture_output=True, text=True, check=False,
+    )  # fmt: skip
+    if init.returncode != 0:
+        if os.environ.get("AUTHZTOOLS_REQUIRE_IAC") == "1":
+            pytest.fail(f"terraform init failed: {init.stdout}{init.stderr}")
+        pytest.skip("terraform init failed (no network or provider cache)")
+    g = subprocess.run([exe, f"-chdir={tmp_path}", "graph"], capture_output=True, text=True, check=False)
+    assert g.returncode == 0, g.stderr
+    edges: dict[str, set[str]] = {}
+    for a, b in re.findall(r'^\s*"([^"]+)" -> "([^"]+)"', g.stdout, flags=re.M):
+        edges.setdefault(a, set()).add(b)
+    assert edges, g.stdout[:400]
+    _, kinds, filter_of = _tf_graph(tf)
+    _assert_restrictive_first(edges, kinds, filter_of)
