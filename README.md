@@ -776,8 +776,18 @@ token with contents and pull-requests read/write, so the release PR runs
 CI), a `pypi` environment, and a PyPI trusted publisher for this
 repository, workflow `release.yml` and environment `pypi`.
 
-The version lives only in `pyproject.toml`; `authztools --version` reads
-it from the installed package metadata.
+The version lives in `pyproject.toml`; `authztools --version` reads it
+from the installed package metadata. Each shared workflow
+(`.github/workflows/authz-*.yml`) installs the CLI and toolchain of its own
+release. To keep them in step:
+
+- its `authztools-version` input has the release as its default, marked
+  `# x-release-please-version`;
+- it is listed in `release-please-config.json` `extra-files`, so the
+  release PR bumps the default together with `pyproject.toml`.
+
+`tests/test_release_versions.py` fails when a workflow is missing either
+one, or when its default differs from the package version.
 
 ## Repository layout
 

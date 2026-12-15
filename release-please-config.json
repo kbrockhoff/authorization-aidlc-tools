@@ -18,7 +18,8 @@
   ],
   "packages": {
     ".": {
-      "package-name": "authztools"
+      "package-name": "authztools",
+      "extra-files": []
     }
   }
 }
