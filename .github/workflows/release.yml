@@ -7,9 +7,10 @@ name: Release
 #
 # Setup (once):
 # - Secret RELEASE_PLEASE_TOKEN: a fine-grained PAT (or GitHub App token)
-#   with contents and pull-requests read/write on this repository. A PAT is
+#   with contents, pull-requests and workflows read/write on this repository
+#   (workflows: the release PR bumps .github/workflows/authz-*.yml). A PAT is
 #   used so the release PR triggers the CI workflow; GITHUB_TOKEN would not.
-# - PyPI trusted publisher for project `authztools`: owner kbrockhoff,
+# - PyPI trusted publisher for project `authz-aidlc-tools`: owner kbrockhoff,
 #   repository authorization-aidlc-tools, workflow release.yml,
 #   environment pypi. No PyPI token is stored.
 
@@ -64,8 +65,8 @@ jobs:
           VERSION: ${{ needs.release-please.outputs.version }}
         run: |
           ls dist
-          test -f "dist/authztools-${VERSION}.tar.gz"
-          test -f "dist/authztools-${VERSION}-py3-none-any.whl"
+          test -f "dist/authz_aidlc_tools-${VERSION}.tar.gz"
+          test -f "dist/authz_aidlc_tools-${VERSION}-py3-none-any.whl"
 
       - name: Check metadata
         run: uvx twine check --strict dist/*
@@ -74,7 +75,7 @@ jobs:
         env:
           VERSION: ${{ needs.release-please.outputs.version }}
         run: |
-          out="$(uv run --isolated --no-project --with "dist/authztools-${VERSION}-py3-none-any.whl" authztools --version)"
+          out="$(uv run --isolated --no-project --with "dist/authz_aidlc_tools-${VERSION}-py3-none-any.whl" authztools --version)"
           echo "$out"
           test "$out" = "authztools ${VERSION}"
 
@@ -178,7 +179,7 @@ jobs:
     runs-on: ubuntu-24.04
     environment:
       name: pypi
-      url: https://pypi.org/project/authztools/${{ needs.release-please.outputs.version }}/
+      url: https://pypi.org/project/authz-aidlc-tools/${{ needs.release-please.outputs.version }}/
     permissions:
       id-token: write # trusted publishing (OIDC); also signs PEP 740 attestations
     steps:

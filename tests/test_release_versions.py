@@ -87,6 +87,23 @@ def test_repository_workflows_are_versioned_with_the_cli() -> None:
     assert problems(REPO) == []
 
 
+def test_uv_lock_is_bumped_with_the_package() -> None:
+    """The release PR must bump the project's own entry in uv.lock, or `uv sync --locked` fails on it."""
+    project = tomllib.loads((REPO / "pyproject.toml").read_text())["project"]
+    lock = tomllib.loads((REPO / "uv.lock").read_text())
+    entries = [p for p in lock["package"] if p["name"] == project["name"]]
+    assert [p["version"] for p in entries] == [project["version"]]
+    cfg = json.loads((REPO / "release-please-config.json").read_text())
+    pkg = cfg["packages"]["."]
+    assert pkg["package-name"] == project["name"]
+    expected = {
+        "type": "toml",
+        "path": "uv.lock",
+        "jsonpath": f"$.package[?(@.name.value=='{project['name']}')].version",
+    }
+    assert expected in pkg["extra-files"]
+
+
 def _repo(tmp_path: Path, workflow: str | None, extra: list[Any]) -> Path:
     (tmp_path / "pyproject.toml").write_text('[project]\nname = "authztools"\nversion = "1.4.0"\n')
     cfg = {"packages": {".": {"package-name": "authztools", "extra-files": extra}}}

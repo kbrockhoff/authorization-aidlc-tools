@@ -18,10 +18,11 @@
   ],
   "packages": {
     ".": {
-      "package-name": "authztools",
+      "package-name": "authz-aidlc-tools",
       "extra-files": [
         { "type": "generic", "path": ".github/workflows/authz-check.yml" },
-        { "type": "generic", "path": ".github/workflows/authz-keto.yml" }
+        { "type": "generic", "path": ".github/workflows/authz-keto.yml" },
+        { "type": "toml", "path": "uv.lock", "jsonpath": "$.package[?(@.name.value=='authz-aidlc-tools')].version" }
       ]
     }
   }

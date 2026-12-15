@@ -129,7 +129,8 @@ Maintainers set this up once:
 
 - Add the repository secret `RELEASE_PLEASE_TOKEN`, a fine-grained personal
   access token or GitHub App token for this repository with **Contents**,
-  **Pull requests**, and **Issues** read and write. It is required: the
+  **Pull requests**, **Issues** and **Workflows** read and write (Workflows:
+  the release pull request bumps `.github/workflows/authz-*.yml`). It is required: the
   release workflow fails without it. With the default `GITHUB_TOKEN`, CI
   would never run on the release pull request, because GitHub does not start
   workflows for pull requests and commits created with that token.
