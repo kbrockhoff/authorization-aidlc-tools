@@ -559,10 +559,12 @@ Notes:
 - **Snapshot freshness.** Tuples are snapshot-bound. A stale
   materialised forbid fails open, so the snapshot must be refreshed and
   applied whenever relationships or attributes change (user guide §7).
-- **Effective access.** The report's effective-access section does not
-  yet list Keto under "enforced on" (`authztools-1bp.23`). The live
-  `keto diff` in the plan job checks every snapshot request against
-  Cedar instead.
+- **Effective access.** The report lists the Keto target under "enforced
+  on" for each grant Keto would allow (`authztools-1bp.23`). An offline
+  evaluator decides this by running the generated permits over the
+  generated tuples. A test checks it against a running Keto, request by
+  request. The live `keto diff` in the plan job also checks every
+  snapshot request against Cedar.
 
 ## 8. Security considerations
 

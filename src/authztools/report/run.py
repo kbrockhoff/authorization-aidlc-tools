@@ -55,6 +55,7 @@ from authztools.translate.google.translator import GooglePlan, uap_allows
 from authztools.translate.google.translator import translate as translate_google
 from authztools.translate.keto import TranslationError as KetoTranslationError
 from authztools.translate.keto import translate as translate_keto
+from authztools.translate.keto.evaluate import Evaluator as KetoEvaluator
 from authztools.translate.keto.safety import ACCEPTABLE as KETO_ACCEPTABLE
 from authztools.translate.keto.safety import check_config as keto_check_config
 from authztools.translate.keto.translator import KetoTranslation
@@ -252,10 +253,10 @@ def generate(
         _hygiene(tc, b, cfg)
     schema_json = tc.cedar.translate_schema(cfg.schema)
     rules = read_policies(tc.cedar.translate_policy(cfg.policies))
-    ac, gp, lf = _targets(tc, b, cfg, out, rules, schema_json)
+    ac, gp, lf, kt = _targets(tc, b, cfg, out, rules, schema_json)
     if cfg.effective_access:
         b.effective = effective_access(
-            tc, schema_json, cfg.policies, cfg.entities, _enforced_on(cfg, ac, gp, lf), b.base
+            tc, schema_json, cfg.policies, cfg.entities, _enforced_on(cfg, ac, gp, lf, kt), b.base
         )
     else:
         b.effective = {"basis": "not computed (effective_access: false)", "principals": []}
@@ -525,11 +526,12 @@ def _targets(
     out: Path,
     rules: list[Any],
     schema_json: dict[str, Any],
-) -> tuple[AgentCoreTranslation | None, GooglePlan | None, LakeFormationPlan | None]:
+) -> tuple[AgentCoreTranslation | None, GooglePlan | None, LakeFormationPlan | None, KetoTranslation | None]:
     agent_rules: set[str] = set()
     ac: AgentCoreTranslation | None = None
     gp: GooglePlan | None = None
     lf: LakeFormationPlan | None = None
+    kt: KetoTranslation | None = None
     for t in cfg.targets:
         b.add_input(t.config, "platform-model", target=t.id)
         if t.kind == "lakeformation":
@@ -556,16 +558,28 @@ def _targets(
             _google(b, t, gp, cfg, out, rules)
             agent_rules |= {e["rule"] for e in gp.report}
     b.add_source_rules(rules, cfg.policies, agent_rules)
-    return ac, gp, lf
+    return ac, gp, lf, kt
 
 
 def _enforced_on(
-    cfg: ReportConfig, ac: AgentCoreTranslation | None, gp: GooglePlan | None, lf: LakeFormationPlan | None
+    cfg: ReportConfig,
+    ac: AgentCoreTranslation | None,
+    gp: GooglePlan | None,
+    lf: LakeFormationPlan | None,
+    kt: KetoTranslation | None = None,
 ) -> Any:
     """Which targets would allow a principal's granted actions."""
+    keto = KetoEvaluator(kt) if kt is not None else None
 
     def on(principal: str, resource: str, rtype: str, actions: list[str]) -> list[str]:
         out: list[str] = []
+        if keto is not None and kt is not None:
+            ptype, pid = principal.split("::", 1)
+            rid = str(json.loads(resource.split("::", 1)[1]))
+            if ptype == kt.encoding.principal_type and any(
+                keto.allows(str(json.loads(pid)), a, rtype, rid) for a in actions
+            ):
+                out.append(next(t.id for t in cfg.targets if t.kind == "keto"))
         if lf is not None:
             pid, rid = (json.loads(u.split("::", 1)[1]) for u in (principal, resource))
             if any((pid, a, rtype, rid) in lf.allowed for a in actions):

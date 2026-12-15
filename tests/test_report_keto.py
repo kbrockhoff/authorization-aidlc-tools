@@ -117,3 +117,28 @@ def test_keto_target_config_is_validated(config: Any, change: tuple[str, str], w
     assert text != CONFIG
     with pytest.raises(ReportError, match=why):
         load_config(config(text))
+
+
+@pytest.mark.toolchain
+def test_effective_access_lists_the_keto_target(toolchain: Toolchain, tmp_path: Path) -> None:
+    """authztools-1bp.23: every grant the snapshot gives without request context is one Keto enforces
+    (the live diff's only gaps read context.mfa), so every row lists the Keto target."""
+    generate(toolchain, load_config(F / "authztools.yaml"), tmp_path, profile="dev")
+    rows = [g for p in _report(tmp_path)["effective_access"]["principals"] for g in p["grants"]]
+    assert rows and all("app-keto" in g["enforced_on"] for g in rows)
+
+
+@pytest.mark.toolchain
+def test_enforced_on_follows_the_tuples(toolchain: Toolchain) -> None:
+    """Without tuples Keto allows nothing that needs a relationship: no row may claim it."""
+    from authztools.report.run import _enforced_on  # pyright: ignore[reportPrivateUsage]  # noqa: PLC0415
+    from authztools.translate.keto import translate  # noqa: PLC0415
+
+    cfg = load_config(F / "authztools.yaml")
+    kt = translate(toolchain, cfg.schema, cfg.policies, cfg.entities, prove=False)
+    on = _enforced_on(cfg, None, None, None, kt)
+    assert on('User::"dave"', 'Document::"budget"', "Document", ["edit"]) == ["app-keto"]  # owner
+    kt.tuples = []
+    on = _enforced_on(cfg, None, None, None, kt)
+    assert on('User::"dave"', 'Document::"budget"', "Document", ["edit"]) == []
+    assert on('Group::"sales"', 'Document::"budget"', "Document", ["view"]) == []  # not a principal type
