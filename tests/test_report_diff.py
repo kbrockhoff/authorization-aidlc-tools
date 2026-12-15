@@ -79,7 +79,7 @@ def test_property_and_target_changes() -> None:
 
 def test_markdown_caps_rows_and_flags_a_different_snapshot() -> None:
     b, h = base(), copy.deepcopy(base())
-    h["effective_access"]["basis"] = "other snapshot"
+    next(i for i in h["inputs"] if i["role"] == "entity-snapshot")["sha256"] = "e" * 64  # other contents
     for p in h["effective_access"]["principals"]:
         p["grants"] = []
     d = diff(b, h)
@@ -89,7 +89,7 @@ def test_markdown_caps_rows_and_flags_a_different_snapshot() -> None:
     assert f"and {len(d['access']['lost']) - 5} more" in md
 
 
-@pytest.mark.parametrize("basis", ["not computed", "not computed (effective_access: false)", None])
+@pytest.mark.parametrize("basis", ["not computed", "not computed (effective_access: false)", None, "", "  "])
 def test_refuses_without_effective_access(tmp_path: Path, basis: str | None) -> None:
     r = base()
     r["effective_access"] = {"principals": []} if basis is None else {"basis": basis, "principals": []}
@@ -172,3 +172,34 @@ def test_snapshot_change_is_flagged_by_content_even_with_no_access_change() -> N
     md = render_markdown(d)
     assert "No change in access" in md and "The two snapshots differ" in md
     assert diff(b, base())["basis"]["same"]
+
+
+def test_effective_access_structure_is_validated(tmp_path: Path) -> None:
+    """Review round 2: a null basis or a non-list principals is no evidence of access."""
+    bad: list[object] = [
+        {"basis": None},
+        {"basis": 3, "principals": []},
+        {"basis": "x", "principals": None},
+        "x",
+    ]
+    for ea in bad:
+        r = base()
+        r["effective_access"] = ea
+        (tmp_path / "report.json").write_text(json.dumps(r))
+        with pytest.raises(DiffError):
+            load_report(tmp_path)
+    r = base()
+    r["effective_access"] = {"basis": "computed, nobody has access", "principals": []}  # a real empty result
+    (tmp_path / "report.json").write_text(json.dumps(r))
+    assert load_report(tmp_path)["effective_access"]["principals"] == []
+
+
+def test_snapshot_sameness_uses_digests_not_paths() -> None:
+    """Review round 2: the base report of a worktree names another path; same digest, same snapshot."""
+    b, h = base(), base()
+    b["effective_access"]["basis"] = b["effective_access"]["basis"].replace(
+        "tests/", ".authz-work/base/tests/"
+    )
+    d = diff(b, h)
+    assert d["basis"]["base"] != d["basis"]["head"] and d["basis"]["same"]
+    assert "snapshots differ" not in render_markdown(d)

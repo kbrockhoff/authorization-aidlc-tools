@@ -280,12 +280,19 @@ jobs:
           authztools keto apply "${args[@]}" | tee "$WORK/plan.txt"
           echo "changes=$(sed -n 's/^plan: \([0-9]*\) tuple changes$/\1/p' "$WORK/plan.txt")" >> "$GITHUB_OUTPUT"
 
+      # Informational here (exit 1 = fail-open drift is expected before an apply), but the
+      # comparison must complete: drift.json is also the state apply checks against.
       - name: Drift of the running Keto
         run: |
           set +e
           authztools keto drift --schema "$AZ_SCHEMA" --policies "$AZ_POLICIES" --entities "$AZ_ENTITIES" \
             --read-url "$READ_URL" --json "$WORK/drift.json" > "$WORK/drift.txt"
-          echo "drift exit $?"; cat "$WORK/drift.txt"
+          rc=$?
+          set -e
+          cat "$WORK/drift.txt"
+          if { [ "$rc" != 0 ] && [ "$rc" != 1 ]; } || ! jq -e '.drift | type == "array"' "$WORK/drift.json" > /dev/null; then
+            echo "::error::the drift check did not complete (exit $rc)"; exit 1
+          fi
 
       - name: Check out the base branch
         if: github.event_name == 'pull_request'
@@ -391,6 +398,11 @@ jobs:
           name: authz-bundle-${{ inputs.target }}
           path: .authz-bundle
 
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: authz-plan-${{ inputs.target }}
+          path: .authz-work/reviewed
+
       - name: Target paths
         run: *paths
 
@@ -429,6 +441,23 @@ jobs:
         if: inputs.serve-local-keto
         run: *serve
 
+      # What the reviewers saw is the plan job's drift: the tuple changes to make. If the live
+      # tuples moved while approval was pending, those changes are no longer what was reviewed.
+      - name: Live state still matches the reviewed plan
+        run: |
+          set +e
+          authztools keto drift --schema "$AZ_SCHEMA" --policies "$AZ_POLICIES" --entities "$AZ_ENTITIES" \
+            --read-url "$READ_URL" --json "$WORK/now.json" > /dev/null
+          rc=$?
+          set -e
+          if { [ "$rc" != 0 ] && [ "$rc" != 1 ]; } || ! jq -e '.drift | type == "array"' "$WORK/now.json" > /dev/null; then
+            echo "::error::the drift check did not complete (exit $rc)"; exit 1
+          fi
+          norm='.drift | map(tojson) | sort'
+          if [ "$(jq -c "$norm" "$WORK/reviewed/drift.json")" != "$(jq -c "$norm" "$WORK/now.json")" ]; then
+            echo "::error::the Keto tuples changed since the plan was reviewed: plan again"; exit 1
+          fi
+
       - name: Apply (preflight, then restrictive first; drift must be empty)
         id: apply
         run: |
@@ -442,6 +471,9 @@ jobs:
           # exit 0 only means no fail-open drift; applied means no drift at all
           n="$(jq '.drift | length' "$WORK/after.json")"
           if [ "$n" != 0 ]; then echo "::error::$n differences remain after apply"; exit 1; fi
+          # tuples do not show which OPL the server runs: its answers must be the attested ones
+          authztools keto verify-live --schema "$AZ_SCHEMA" --policies "$AZ_POLICIES" --entities "$AZ_ENTITIES" \
+            --read-url "$READ_URL" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "applied=true" >> "$GITHUB_OUTPUT"
 
   drift:
@@ -494,14 +526,25 @@ jobs:
           set -e
           cat "$WORK/drift.txt"
           echo "exit=$rc" >> "$GITHUB_OUTPUT"
+          # the deployed OPL: an OPL-only change leaves the tuples clean but the answers wrong
+          set +e
+          authztools keto verify-live --schema "$AZ_SCHEMA" --policies "$AZ_POLICIES" --entities "$AZ_ENTITIES" \
+            --read-url "$READ_URL" --json "$WORK/live.json" > "$WORK/live.txt"
+          lrc=$?
+          set -e
+          cat "$WORK/live.txt"
+          echo "live-exit=$lrc" >> "$GITHUB_OUTPUT"
           # 0 or 1 with a JSON result is a completed comparison; anything else is a failed check
-          if { [ "$rc" = 0 ] || [ "$rc" = 1 ]; } && n="$(jq -e '.drift | length' "$WORK/drift.json")"; then
-            echo "completed=true" >> "$GITHUB_OUTPUT"
-            echo "differences=$n" >> "$GITHUB_OUTPUT"
+          if { [ "$rc" = 0 ] || [ "$rc" = 1 ]; } && n="$(jq -e '.drift | length' "$WORK/drift.json")" \
+             && { [ "$lrc" = 0 ] || [ "$lrc" = 1 ]; } \
+             && m="$(jq -e '(.wrongly_allowed + .wrongly_denied + .errors) | length' "$WORK/live.json")" \
+             && wa="$(jq -e '.wrongly_allowed | length' "$WORK/live.json")"; then
+            { echo "completed=true"; echo "differences=$((n + m))"; echo "wrongly-allowed=$wa"; } >> "$GITHUB_OUTPUT"
           else
             echo "completed=false" >> "$GITHUB_OUTPUT"
           fi
-          { echo "### Keto drift: target \`$TARGET\`"; echo; echo '```'; head -n 60 "$WORK/drift.txt"; echo '```'; } > "$WORK/drift.md"
+          { echo "### Keto drift: target \`$TARGET\`"; echo; echo '```'; head -n 60 "$WORK/drift.txt"
+            echo; head -n 30 "$WORK/live.txt"; echo '```'; } > "$WORK/drift.md"
           cat "$WORK/drift.md" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Drift issue
@@ -517,10 +560,13 @@ jobs:
           RC: ${{ steps.drift.outputs.exit }}
           N: ${{ steps.drift.outputs.differences }}
           COMPLETED: ${{ steps.drift.outputs.completed }}
+          WA: ${{ steps.drift.outputs.wrongly-allowed }}
           STRICT: ${{ inputs.fail-on-drift }}
         run: |
           if [ "$COMPLETED" != "true" ]; then
             echo "::error::the drift check did not complete (exit $RC); the drift issue is left unchanged"; exit 1
           fi
-          if [ "$RC" != "0" ]; then echo "::error::fail-open drift (exit $RC)"; exit 1; fi
+          if [ "$RC" != "0" ] || [ "$WA" != "0" ]; then
+            echo "::error::fail-open drift (tuples exit $RC; $WA requests wrongly allowed by the running Keto)"; exit 1
+          fi
           if [ "$N" != "0" ] && [ "$STRICT" = "true" ]; then echo "::error::$N differences"; exit 1; fi

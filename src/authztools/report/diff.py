@@ -49,9 +49,15 @@ def load_report(bundle: Path) -> dict[str, Any]:
         raise DiffError(f"{path}: not JSON: {e}") from e
     if not isinstance(r, dict) or "effective_access" not in r:
         raise DiffError(f"{path}: not an audit report")
-    ea = cast("dict[str, Any]", r["effective_access"])
-    if str(ea.get("basis", NOT_COMPUTED)).startswith(NOT_COMPUTED):
-        raise DiffError(f"{path}: effective access was not computed (effective_access: false)")
+    raw: object = cast("dict[str, Any]", r)["effective_access"]
+    if not isinstance(raw, dict):
+        raise DiffError(f"{path}: effective_access is not an object")
+    ea = cast("dict[str, Any]", raw)
+    basis, principals = ea.get("basis"), ea.get("principals")
+    if not isinstance(basis, str) or not basis.strip() or basis.startswith(NOT_COMPUTED):
+        raise DiffError(f"{path}: effective access was not computed (no basis)")
+    if not isinstance(principals, list):
+        raise DiffError(f"{path}: effective_access.principals is not a list")
     return cast("dict[str, Any]", r)
 
 
@@ -146,6 +152,11 @@ def _snapshots(r: dict[str, Any]) -> list[str]:
     )
 
 
+def _same_snapshot(base: dict[str, Any], head: dict[str, Any], bb: str, hb: str) -> bool:
+    b, h = _snapshots(base), _snapshots(head)
+    return b == h if b and h else bb == hb
+
+
 def diff(base: dict[str, Any], head: dict[str, Any]) -> dict[str, Any]:
     bg, hg = _grants(base), _grants(head)
     gained = [_row(k, hg[k]) for k in sorted(hg.keys() - bg.keys())]
@@ -161,8 +172,9 @@ def diff(base: dict[str, Any], head: dict[str, Any]) -> dict[str, Any]:
         "$schema": SCHEMA_ID,
         "base": {"report_id": base.get("report_id"), "verdict": _obj(base.get("verdict")).get("status")},
         "head": {"report_id": head.get("report_id"), "verdict": _obj(head.get("verdict")).get("status")},
-        # same snapshot = same entity-snapshot contents (digests), not just the same description
-        "basis": {"base": bb, "head": hb, "same": bb == hb and _snapshots(base) == _snapshots(head)},
+        # same snapshot = same entity-snapshot contents. The basis text names checkout paths
+        # (a base worktree differs), so it decides only when a report records no digest.
+        "basis": {"base": bb, "head": hb, "same": _same_snapshot(base, head, bb, hb)},
         "access": {"gained": gained, "lost": lost, "enforcement_changed": moved},
         "properties": _properties(base, head),
         "targets": _targets(base, head),

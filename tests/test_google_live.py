@@ -276,3 +276,22 @@ def test_cli_exit_codes(plan: GooglePlan, monkeypatch: pytest.MonkeyPatch, tmp_p
     assert main(["google", "preflight", "--config", str(R / "google.yaml")]) == EXIT_REFUSED
     monkeypatch.delenv("GOOGLE_OAUTH_ACCESS_TOKEN")
     assert main(["google", "drift", *src]) == EXIT_REFUSED
+
+
+def test_preflight_refuses_conditional_effective_policies() -> None:
+    """Review round 2: a conditional enforce rule next to an unconditional non-enforcing one cannot be
+    resolved here (CEL over resource tags), so preflight refuses instead of picking the fallback."""
+    cfg = load_config((R / "google.yaml").read_text())
+    g = FakeGoogle([], {})
+    real = g.__call__
+
+    def conditional(method: str, url: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
+        if "orgpolicy" in url:
+            return {"name": "x", "spec": {"rules": [
+                {"enforce": True, "condition": {"expression": "resource.matchTag('env', 'prod')"}},
+                {"enforce": False},
+            ]}}  # fmt: skip
+        return real(method, url, body)
+
+    with pytest.raises(GoogleApiError, match="conditional rules"):
+        preflight(GoogleClient(conditional), cfg)

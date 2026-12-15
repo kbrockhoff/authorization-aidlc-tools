@@ -513,7 +513,17 @@ Extra inputs:
 
 Plan and apply both re-translate and require `tuples.json` and the OPL to
 match the attested copies byte for byte. Apply also needs a signed
-bundle, with these files as attested subjects.
+bundle, with these files as attested subjects. Before writing, apply
+re-reads the live tuple drift. It refuses if the drift differs from the
+plan job's, because tuples changed during approval would make the
+changes differ from the reviewed ones.
+
+The workflow writes tuples only. Deploying `namespaces.keto.ts` and
+`keto.yml` is the platform's job. After apply, and in every drift run,
+`authztools keto verify-live` asks the running Keto every snapshot
+request and compares each answer with the attested OPL and tuples. A
+server that runs a stale OPL therefore fails, even when its tuples are
+right.
 
 ```mermaid
 flowchart TD

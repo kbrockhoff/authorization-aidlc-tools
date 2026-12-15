@@ -139,8 +139,13 @@ class GoogleClient:
         rules = _list(cast("dict[str, Any]", d.get("spec") or {}).get("rules"))
         if not rules:
             raise GoogleApiError(f"effective policy for {constraint} has no rules: {json.dumps(d)[:200]}")
-        unconditional = [r for r in rules if "condition" not in r]
-        return any(r.get("enforce") is True for r in (unconditional or rules))
+        if any("condition" in r for r in rules):
+            # conditions are CEL over resource tags this tool cannot evaluate: refuse, never guess
+            raise GoogleApiError(
+                f"the effective policy for {constraint} on {project} has conditional rules; "
+                "decide by hand whether access policy bindings are allowed"
+            )
+        return any(r.get("enforce") is True for r in rules)
 
     def project_iam_bindings(self, project: str) -> list[dict[str, Any]]:
         d = self.transport(

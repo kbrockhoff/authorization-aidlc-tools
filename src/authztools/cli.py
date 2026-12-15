@@ -107,6 +107,31 @@ def _keto_drift(args: argparse.Namespace) -> int:
     return 0 if r.passed else EXIT_UNSOUND
 
 
+def _keto_verify_live(args: argparse.Namespace) -> int:
+    from authztools.toolchain import KetoClient  # noqa: PLC0415
+    from authztools.translate.keto import TranslationError, translate  # noqa: PLC0415
+    from authztools.translate.keto.live import verify_live  # noqa: PLC0415
+
+    try:
+        t = translate(Toolchain.discover(), args.schema, args.policies, args.entities, prove=False)
+    except TranslationError as e:
+        print(f"authztools: Keto translation refused: {e}", file=sys.stderr)
+        return EXIT_REFUSED
+    r = verify_live(KetoClient(args.read_url), t, args.entities)
+    print(
+        f"Keto live check: {r.requests} requests; {len(r.wrongly_allowed)} wrongly allowed, "
+        f"{len(r.wrongly_denied)} wrongly denied, {len(r.errors)} errors"
+    )
+    for label, rows in (("WRONGLY ALLOWED", r.wrongly_allowed), ("wrongly denied", r.wrongly_denied)):
+        for u, a, n, o in rows[:10]:
+            print(f"  {label}: {u} {a} {n}:{o}")
+    for u, a, n, o, d in r.errors[:10]:
+        print(f"  ERROR: {u} {a} {n}:{o}: {d}")
+    if args.json:
+        args.json.write_text(json.dumps(r.to_json(), indent=1) + "\n", encoding="utf-8")
+    return 0 if r.passed else EXIT_UNSOUND
+
+
 def _print_findings(findings: list[Any], accepted: set[str]) -> list[Any]:
     blocking = [f for f in findings if f.code not in accepted]
     for f in findings:
@@ -866,6 +891,14 @@ def _add_keto_parsers(sub: Any) -> None:
     kr.add_argument("--read-url", required=True, help="Keto read API, e.g. http://keto:4466")
     kr.add_argument("--json", type=Path, help="write the full result as JSON")
     kr.set_defaults(func=_keto_drift)
+    kv = kgs.add_parser(
+        "verify-live",
+        help="ask a running Keto every snapshot request; its answers must match the attested OPL and tuples",
+    )
+    _add_source_args(kv)
+    kv.add_argument("--read-url", required=True, help="Keto read API, e.g. http://keto:4466")
+    kv.add_argument("--json", type=Path, help="write the result as JSON")
+    kv.set_defaults(func=_keto_verify_live)
     acc_help = "accept a finding that a control outside the tool mitigates (only KETO-WRITE-EXPOSED)"
     kc = kgs.add_parser("check-config", help="check a deployed keto.yml: strict mode, read depth, write API")
     _add_source_args(kc)

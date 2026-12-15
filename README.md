@@ -245,6 +245,29 @@ print the plan without changing anything.
 `authztools keto check-config --config keto.yml` runs only the config
 checks.
 
+### Check that a running Keto answers as the policy says
+
+Tuples alone do not show which OPL a Keto server evaluates. An OPL-only
+policy change leaves every tuple as it was, so drift finds nothing while
+the server still answers with the old rules. `keto verify-live` asks the
+running Keto every request of the snapshot (principal × object × action).
+It compares each answer with the attested OPL and tuples, evaluated
+offline:
+
+```bash
+uv run authztools keto verify-live --schema … --policies … --entities … --read-url http://keto:4466
+```
+
+```
+Keto live check: 256 requests; 0 wrongly allowed, 0 wrongly denied, 0 errors
+```
+
+It exits 1 when any request is answered differently, or when a permit is
+missing from the deployed OPL. `authz-keto.yml` runs it after every apply
+and in the scheduled drift job. Deploying `namespaces.keto.ts` and
+`keto.yml` to the server is your platform's job; this check confirms it
+happened.
+
 ### Lint Cedar source policies
 
 ```bash
