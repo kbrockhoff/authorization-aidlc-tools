@@ -49,7 +49,7 @@ on:
       authztools-version:
         description: authztools release to install (its CLI, toolchain pins and installer)
         type: string
-        default: "0.0.0" # x-release-please-version
+        default: "0.1.0" # x-release-please-version
       authztools-ref:
         description: install authztools from this git ref instead of the release (testing only)
         type: string
