@@ -45,7 +45,11 @@ sha256_of() {
   else shasum -a 256 "$1" | cut -d' ' -f1; fi
 }
 
-if [ -x "$PREFIX/bin/terraform" ] && "$PREFIX/bin/terraform" version 2>/dev/null | grep -q "v$TERRAFORM_VERSION"; then
+# Capture before matching: under pipefail, `terraform version | grep -q`/`| head`
+# can kill terraform with SIGPIPE and fail the script (exit 141).
+installed=""
+if [ -x "$PREFIX/bin/terraform" ]; then installed="$("$PREFIX/bin/terraform" version 2>/dev/null || true)"; fi
+if [[ "$installed" == *"v$TERRAFORM_VERSION"* ]]; then
   echo "terraform $TERRAFORM_VERSION already installed"
 else
   plat="$(platform)"
@@ -66,4 +70,5 @@ else
   chmod +x "$PREFIX/bin/terraform"
   rm -rf "$dl"
 fi
-"$PREFIX/bin/terraform" version | head -1
+tf_version="$("$PREFIX/bin/terraform" version)"
+echo "${tf_version%%$'\n'*}"
