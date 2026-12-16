@@ -70,24 +70,10 @@
       "Effect": "Allow",
       "Action": [
         "bedrock-agentcore:CreatePolicyEngine",
-        "bedrock-agentcore:CreateGateway"
+        "bedrock-agentcore:CreateGateway",
+        "bedrock-agentcore:TagResource"
       ],
       "Resource": "*",
-      "Condition": {
-        "StringEquals": {
-          "aws:RequestTag/ephemeral": "true",
-          "aws:RequestTag/project": "authorization-aidlc-tools"
-        }
-      }
-    },
-    {
-      "Sid": "TagOnlyProbeNamedAgentCoreResources",
-      "Effect": "Allow",
-      "Action": "bedrock-agentcore:TagResource",
-      "Resource": [
-        "arn:aws:bedrock-agentcore:us-east-1:ACCOUNT_ID:gateway/azt-probe-*",
-        "arn:aws:bedrock-agentcore:us-east-1:ACCOUNT_ID:policy-engine/azt_probe_*"
-      ],
       "Condition": {
         "StringEquals": {
           "aws:RequestTag/ephemeral": "true",
@@ -122,6 +108,25 @@
           "aws:ResourceTag/ephemeral": "true"
         }
       }
+    },
+    {
+      "Sid": "ListProbeGatewayTargets",
+      "Effect": "Allow",
+      "Action": "bedrock-agentcore:ListGatewayTargets",
+      "Resource": "arn:aws:bedrock-agentcore:us-east-1:ACCOUNT_ID:gateway/azt-probe-*"
+    },
+    {
+      "Sid": "GatewayWorkloadIdentities",
+      "Effect": "Allow",
+      "Action": [
+        "bedrock-agentcore:CreateWorkloadIdentity",
+        "bedrock-agentcore:GetWorkloadIdentity",
+        "bedrock-agentcore:DeleteWorkloadIdentity"
+      ],
+      "Resource": [
+        "arn:aws:bedrock-agentcore:us-east-1:ACCOUNT_ID:workload-identity-directory/default",
+        "arn:aws:bedrock-agentcore:us-east-1:ACCOUNT_ID:workload-identity-directory/default/workload-identity/azt-probe-*"
+      ]
     },
     {
       "Sid": "PoliciesInsideEphemeralEngines",

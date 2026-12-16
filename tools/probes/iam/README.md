@@ -30,12 +30,19 @@ Replace `ACCOUNT_ID` with the sandbox account before use.
   generated, so creation requires the request tags `ephemeral=true` and
   `project=authorization-aidlc-tools` (the probe sets both). Every other
   gateway and engine action requires the resource tag `ephemeral=true`.
-  `TagResource` is limited by ARN to probe-named resources (generated ids
-  start with the resource name: `azt-probe-*` gateways, `azt_probe_*`
-  engines). Otherwise the role could tag an unrelated gateway
-  `ephemeral=true` and then delete it.
+  `TagResource` shares the create statement: it needs the same two request
+  tags but is not limited by ARN. An earlier version limited it to
+  probe-named ARNs; the deployed role needed it widened. The trade-off:
+  the role could tag an unrelated gateway or engine `ephemeral=true` and
+  then delete it, so keep the sandbox account free of AgentCore resources
+  that matter.
+  `ListGatewayTargets` is scoped to `azt-probe-*` gateway ARNs, without a tag
+  condition.
   Policies inside an engine have no tag condition key, so their own
   statement is scoped by ARN only. Their engine is still tag-checked.
+- **Workload identities.** A gateway gets a workload identity in the
+  `default` directory. The role can create, read and delete only
+  `azt-probe-*` identities there.
 - **Region** is pinned to `us-east-1`, as in the workflow.
 
 All three documents were checked with IAM Access Analyzer `ValidatePolicy`:
