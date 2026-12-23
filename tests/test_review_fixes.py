@@ -170,10 +170,16 @@ def test_principal_scoped_agent_rule_is_refused(toolchain: Toolchain, tmp_path: 
 # --------------------------------------------------------------------------- probe IAM (offline)
 
 
-def test_probe_role_cannot_tag_arbitrary_agentcore_resources() -> None:
+def test_probe_role_can_only_tag_with_the_ephemeral_request_tags() -> None:
+    # TagResource is not limited by ARN (the deployed role needed it widened,
+    # see tools/probes/iam/README.md), so every grant must require both tags.
     doc = json.loads((REPO / "tools" / "probes" / "iam" / "permissions-policy.json").read_text())
+    grants = 0
     for s in doc["Statement"]:
         actions = [s["Action"]] if isinstance(s["Action"], str) else s["Action"]
         if s["Effect"] == "Allow" and "bedrock-agentcore:TagResource" in actions:
-            resources = [s["Resource"]] if isinstance(s["Resource"], str) else s["Resource"]
-            assert "*" not in resources and all("azt" in r for r in resources)
+            grants += 1
+            tags = s.get("Condition", {}).get("StringEquals", {})
+            assert tags.get("aws:RequestTag/ephemeral") == "true"
+            assert tags.get("aws:RequestTag/project") == "authorization-aidlc-tools"
+    assert grants
