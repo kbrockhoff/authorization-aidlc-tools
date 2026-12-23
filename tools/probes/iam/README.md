@@ -5,21 +5,31 @@ Replace `ACCOUNT_ID` with the sandbox account before use.
 
 | File | What |
 |---|---|
-| `trust-policy.json` | Trust policy for the CI role: GitHub OIDC, only this repository's `development` environment |
+| `trust-policy.json` | Trust policy for the CI role: GitHub OIDC, only this repository's `development` and `development-pr` environments |
 | `permissions-policy.json` | The CI role's permissions: only `azt-probe-*` roles, function and log group, and AgentCore resources tagged `ephemeral=true` |
 | `permissions-boundary.json` | Boundary the CI role must put on every role it creates (`azt-probe-boundary`). It caps them at the echo function's logs, invoking `azt-probe-*` functions, and policy evaluation |
 
 ## Why it is shaped this way
 
-- **Trust.** `sub` is exactly
-  `repo:kbrockhoff/authorization-aidlc-tools:environment:development`, which is
-  what GitHub issues to a job that uses `environment: development`.
+- **Trust.** `sub` is exactly one of
+  `repo:kbrockhoff/authorization-aidlc-tools:environment:development` or
+  `...:environment:development-pr`, which is what GitHub issues to a job
+  that uses that environment.
   - Access Analyzer warns that a branch is not pinned. An
-    environment-scoped subject cannot carry the branch, and the workflow must
-    also run on pull-request branches.
-  - Restrict who can use the role with the environment's deployment
-    branch and protection rules on GitHub. Fork pull requests get no OIDC
-    token, so the workflow skips them.
+    environment-scoped subject cannot carry the branch, so the GitHub
+    environments carry the restriction instead (below).
+  - Fork pull requests get no OIDC token, so the workflow skips them.
+- **GitHub environments.** Deployment branch rules match `GITHUB_REF`,
+  which is `refs/pull/<n>/merge` for a pull request. Required reviewers
+  would also hold the weekly schedule. So there are two environments:
+
+  | Environment | Used by | Deployment refs | Reviewers |
+  |---|---|---|---|
+  | `development` | schedule, `workflow_dispatch` | branch `main` | none |
+  | `development-pr` | `pull_request` | `refs/pull/*/merge` | required |
+
+  Every pull-request run waits for a reviewer before it can assume the
+  role. A run from any other branch (a dispatch, say) is refused.
 - **No privilege escalation through created roles.** The CI role can create
   roles and put inline policies on them, but `iam:CreateRole`,
   `iam:PutRolePolicy` and `iam:AttachRolePolicy` require the
@@ -72,8 +82,25 @@ aws iam create-role --role-name "$ROLE" \
 aws iam put-role-policy --role-name "$ROLE" --policy-name agentcore-probe \
   --policy-document file:///tmp/permissions-policy.json
 
-gh secret set AWS_ROLE_ARN --env development \
-  --body "arn:aws:iam::$ACCOUNT_ID:role/$ROLE"
+REPO=kbrockhoff/authorization-aidlc-tools
+REVIEWER_ID=$(gh api users/kbrockhoff --jq .id)
+# development: main only, no reviewers (the schedule must run unattended)
+gh api -X PUT "repos/$REPO/environments/development" --input - <<'EOF'
+{"deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}
+EOF
+gh api -X POST "repos/$REPO/environments/development/deployment-branch-policies" \
+  -f name=main -f type=branch
+# development-pr: pull-request merge refs only, a reviewer approves each run
+gh api -X PUT "repos/$REPO/environments/development-pr" --input - <<EOF
+{"reviewers": [{"type": "User", "id": $REVIEWER_ID}], "prevent_self_review": false,
+ "deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}
+EOF
+gh api -X POST "repos/$REPO/environments/development-pr/deployment-branch-policies" \
+  -f 'name=refs/pull/*/merge' -f type=branch
+for env in development development-pr; do
+  gh secret set AWS_ROLE_ARN --env "$env" --repo "$REPO" \
+    --body "arn:aws:iam::$ACCOUNT_ID:role/$ROLE"
+done
 ```
 
 To change an existing role, use these commands:

@@ -24,12 +24,14 @@ case that was not probed.
 
 `.github/workflows/agentcore-probe.yml` runs weekly, on manual dispatch, and
 on pull requests that touch the probe or the AgentCore translator. It
-assumes the role in the `development` environment secret `AWS_ROLE_ARN`
-through GitHub OIDC.
+assumes the role in the environment secret `AWS_ROLE_ARN` through GitHub
+OIDC: `development` (`main` only) for the schedule and dispatch,
+`development-pr` (reviewer approval) for pull requests.
 
 Sample least-privilege IAM for that role is in [`iam/`](iam/README.md):
 
-- a trust policy for this repository's `development` environment;
+- a trust policy for this repository's `development` and `development-pr`
+  environments;
 - a permissions policy scoped to the probe's `azt-probe-*` and
   `ephemeral=true` resources;
 - the permissions boundary the probe puts on every role it creates.
