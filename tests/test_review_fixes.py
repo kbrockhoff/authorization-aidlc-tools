@@ -174,11 +174,13 @@ def test_probe_role_cannot_tag_or_delete_resources_marked_never_delete() -> None
     doc = json.loads((REPO / "tools" / "probes" / "iam" / "permissions-policy.json").read_text())
     denied: set[str] = set()
     for s in doc["Statement"]:
-        cond = s.get("Condition", {}).get("StringEquals", {})
+        # The whole Condition: an extra operator (say aws:ViaAWSService) would
+        # narrow the Deny so the role's own calls escape it.
+        cond = s.get("Condition", {})
         if (
             s["Effect"] == "Deny"
             and s["Resource"] == "*"
-            and cond == {"aws:ResourceTag/bc-deletiondate": "never"}
+            and cond == {"StringEquals": {"aws:ResourceTag/bc-deletiondate": "never"}}
         ):
             denied |= {s["Action"]} if isinstance(s["Action"], str) else set(s["Action"])
     assert {
