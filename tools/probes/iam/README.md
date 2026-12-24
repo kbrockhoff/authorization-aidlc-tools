@@ -90,10 +90,19 @@ aws iam put-role-policy --role-name "$ROLE" --policy-name agentcore-probe \
 
 REPO=kbrockhoff/authorization-aidlc-tools
 REVIEWER_ID=$(gh api users/kbrockhoff --jq .id)
+# Remove any existing branch rules first, so only the ones below remain.
+clear_branch_policies() {
+  for id in $(gh api "repos/$REPO/environments/$1/deployment-branch-policies" \
+      --jq '.branch_policies[].id' 2>/dev/null); do
+    gh api -X DELETE "repos/$REPO/environments/$1/deployment-branch-policies/$id"
+  done
+}
 # development: main only, no reviewers (the schedule must run unattended)
 gh api -X PUT "repos/$REPO/environments/development" --input - <<'EOF'
-{"deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}
+{"reviewers": [],
+ "deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}
 EOF
+clear_branch_policies development
 gh api -X POST "repos/$REPO/environments/development/deployment-branch-policies" \
   -f name=main -f type=branch
 # development-pr: pull-request merge refs only, a reviewer approves each run
@@ -101,6 +110,7 @@ gh api -X PUT "repos/$REPO/environments/development-pr" --input - <<EOF
 {"reviewers": [{"type": "User", "id": $REVIEWER_ID}], "prevent_self_review": false,
  "deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}
 EOF
+clear_branch_policies development-pr
 gh api -X POST "repos/$REPO/environments/development-pr/deployment-branch-policies" \
   -f 'name=refs/pull/*/merge' -f type=branch
 for env in development development-pr; do
