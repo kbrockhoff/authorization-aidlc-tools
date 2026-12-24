@@ -42,10 +42,16 @@ Replace `ACCOUNT_ID` with the sandbox account before use.
   gateway and engine action requires the resource tag `ephemeral=true`.
   `TagResource` shares the create statement: it needs the same two request
   tags but is not limited by ARN. An earlier version limited it to
-  probe-named ARNs; the deployed role needed it widened. The trade-off:
-  the role could tag an unrelated gateway or engine `ephemeral=true` and
-  then delete it, so keep the sandbox account free of AgentCore resources
-  that matter.
+  probe-named ARNs; the deployed role needed it widened, and IAM offers
+  nothing narrower: `CreateGateway` depends on `TagResource`, the ARNs use
+  generated ids, and no condition key tells a create-time tag from a later
+  one. Without more, the role could tag an unrelated gateway or engine
+  `ephemeral=true` and then delete it. So an explicit Deny refuses
+  `TagResource`, `UntagResource`, `DeleteGateway` and `DeletePolicyEngine`
+  on any resource tagged `bc-deletiondate=never`. A new resource has no
+  such tag, so the probe's own creates still work. **Tag every AgentCore
+  resource in the sandbox account that must survive
+  `bc-deletiondate=never`**; an untagged one is still exposed.
   `ListGatewayTargets` is scoped to `azt-probe-*` gateway ARNs, without a tag
   condition.
   Policies inside an engine have no tag condition key, so their own

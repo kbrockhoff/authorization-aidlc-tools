@@ -82,6 +82,22 @@
       }
     },
     {
+      "Sid": "NeverTouchAgentCoreResourcesMarkedNeverDelete",
+      "Effect": "Deny",
+      "Action": [
+        "bedrock-agentcore:TagResource",
+        "bedrock-agentcore:UntagResource",
+        "bedrock-agentcore:DeleteGateway",
+        "bedrock-agentcore:DeletePolicyEngine"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:ResourceTag/bc-deletiondate": "never"
+        }
+      }
+    },
+    {
       "Sid": "UseAndRemoveEphemeralGatewaysAndEngines",
       "Effect": "Allow",
       "Action": [

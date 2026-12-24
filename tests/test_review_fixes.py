@@ -170,6 +170,25 @@ def test_principal_scoped_agent_rule_is_refused(toolchain: Toolchain, tmp_path: 
 # --------------------------------------------------------------------------- probe IAM (offline)
 
 
+def test_probe_role_cannot_tag_or_delete_resources_marked_never_delete() -> None:
+    doc = json.loads((REPO / "tools" / "probes" / "iam" / "permissions-policy.json").read_text())
+    denied: set[str] = set()
+    for s in doc["Statement"]:
+        cond = s.get("Condition", {}).get("StringEquals", {})
+        if (
+            s["Effect"] == "Deny"
+            and s["Resource"] == "*"
+            and cond == {"aws:ResourceTag/bc-deletiondate": "never"}
+        ):
+            denied |= {s["Action"]} if isinstance(s["Action"], str) else set(s["Action"])
+    assert {
+        "bedrock-agentcore:TagResource",
+        "bedrock-agentcore:UntagResource",
+        "bedrock-agentcore:DeleteGateway",
+        "bedrock-agentcore:DeletePolicyEngine",
+    } <= denied
+
+
 def test_probe_role_can_only_tag_with_the_ephemeral_request_tags() -> None:
     # TagResource is not limited by ARN (the deployed role needed it widened,
     # see tools/probes/iam/README.md), so every grant must require both tags.
