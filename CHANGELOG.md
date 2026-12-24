@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.1.1](https://github.com/kbrockhoff/authorization-aidlc-tools/compare/v0.1.0...v0.1.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* deny tag/delete on AgentCore resources tagged bc-deletiondate=never (authztools-1bp.33) ([c1a15c8](https://github.com/kbrockhoff/authorization-aidlc-tools/commit/c1a15c80f251368a41b76089590816a4a43a9b7f))
+* split probe environment into development and development-pr ([d980077](https://github.com/kbrockhoff/authorization-aidlc-tools/commit/d9800773124955ca4b1e021d65defae097a22643))
+* split probe environment into development and development-pr (authztools-1bp.32) ([c8c8703](https://github.com/kbrockhoff/authorization-aidlc-tools/commit/c8c8703f0f3de822cad55215d698b60b6f253560))
+* sync CI probe role policy with deployed version (authztools-wc4) ([d8d59d6](https://github.com/kbrockhoff/authorization-aidlc-tools/commit/d8d59d678e66b82f444e5cc2803a418119a04b12))
+
+
+### Documentation
+
+* make probe environment setup safe to re-run (authztools-1bp.34) ([f040479](https://github.com/kbrockhoff/authorization-aidlc-tools/commit/f0404793a62c6dd39c638c679cbb7917a47ff647))
+* stop probe environment setup if clearing branch rules fails (authztools-1bp.34) ([80a5cda](https://github.com/kbrockhoff/authorization-aidlc-tools/commit/80a5cda5e96c59661bb75eb7622e08d5ce7ccdff))
+
 ## 0.1.0 (2026-12-16)
 
 
