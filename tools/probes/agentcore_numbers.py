@@ -14,7 +14,8 @@ it on a live gateway and fails on any decision change.
     python tools/probes/agentcore_numbers.py record    # accept the last results as expected
 
 AWS credentials come from the default chain (CI: OIDC role from the
-`development` environment secret AWS_ROLE_ARN). Region: $AWS_REGION, default
+environment secret AWS_ROLE_ARN in `development`, or `development-pr` for
+pull requests). Region: $AWS_REGION, default
 us-east-1. Every resource is named with $PROBE_RUN_ID (default: a timestamp)
 and tagged ephemeral; state is kept in $PROBE_STATE (default
 .probe-state/agentcore-numbers.json) so teardown removes exactly what setup made.

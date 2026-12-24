@@ -67,11 +67,13 @@ def test_only_the_account_placeholder() -> None:
 
 
 def test_trust_matches_the_workflow_environment() -> None:
-    env = WORKFLOW["jobs"]["probe"]["environment"]
+    # The job picks development-pr for pull requests and development otherwise.
+    expr = WORKFLOW["jobs"]["probe"]["environment"]
+    envs = set(re.findall(r"'([\w-]+)'", expr)) - {"pull_request"}
+    assert envs == {"development", "development-pr"}
     cond = _doc("trust-policy")["Statement"][0]["Condition"]["StringEquals"]
-    assert cond["token.actions.githubusercontent.com:sub"] == (
-        f"repo:kbrockhoff/authorization-aidlc-tools:environment:{env}"
-    )
+    subs = cond["token.actions.githubusercontent.com:sub"]
+    assert sorted(subs) == sorted(f"repo:kbrockhoff/authorization-aidlc-tools:environment:{e}" for e in envs)
     assert cond["token.actions.githubusercontent.com:aud"] == "sts.amazonaws.com"
 
 
