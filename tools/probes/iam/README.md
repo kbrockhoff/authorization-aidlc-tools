@@ -88,12 +88,19 @@ aws iam create-role --role-name "$ROLE" \
 aws iam put-role-policy --role-name "$ROLE" --policy-name agentcore-probe \
   --policy-document file:///tmp/permissions-policy.json
 
+# GitHub environments. The subshell stops at the first failed command, so a
+# failed list or delete never leaves an old branch rule beside the new one,
+# and the secrets are set only after every rule is in place.
+(
+set -euo pipefail
 REPO=kbrockhoff/authorization-aidlc-tools
 REVIEWER_ID=$(gh api users/kbrockhoff --jq .id)
 # Remove any existing branch rules first, so only the ones below remain.
 clear_branch_policies() {
-  for id in $(gh api "repos/$REPO/environments/$1/deployment-branch-policies" \
-      --jq '.branch_policies[].id' 2>/dev/null); do
+  local ids id
+  ids=$(gh api "repos/$REPO/environments/$1/deployment-branch-policies" \
+    --jq '.branch_policies[].id')
+  for id in $ids; do
     gh api -X DELETE "repos/$REPO/environments/$1/deployment-branch-policies/$id"
   done
 }
@@ -117,6 +124,7 @@ for env in development development-pr; do
   gh secret set AWS_ROLE_ARN --env "$env" --repo "$REPO" \
     --body "arn:aws:iam::$ACCOUNT_ID:role/$ROLE"
 done
+)
 ```
 
 To change an existing role, use these commands:
