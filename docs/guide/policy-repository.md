@@ -423,10 +423,10 @@ as `tenants/<tenant>.abac.auto.tfvars.json`
   once you accept the lost access; until then the verdict fails. Keep
   tables with row filters apart with a regulation label (presence of
   the filter column), so they do not block every other table's reads.
-- The report lists the tfvars file as an attested subject. In the
-  lakehouse deployment pipeline, verify it before `terraform plan`
-  (`attestation verify --subject tenants/<tenant>.abac.auto.tfvars.json`)
-  and never edit it by hand.
+- The report lists the tfvars file as an attested subject. Never edit it
+  by hand: copy it from a signed release-profile bundle into the lakehouse
+  repository, and let the lakehouse deployment pipeline verify it before
+  `terraform plan` (§5.5.1).
 - The module must accept the generated variable (default
   `abac_attribute_mappings`, set `variable` to change it), merge it
   into the tenant's mappings, and AND `require_session_tags` into the
@@ -450,6 +450,46 @@ as `tenants/<tenant>.abac.auto.tfvars.json`
   `ListPermissions` output for the tenant's resources: the reconciler's
   marked grants are owned, the account state's principals are declared,
   and anything else fails open.
+
+#### 5.5.1 The lakehouse deployment pipeline (consumer side)
+
+The policy repository proves and signs; the lakehouse repository deploys.
+Hand the tfvars file over through a signed bundle, never by hand:
+
+1. The policy repository's push to `main` produces a release-profile
+   bundle (`authztools report --profile release`), signed keylessly by
+   `authz-check.yml`. Its subjects include
+   `plans/<target>/tenants/<tenant>.abac.auto.tfvars.json`.
+2. A pull request to the lakehouse repository copies that file to
+   `tenants/<tenant>.abac.auto.tfvars.json` and records the bundle (an
+   artifact or release asset of the policy repository's run).
+3. The lakehouse deployment workflow verifies, **before `terraform plan`**,
+   that the signature is the policy repository's and that the committed
+   file is byte-identical to the attested one:
+
+   ```yaml
+   - uses: kbrockhoff/authorization-aidlc-tools/.github/actions/setup-authztools@<sha> # vX.Y.Z
+   - run: >
+       authztools attestation verify --bundle authz-bundle/
+       --certificate-identity-regexp '^https://github\.com/kbrockhoff/authorization-aidlc-tools/\.github/workflows/authz-check\.yml@refs/tags/v'
+       --certificate-oidc-issuer https://token.actions.githubusercontent.com
+       --certificate-github-workflow-repository my-org/authz-policy
+       --certificate-github-workflow-ref refs/heads/main
+       --deployed tenants/sales.abac.auto.tfvars.json
+   - run: terraform plan -out tfplan
+   ```
+
+   `--deployed` finds the subject by path suffix and fails (exit 1) on a
+   file that was edited, is stale, or comes from another run. Verify
+   every tenant's file the plan reads.
+4. Under `native_grant`, once the module has rendered the reconciler's
+   `desired.json`, check it too:
+   `authztools lakehouse check-desired --plan authz-bundle/plans/<target>
+   --desired <rendered desired.json>` (exit 1 on an unproved, missing or
+   changed mapping).
+
+A key-signed bundle works the same with `--key cosign.pub` instead of the
+certificate checks.
 
 ## 6. Continuous integration
 

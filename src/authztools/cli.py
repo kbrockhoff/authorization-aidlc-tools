@@ -574,7 +574,11 @@ def _verify_attestation(args: argparse.Namespace) -> int:
         args.key, args.certificate_identity, args.certificate_oidc_issuer, args.certificate_identity_regexp,
         args.certificate_github_workflow_repository, args.certificate_github_workflow_ref,
     )  # fmt: skip
-    problems = verify(Toolchain.discover(["cosign"]), args.bundle, signing, args.subject)
+    deployed: list[tuple[Path, str | None]] = []
+    for d in args.deployed:
+        path, _, name = d.partition("=")
+        deployed.append((Path(path), name or None))
+    problems = verify(Toolchain.discover(["cosign"]), args.bundle, signing, args.subject, deployed)
     for p in problems:
         print(f"  FAIL {p}")
     print("attestation verified: signature, every subject digest, and the predicate" if not problems
@@ -894,6 +898,14 @@ def _add_report_parsers(sub: Any) -> None:
         default=[],
         metavar="PATH",
         help="a file that must be an attested subject (relative to the bundle; repeatable)",
+    )
+    av.add_argument(
+        "--deployed",
+        action="append",
+        default=[],
+        metavar="PATH[=SUBJECT]",
+        help="a file outside the bundle, as it is about to be deployed, that must equal an attested "
+        "subject: named, or found by path suffix (tenants/sales.abac.auto.tfvars.json); repeatable",
     )
     av.set_defaults(func=_verify_attestation)
 

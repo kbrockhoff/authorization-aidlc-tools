@@ -299,8 +299,11 @@ Lake Formation resources
 ([ADR-0004](../adr/0004-lakehouse-policy-authority.md)). There, the
 `lakehouse-abac` target generates the module's
 `tenants/<tenant>.abac.auto.tfvars.json`. The lakehouse deployment
-pipeline verifies it as an attested subject before `terraform plan`
-(`authztools-ngl.11`), and the reconciler's `desired.json` (checked
+pipeline verifies its committed copy against the signed bundle before
+`terraform plan`, with `authztools attestation verify --deployed
+tenants/<tenant>.abac.auto.tfvars.json` (by digest of the attested subject
+`plans/<target>/tenants/<tenant>.abac.auto.tfvars.json`; consumer steps in
+[the guide](../guide/policy-repository.md), §5.5.1, `authztools-ngl.11`), and the reconciler's `desired.json` (checked
 against the proved mappings, `desired:` on the target) before packaging
 the reconciler (`authztools-ngl.10`). The nightly drift check for a lakehouse tenant is
 `authztools lakehouse drift`: grants carrying the reconciler's ownership

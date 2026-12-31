@@ -942,6 +942,18 @@ uv run authztools attestation verify --bundle audit/ \
 file to be an attested subject. An apply job names every file it is about
 to deploy, so it cannot deploy a file the signature does not cover.
 
+`--deployed PATH[=SUBJECT]` (repeatable) checks a file **outside** the
+bundle, as another repository is about to deploy it: it must have the
+digest of an attested subject, named or found by path suffix. The
+lakehouse deployment pipeline uses it for its copy of the generated
+tfvars:
+
+```bash
+uv run authztools attestation verify --bundle audit/ --key cosign.pub \
+  --deployed tenants/sales.abac.auto.tfvars.json
+# matches plans/<target>/tenants/sales.abac.auto.tfvars.json in the bundle
+```
+
 ### Access diff between two reports
 
 `authztools diff` shows who gains or loses which actions on which
