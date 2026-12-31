@@ -642,6 +642,33 @@ session_tags:                                     # Cedar attribute -> its sessi
   edit the file by hand.
 - The module renders the reconciler's `desired.json` from the mappings, so
   this target does not write it.
+- **Other grants in the account** ([example](tests/fixtures/lakehouse-account/)).
+  Lake Formation adds every grant together, so static personas, row
+  filters and mappings made outside this policy must be proved too.
+  `authztools lakehouse account-state` writes them from the module's
+  `tenants` input and its `attribute_mappings` output; pass the file as
+  `--account-state` (or `account_state:` on the report target), and I6
+  proves them with the generated mappings. An exceeding persona is
+  refuted with a counterexample, and a persona whose role the source
+  does not know is refuted at once. Only reads and describes are proved,
+  not writes.
+
+  ```bash
+  uv run authztools lakehouse account-state --tenant sales \
+    --tenants tenants.auto.tfvars.json --attribute-mappings tf-output.json \
+    --plan lakehouse/ --platform-principal "$RECONCILER_ROLE_ARN" \
+    --out data/lakehouse-account-state.json
+  ```
+- **Drift**: `authztools lakehouse drift --plan lakehouse/ --permissions
+  perms.json --account-state data/lakehouse-account-state.json` classifies
+  `aws lakeformation list-permissions` output, listed by the tenant's
+  resources. A grant whose condition ends with the reconciler's marker
+  `"lakehouse-abac:<tenant>" == "lakehouse-abac:<tenant>"` is owned, not
+  foreign, if a `native_grant` mapping makes its principal eligible.
+  Unmarked grants to principals the account state lists are declared.
+  Everything else, `IAM_ALLOWED_PRINCIPALS` and another tenant's marker
+  fail open (exit 1). Missing reconciler grants are not checked: the
+  reconciler works them out from live table tags.
 
 The command exits 1 if I6 is not proved, and 2 if the translation is
 refused.

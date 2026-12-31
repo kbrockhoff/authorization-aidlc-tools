@@ -1,0 +1,85 @@
+{
+  "PrincipalResourcePermissions": [
+    {
+      "Principal": {
+        "DataLakePrincipalIdentifier": "arn:aws:iam::111122223333:role/analyst"
+      },
+      "Resource": {
+        "Table": {
+          "CatalogId": "111122223333:s3tablescatalog/sales-consumption",
+          "DatabaseName": "sales",
+          "Name": "orders"
+        }
+      },
+      "Permissions": [
+        "SELECT",
+        "DESCRIBE"
+      ],
+      "PermissionsWithGrantOption": [],
+      "Condition": {
+        "Expression": "aws:PrincipalTag/Department IN ('Sales') && \"lakehouse-abac:sales\" == \"lakehouse-abac:sales\""
+      }
+    },
+    {
+      "Principal": {
+        "DataLakePrincipalIdentifier": "arn:aws:iam::111122223333:role/analyst_eu"
+      },
+      "Resource": {
+        "Table": {
+          "CatalogId": "111122223333:s3tablescatalog/sales-consumption",
+          "DatabaseName": "sales",
+          "Name": "orders"
+        }
+      },
+      "Permissions": [
+        "SELECT",
+        "DESCRIBE"
+      ],
+      "PermissionsWithGrantOption": [],
+      "Condition": {
+        "Expression": "aws:PrincipalTag/Department IN ('Sales') && aws:PrincipalTag/Level IN ('Senior') && \"lakehouse-abac:sales\" == \"lakehouse-abac:sales\""
+      }
+    },
+    {
+      "Principal": {
+        "DataLakePrincipalIdentifier": "arn:aws:iam::111122223333:role/analyst"
+      },
+      "Resource": {
+        "LFTagPolicy": {
+          "CatalogId": "111122223333",
+          "ResourceType": "TABLE",
+          "Expression": [
+            {
+              "TagKey": "sensitivity",
+              "TagValues": [
+                "public"
+              ]
+            }
+          ]
+        }
+      },
+      "Permissions": [
+        "SELECT",
+        "DESCRIBE"
+      ],
+      "PermissionsWithGrantOption": []
+    },
+    {
+      "Principal": {
+        "DataLakePrincipalIdentifier": "arn:aws:iam::111122223333:role/lakehouse-sales-abac-reconciler"
+      },
+      "Resource": {
+        "Database": {
+          "CatalogId": "111122223333:s3tablescatalog/sales-consumption",
+          "Name": "sales"
+        }
+      },
+      "Permissions": [
+        "DESCRIBE"
+      ],
+      "PermissionsWithGrantOption": [
+        "DESCRIBE"
+      ]
+    }
+  ]
+}

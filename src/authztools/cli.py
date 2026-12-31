@@ -361,13 +361,16 @@ def _translate_lakeformation(args: argparse.Namespace) -> int:
 
 def _translate_lakehouse(args: argparse.Namespace) -> int:
     from authztools.translate.lakeformation.config import LakeFormationError  # noqa: PLC0415
+    from authztools.translate.lakehouse.account import load_account  # noqa: PLC0415
     from authztools.translate.lakehouse.translator import tfvars_path, translate  # noqa: PLC0415
 
     tc = Toolchain.discover()
     try:
+        account = load_account(args.account_state.read_text()) if args.account_state else None
         t = translate(
-            tc, args.schema, args.policies, args.entities, args.config.read_text(), prove=not args.no_proof
-        )
+            tc, args.schema, args.policies, args.entities, args.config.read_text(), prove=not args.no_proof,
+            account=account,
+        )  # fmt: skip
     except LakeFormationError as e:  # LakehouseError included
         print(f"authztools: lakehouse translation refused: {e}", file=sys.stderr)
         return EXIT_REFUSED
@@ -743,6 +746,7 @@ def build_parser() -> argparse.ArgumentParser:
     ex.add_argument("--counterexample", required=True, metavar="ID")
     ex.set_defaults(func=_explain)
     _add_keto_parsers(sub)
+    _add_lakehouse_tools(sub)
     return p
 
 
@@ -898,7 +902,105 @@ def _add_lakehouse_parser(trs: Any) -> None:
         "--out", type=Path, required=True, help="directory for lakehouse-plan.json, the tfvars and the model"
     )
     lh.add_argument("--no-proof", action="store_true", help="skip the I6 proof and the completeness check")
+    lh.add_argument(
+        "--account-state",
+        type=Path,
+        help="grants outside the plan (personas, row filters, other mappings), proved with the mappings",
+    )
     lh.set_defaults(func=_translate_lakehouse)
+
+
+def _add_lakehouse_tools(sub: Any) -> None:
+    lk = sub.add_parser("lakehouse", help="terraform-aws-lakehouse accounts: account state and drift")
+    lks = lk.add_subparsers(dest="lakehouse_command", required=True)
+    st = lks.add_parser(
+        "account-state", help="write the account state from the module's tenants input and outputs"
+    )
+    st.add_argument("--tenant", required=True)
+    st.add_argument(
+        "--tenants", type=Path, required=True, help="JSON: the module's `tenants` value or a tfvars file"
+    )
+    st.add_argument(
+        "--attribute-mappings",
+        type=Path,
+        help="JSON: the module's attribute_mappings output (`terraform output -json` works)",
+    )
+    st.add_argument(
+        "--plan", type=Path, help="lakehouse-plan.json: its mappings, deployed unchanged, are left out"
+    )
+    st.add_argument(
+        "--platform-principal", action="append", default=[], metavar="ARN",
+        help="a principal whose grants are the platform's own (reconciler, data access, admins); repeatable",
+    )  # fmt: skip
+    st.add_argument("--out", type=Path, required=True)
+    st.set_defaults(func=_lakehouse_account_state)
+    dr = lks.add_parser(
+        "drift", help="classify live Lake Formation grants against the plan and account state"
+    )
+    dr.add_argument("--plan", type=Path, required=True, help="lakehouse-plan.json (or its directory)")
+    dr.add_argument(
+        "--permissions", type=Path, required=True,
+        help="JSON: `aws lakeformation list-permissions` output, listed by the tenant's resources",
+    )  # fmt: skip
+    dr.add_argument("--account-state", type=Path, help="the account state the plan was proved with")
+    dr.add_argument("--json", type=Path, help="write the drift as JSON")
+    dr.set_defaults(func=_lakehouse_drift)
+
+
+def _lakehouse_account_state(args: argparse.Namespace) -> int:
+    from authztools.translate.lakehouse.account import dump, from_module  # noqa: PLC0415
+    from authztools.translate.lakehouse.config import LakehouseError  # noqa: PLC0415
+
+    try:
+        generated = None
+        if args.plan:
+            plan = json.loads(_plan_file(args.plan).read_text())
+            generated = {m["name"]: m for m in plan.get("mappings", [])}
+        doc = from_module(
+            args.tenant,
+            json.loads(args.tenants.read_text()),
+            json.loads(args.attribute_mappings.read_text()) if args.attribute_mappings else None,
+            generated,
+            args.platform_principal,
+        )
+    except (LakehouseError, OSError, json.JSONDecodeError) as e:
+        print(f"authztools: lakehouse account state refused: {e}", file=sys.stderr)
+        return EXIT_REFUSED
+    args.out.write_text(dump(doc))
+    n = sum(len(doc.get(k) or []) for k in doc if k not in ("format", "tenant"))
+    print(f"wrote {args.out}: {n} grants outside the plan for tenant {args.tenant}")
+    return 0
+
+
+def _plan_file(p: Path) -> Path:
+    return p / "lakehouse-plan.json" if p.is_dir() else p
+
+
+def _lakehouse_drift(args: argparse.Namespace) -> int:
+    from authztools.translate.lakehouse.account import load_account  # noqa: PLC0415
+    from authztools.translate.lakehouse.config import LakehouseError  # noqa: PLC0415
+    from authztools.translate.lakehouse.drift import drift, load_permissions  # noqa: PLC0415
+
+    try:
+        plan = json.loads(_plan_file(args.plan).read_text())
+        account = load_account(args.account_state.read_text()) if args.account_state else None
+        r = drift(load_permissions(json.loads(args.permissions.read_text())), plan, account)
+    except (LakehouseError, OSError, json.JSONDecodeError) as e:
+        print(f"authztools: lakehouse drift refused: {e}", file=sys.stderr)
+        return EXIT_REFUSED
+    failing = [i for i in r.items if i.fails_open]
+    print(
+        f"Lakehouse drift for tenant {plan.get('tenant')}: {r.owned} reconciler grants owned, "
+        f"{r.declared} declared, {len(r.items)} differences, {len(failing)} fail open"
+    )
+    for i in r.items:
+        tag = "FAIL-OPEN" if i.fails_open else "drift"
+        print(f"  {tag} {i.kind}: {i.detail.get('principal')} {i.detail.get('permissions', '')}")
+    for n in r.not_checked:
+        print(f"  not checked: {n}")
+    if args.json:
+        args.json.write_text(json.dumps(r.to_json(), indent=2) + "\n")
+    return 0 if r.passed else EXIT_UNSOUND
 
 
 def _add_lint_parsers(sub: Any) -> None:

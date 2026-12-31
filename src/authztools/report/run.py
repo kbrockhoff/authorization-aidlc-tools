@@ -67,6 +67,7 @@ from authztools.translate.lakeformation.translator import (
     session_tag_assumption,
 )
 from authztools.translate.lakeformation.translator import translate as translate_lakeformation
+from authztools.translate.lakehouse.account import load_account as load_lh_account
 from authztools.translate.lakehouse.config import LakehouseError
 from authztools.translate.lakehouse.translator import ENVELOPE as LH_ENVELOPE
 from authztools.translate.lakehouse.translator import MODEL_AND_BINDINGS as LH_MODEL_AND_BINDINGS
@@ -141,8 +142,10 @@ def load_config(path: Path) -> ReportConfig:
             raise ReportError(
                 f"target {tid}: `config` is required" + (" (the deployed keto.yml)" if kind == "keto" else "")
             )
-        if "account_state" in spec and kind != "lakeformation":
-            raise ReportError(f"target {tid}: account_state applies to lakeformation targets only")
+        if "account_state" in spec and kind not in ("lakeformation", "lakehouse-abac"):
+            raise ReportError(
+                f"target {tid}: account_state applies to lakeformation and lakehouse-abac targets only"
+            )
         accept = tuple(str(x) for x in cast("list[object]", spec.get("accept") or []))
         if accept and kind != "keto":
             raise ReportError(f"target {tid}: accept applies to keto targets only")
@@ -577,7 +580,10 @@ def _targets(
             _lakeformation(b, t, lf, cfg, out, rules)
         elif t.kind == "lakehouse-abac":
             try:
-                lh = translate_lakehouse(tc, cfg.schema, cfg.policies, cfg.entities, t.config.read_text())
+                account = load_lh_account(t.account_state.read_text()) if t.account_state else None
+                lh = translate_lakehouse(
+                    tc, cfg.schema, cfg.policies, cfg.entities, t.config.read_text(), account=account
+                )
             except LakehouseError as e:
                 raise ReportError(f"target {t.id}: lakehouse translation refused: {e}") from e
             _lakehouse(b, t, lh, cfg, out, rules)
@@ -1236,7 +1242,14 @@ def _lakehouse(
         artifact=b.add_input(t.config, "platform-model", target=t.id),
         method="lint L8 checks every attribute a data rule reads is declared with its source",
     )  # fmt: skip
-    b.add_assumption(ids[3], "platform-model", texts[1], "unvalidated", target=t.id)
+    if t.account_state is not None:  # the account state's grants are part of the proved model
+        b.add_assumption(
+            ids[3], "platform-model", texts[1], "unvalidated", target=t.id,
+            artifact=b.add_input(t.account_state, "platform-model", target=t.id),
+            method="authztools lakehouse drift: every live grant is the reconciler's, declared, or drift",
+        )  # fmt: skip
+    else:
+        b.add_assumption(ids[3], "platform-model", texts[1], "unvalidated", target=t.id)
     for g in lh.gaps:
         b.add_finding("lakehouse/completeness-gap", "note", f"fail closed: {g}", target=t.id)
     comp = lh.completeness or {}

@@ -300,7 +300,12 @@ Lake Formation resources
 `lakehouse-abac` target generates the module's
 `tenants/<tenant>.abac.auto.tfvars.json`. The lakehouse deployment
 pipeline verifies it as an attested subject before `terraform plan`
-(`authztools-ngl.11`).
+(`authztools-ngl.11`). The nightly drift check for a lakehouse tenant is
+`authztools lakehouse drift`: grants carrying the reconciler's ownership
+marker are owned, the account state's personas are declared, and any
+other grant fails open (`authztools-ngl.9`). The account state, generated
+from the module's `tenants` input and `attribute_mappings` output, is
+part of the I6 model.
 
 Extra inputs: `iac` (`terraform` or `cloudformation`), `aws-region`,
 `terraform-backend-config` (path; Terraform only), `stack-name`

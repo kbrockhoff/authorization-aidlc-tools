@@ -77,10 +77,10 @@ from authztools.translate.lakeformation.translator import (
     tag_of,
     uid,
 )
+from authztools.translate.lakehouse.account import LakehouseAccount, render_external, session_cond
 from authztools.translate.lakehouse.config import (
     LakehouseConfig,
     LakehouseError,
-    SessionTag,
     lakeformation_text,
     load_config,
 )
@@ -88,6 +88,7 @@ from authztools.verify.counterexample import CounterexampleError, Minimised, Rep
 
 MODEL_AND_BINDINGS = "lakehouse_model+bindings.cedar"  # the left-hand side of the I6 implication
 ENVELOPE = "lakehouse_tenant_envelope.cedar"  # the right-hand side of the tenant-isolation implication
+ACCOUNT_MODEL = "lakehouse_account_model.cedar"  # the account state's grants (part of the model)
 FORMAT = "authztools/lakehouse-abac-plan/1"
 
 Point = tuple[str, ...]  # tag values, in the order of the lattice keys (table, then column keys)
@@ -138,6 +139,9 @@ class LakehousePlan:
     envelope: str = ""  # "never cross-tenant": the tenant's (and zones') data only; empty: no tenant label
     tenant: ProofStatus | None = None  # model + bindings => envelope (ngl.7)
     tenant_failing: list[str] = field(default_factory=list[str])
+    account: LakehouseAccount | None = None  # grants outside the plan, in the I6 model (ngl.9)
+    external: str = ""  # their Cedar permits
+    external_refuted: list[str] = field(default_factory=list[str])  # refuted without a proof
 
     def tfvars(self) -> dict[str, Any]:
         c = self.config
@@ -195,6 +199,9 @@ class LakehousePlan:
             "I6": None
             if self.i6 is None
             else {"status": self.i6.value, "failing": self.i6_failing, "completeness": self.completeness},
+            "account_state": None
+            if self.account is None
+            else {"grants": len(self.account.grants(c)), "refuted": self.external_refuted},
             "tenant_isolation": None
             if self.tenant is None
             else {"status": self.tenant.value, "failing": self.tenant_failing},
@@ -206,13 +213,17 @@ class LakehousePlan:
             f"{st.key} -> {st.attribute} ({', '.join(f'{tv}={st.literal(tv)}' for tv in st.values)})"
             for st in c.session.values()
         )
+        outside = (
+            "no other grant reaches the tenant's data: static personas, other mappings and hand-made "
+            "grants are outside the proof (no account state)"
+            if self.account is None
+            else "the account state lists every grant on the tenant's data besides the plan's mappings and "
+            "the reconciler's marked grants (static personas, row filters, other mappings); writes are "
+            "not proved; `authztools lakehouse drift` checks the account against it"
+        )
         return [
             {"kind": "platform-model", "text": MODULE_MODEL},
-            {
-                "kind": "platform-model",
-                "text": "no other grant reaches the tenant's data: static personas, other mappings and "
-                "hand-made grants are outside the proof until account state covers them (authztools-ngl.9)",
-            },
+            {"kind": "platform-model", "text": outside},
             {
                 "kind": "data-binding",
                 "text": "the catalog resources carry exactly the snapshot's labels; each IAM session is "
@@ -226,6 +237,8 @@ class LakehousePlan:
         out.mkdir(parents=True, exist_ok=True)
         (out / "lakehouse-plan.json").write_text(json.dumps(self.to_json(), indent=2) + "\n")
         (out / "lakehouse_model.cedar").write_text(self.model)
+        if self.account is not None:
+            (out / ACCOUNT_MODEL).write_text(self.external)
         (out / "lakehouse_bindings.cedar").write_text(self.bindings)
         (out / MODEL_AND_BINDINGS).write_text(self.model + "\n" + self.bindings)
         if self.envelope:
@@ -949,12 +962,6 @@ def _mapping(
 # --------------------------------------------------------------------------- module semantics (Cedar)
 
 
-def _principal_cond(st: SessionTag, tag_values: Sequence[str]) -> str:
-    alts = [f"principal.{st.attribute} == {st.literal(tv)}" for tv in tag_values]
-    cond = alts[0] if len(alts) == 1 else "(" + " || ".join(alts) + ")"
-    return f"principal has {st.attribute} && {cond}" if st.optional else cond
-
-
 def render_model(plan: LakehousePlan, src: Source) -> str:
     lh, cfg = plan.config, src.cfg
     out = ["// GENERATED: lakehouse attribute mappings as Cedar (trust base: lakehouse module model)"]
@@ -966,8 +973,8 @@ def render_model(plan: LakehousePlan, src: Source) -> str:
                 labels = [(dkey, dvals), *m.statics]
                 for a in cfg.permissions:
                     for lv in sorted(src.applies(a)):
-                        conds = [_principal_cond(st, [tv])]
-                        conds += [_principal_cond(lh.session[ra], tvs) for ra, tvs in m.require]
+                        conds = [session_cond(st, [tv])]
+                        conds += [session_cond(lh.session[ra], tvs) for ra, tvs in m.require]
                         conds += [tag_cond(cfg, tag_of(cfg, k), lv, vals) for k, vals in labels]
                         pol = permit(
                             f"lakehouse.{m.name}.{role}.{i}.{a}.{lv}",
@@ -1037,6 +1044,9 @@ def prove_i6(
         msg = "; ".join(m for d in v.diagnostics for m in d.flatten())
         raise LakehouseError(f"the generated lakehouse model does not validate against the schema: {msg}")
     statuses: set[ProofStatus] = set()
+    plan.i6_failing += plan.external_refuted  # grants to principals the source does not know
+    if plan.external_refuted:
+        statuses.add(ProofStatus.REFUTED)
     plan.i6_envs = i6_envs(src)
     for env in plan.i6_envs:
         r = tc.cedar.implies(env, schema, lhs, policies)
@@ -1224,8 +1234,9 @@ def _lattice_of(src: Source) -> _Lattice:
 
 
 def translate(
-    tc: Toolchain, schema: Path, policies: Path, entities: Path, config_text: str, *, prove: bool = True
-) -> LakehousePlan:
+    tc: Toolchain, schema: Path, policies: Path, entities: Path, config_text: str, *, prove: bool = True,
+    account: LakehouseAccount | None = None,
+) -> LakehousePlan:  # fmt: skip
     schema_json = tc.cedar.translate_schema(schema)
     lh = load_config(config_text, schema_json)
     src = load_source(tc, schema, policies, entities, lakeformation_text(_o(yaml.safe_load(config_text))))
@@ -1239,6 +1250,12 @@ def translate(
         )
         plan = LakehousePlan(lh, mappings, report, decided.gaps + gaps)
         plan.model = render_model(plan, src)
+        if account is not None:
+            if account.tenant != lh.tenant:
+                raise LakehouseError(f"account state is for tenant {account.tenant!r}, not {lh.tenant!r}")
+            plan.account = account
+            plan.external, plan.external_refuted = render_external(account, lh, src)
+            plan.model += "\n" + plan.external
         plan.bindings = render_bindings(src)
         plan.envelope = render_envelope(lh, src)
         if prove:

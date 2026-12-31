@@ -97,6 +97,7 @@ class LakehouseConfig:
     method: str
     zones: tuple[str, ...] | None  # None: the tenant's zones
     actions: tuple[str, ...]  # source actions the module's read-only grant stands for
+    describe_action: str | None  # the one DESCRIBE stands for (metadata personas); None: every action
     variable: str  # tfvars variable the generated file sets
     labels: Mapping[str, str]  # lakehouse label (domain, sensitivity, regulation:<r>) -> LF tag key
     session: Mapping[str, SessionTag]  # principal attribute -> its session tag
@@ -327,11 +328,19 @@ def load_config(text: str, schema: Mapping[str, Any]) -> LakehouseConfig:
         method=method,
         zones=None if zones is None else tuple(_strs(zones)),
         actions=actions,
+        describe_action=_describe(d, actions),
         variable=str(d.get("variable", "abac_attribute_mappings")),
         labels=labels,
         session=session,
         lf=lf,
     )
+
+
+def _describe(d: dict[str, Any], actions: tuple[str, ...]) -> str | None:
+    v = d.get("describe_action", "describe" if "describe" in actions else None)
+    if v is not None and v not in actions:
+        raise LakehouseError(f"describe_action {v!r} is not one of actions {list(actions)}")
+    return None if v is None else str(v)
 
 
 def load_config_lf(text: str, schema: Mapping[str, Any]) -> Config:

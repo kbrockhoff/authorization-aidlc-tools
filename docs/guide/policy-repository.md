@@ -431,6 +431,19 @@ as `tenants/<tenant>.abac.auto.tfvars.json`
   `abac_attribute_mappings`, set `variable` to change it), merge it
   into the tenant's mappings, and AND `require_session_tags` into the
   mapping's grant condition.
+- Set `account_state:` to the file `authztools lakehouse account-state`
+  writes from the module's `tenants` input and `attribute_mappings`
+  output. I6 then proves the tenant's static personas, row filters and
+  mappings made elsewhere together with the generated mappings: Lake
+  Formation adds every grant together. Without it, the report assumes no
+  other grant reaches the tenant's data (`T-LH-ACCOUNT`). Regenerate it
+  whenever the tenant definition changes. `describe_action` names the
+  source action that DESCRIBE stands for (default `describe`), so
+  metadata personas are proved for it alone.
+- The nightly drift check runs `authztools lakehouse drift` on
+  `ListPermissions` output for the tenant's resources: the reconciler's
+  marked grants are owned, the account state's principals are declared,
+  and anything else fails open.
 
 ## 6. Continuous integration
 
