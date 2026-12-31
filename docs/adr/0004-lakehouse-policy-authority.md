@@ -114,8 +114,10 @@ Option 2.
 - f78.6 (module grants as account facts) is still needed. It is part
   of `authztools-ngl.9`.
 - The lakehouse module needs small amendments: generated mappings (D2),
-  conditions on several session attributes (D4), and owned-grant drift
-  semantics (D9). These are tracked in `terraform-aws-lakehouse`.
+  conditions on several session attributes (D4: `authztools` emits them
+  as a mapping's `require_session_tags`, ANDed into its `native_grant`
+  condition), and owned-grant drift semantics (D9). These are tracked in
+  `terraform-aws-lakehouse`.
 - Until `lakehouse-abac` exists, `authztools` has no supported output
   for lakehouse accounts. The dpspec guidance stays: do not apply
   `authztools` Lake Formation output to a lakehouse account.

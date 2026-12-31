@@ -30,13 +30,21 @@ when {
     [Domain::"sales", Domain::"marketing"].contains(resource.table.database.domain)))
 };
 
-// Senior sales staff read confidential sales data: two session tags together
-// (not a single-attribute mapping: authztools-ngl.5).
+// Senior sales staff read confidential sales data: two session tags together.
+// One conditional mapping (Department drives domain, Level ANDed in): two
+// single-label mappings would add up and over-grant (authztools-ngl.5).
 @id("SENIOR.table")
 permit (principal is User, action in [Action::"read", Action::"describe"], resource is Table)
 when {
   principal.department == Department::"sales" && principal.level == "senior" &&
   resource.database.domain == Domain::"sales"
+};
+
+@id("SENIOR.column")
+permit (principal is User, action in [Action::"read", Action::"describe"], resource is Column)
+when {
+  principal.department == Department::"sales" && principal.level == "senior" &&
+  resource.table.database.domain == Domain::"sales"
 };
 
 // Nobody reads PII columns.

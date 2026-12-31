@@ -73,7 +73,7 @@ policy (*.cedar, *.dw) ──► lint ──► verify (SymCC proofs, counterexa
 | Google preflight and drift, read-only (`authztools google preflight`, `authztools google drift`) | **Working** (recorded API shapes; no dry-run check yet) | `src/authztools/translate/google/live.py` |
 | Lake Formation translator: LF-Tags, tag-expression grants, data cells filters, I6 proof (`authztools translate lakeformation`) | **Working** | `src/authztools/translate/lakeformation/` |
 | Lake Formation: users in a shared IAM role, with session-tag attributes proved for every value (`role_type`) | **Working** (unconditioned grants only) | `src/authztools/translate/lakeformation/` |
-| Lakehouse accounts (`terraform-aws-lakehouse`): the tenant's `attribute_mappings` as tfvars JSON, proved against the module's semantics (`authztools translate lakehouse-abac`, [ADR-0004](docs/adr/0004-lakehouse-policy-authority.md)) | **Working** (single-attribute mappings) | `src/authztools/translate/lakehouse/` |
+| Lakehouse accounts (`terraform-aws-lakehouse`): the tenant's `attribute_mappings` as tfvars JSON, proved against the module's semantics (`authztools translate lakehouse-abac`, [ADR-0004](docs/adr/0004-lakehouse-policy-authority.md)) | **Working** (enum and `String` session tags) | `src/authztools/translate/lakehouse/` |
 
 Work is tracked with [beads](https://github.com/gastownhall/beads):
 `bd ready` lists what is available.
@@ -578,13 +578,24 @@ session_tags:                                     # Cedar attribute -> its sessi
   label varies with the tag value; `sensitivity_values`, `domains` and
   `regulations` are the mapping's static dimensions. Roles with identical
   mappings share one mapping.
+- **Rules that combine session tags** (department **and** level): when a
+  tag value's access still depends on another session tag, the policies
+  are decided again for every combination of their values. Access that
+  holds only for a combination becomes **one** mapping: the first
+  attribute drives its label, and the others are ANDed into the same
+  grant condition (`require_session_tags = {Level = ["Senior"]}`,
+  `native_grant` only). Two single-label mappings would add up and grant
+  junior sales staff, or senior staff of any department, what only senior
+  sales staff may read; I6 refutes that split. Under `attribute_role` such
+  access is not granted and is reported.
 - **I6**: the mappings, re-expressed as Cedar with the module's semantics
   (`lakehouse_model.cedar`), plus the bindings, are proved by SymCC to
   imply the source, for every session-tag value.
-- Fail closed and reported: rules that combine two session tags
-  (`authztools-ngl.5`), writes (mappings are read-only), points a mapping
-  cannot select (only data under a regulation), and access that holds for
-  one mapped action but not the other.
+- Fail closed and reported: combined session tags under `attribute_role`
+  or with more than 64 value combinations, writes (mappings are
+  read-only), points a mapping cannot select (only data under a
+  regulation), and access that holds for one mapped action but not the
+  other.
 - A session tag encodes an enum or a `String` attribute. Long ranks and
   sets need an encoding (`authztools-ngl.6`). Two session tags may not
   drive the same label; the module refuses that as ambiguous.
@@ -592,8 +603,9 @@ session_tags:                                     # Cedar attribute -> its sessi
   `abac_attribute_mappings = {<tenant> = {...}}` (`variable` in the
   config). It is written only for proved mappings, and `authztools report`
   lists it as an attested subject. The lakehouse module must accept this
-  variable and merge it into the tenant's `attribute_mappings`; do not edit
-  the file by hand.
+  variable and merge it into the tenant's `attribute_mappings`, and must
+  AND a mapping's `require_session_tags` into its grant condition; do not
+  edit the file by hand.
 - The module renders the reconciler's `desired.json` from the mappings, so
   this target does not write it.
 

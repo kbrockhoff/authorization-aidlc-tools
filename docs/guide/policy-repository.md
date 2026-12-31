@@ -386,16 +386,19 @@ as `tenants/<tenant>.abac.auto.tfvars.json`
 - `session_tags` gives, per user attribute, the tag key, the IdP that
   asserts it (`source`, also the mapping's `trusted_tag_sources`), the
   label it drives, and how IdP values encode Cedar values.
-- Write rules as single-attribute conditions where you can: a rule that
-  needs two session tags at once (department **and** level) is reported
-  and not granted until `authztools-ngl.5`.
+- A rule that needs two session tags at once (department **and** level)
+  becomes one mapping with `require_session_tags`, under `native_grant`.
+  Under `attribute_role` it is reported and not granted. Keep the number
+  of tag values small: each combination is decided separately (at most 64
+  per rule).
 - The report lists the tfvars file as an attested subject. In the
   lakehouse deployment pipeline, verify it before `terraform plan`
   (`attestation verify --subject tenants/<tenant>.abac.auto.tfvars.json`)
   and never edit it by hand.
 - The module must accept the generated variable (default
-  `abac_attribute_mappings`, set `variable` to change it) and merge it
-  into the tenant's mappings.
+  `abac_attribute_mappings`, set `variable` to change it), merge it
+  into the tenant's mappings, and AND `require_session_tags` into the
+  mapping's grant condition.
 
 ## 6. Continuous integration
 

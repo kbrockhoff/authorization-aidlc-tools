@@ -23,14 +23,21 @@ Method, per eligible role (users in a shared IAM role) and session tag:
    label varies with the tag value; every other label is a static
    dimension of the mapping (`sensitivity_values`, `domains`,
    `regulations`). Boxes with equal static dimensions become one mapping.
-4. I6: the mappings, re-expressed as Cedar with the module's semantics
+4. Rules that combine session attributes (authztools-ngl.5): when a
+   tag value leaves residuals over other session attributes, the policies
+   are specialised again over every combination of their values. Points
+   allowed only for a combination become one conditional mapping: the
+   first attribute drives its label, the others are ANDed into the same
+   grant condition (`require_session_tags`, `native_grant` only). Separate
+   single-label mappings would add up and over-grant.
+5. I6: the mappings, re-expressed as Cedar with the module's semantics
    (`principal in Role && principal.<attribute> == <value> && labels`),
    plus binding assumptions, are proved by SymCC to imply the source.
 
 Rules the mappings cannot express are not granted (fail closed) and are
-reported: rules that combine two session attributes (authztools-ngl.5),
-writes (the module is read-only), and points a mapping cannot select,
-such as "only data under regulation r".
+reported: combined attributes under `attribute_role`, writes (the module
+is read-only), and points a mapping cannot select, such as "only data
+under regulation r".
 """
 
 from __future__ import annotations
@@ -102,6 +109,8 @@ class AttributeMapping:
     statics: tuple[tuple[str, tuple[str, ...]], ...]  # LF tag key -> allowed values (other labels)
     roles: tuple[str, ...]  # eligible Role ids
     source_rules: tuple[str, ...]
+    # other session attributes ANDed into the grant condition -> allowed IdP values (ngl.5)
+    require: tuple[tuple[str, tuple[str, ...]], ...] = ()
 
 
 @dataclass
@@ -148,7 +157,9 @@ class LakehousePlan:
             elif "true" in vals:  # regulation:<r>: data labelled yes is readable
                 regulations.append(label.split(":", 1)[1])
         d["regulations"] = sorted(regulations)
-        d["trusted_tag_sources"] = [st.source]
+        if m.require:  # one condition over several tags (native_grant); needs the module amendment
+            d["require_session_tags"] = {c.session[a].key: list(tvs) for a, tvs in m.require}
+        d["trusted_tag_sources"] = sorted({st.source, *(c.session[a].source for a, _ in m.require)})
         return d
 
     def to_json(self) -> dict[str, Any]:
@@ -213,9 +224,10 @@ MODULE_MODEL = (
     "terraform-aws-lakehouse 004 semantics: a mapping lets a session of an eligible principal whose tag "
     "carries a listed value SELECT and DESCRIBE the tenant's tables and columns in the mapping zones "
     "whose driven label is one of the value's translations and whose other labels are within the "
-    "static dimensions (data labelled yes for a regulation only if the regulation is listed); column "
-    "labels are honoured as for a static reader; a session without the tag, or with an unlisted value, "
-    "gets nothing; every grant carries the tenant term"
+    "static dimensions (data labelled yes for a regulation only if the regulation is listed); a mapping's "
+    "require_session_tags are ANDed into the same grant condition (each tag present with a listed "
+    "value); column labels are honoured as for a static reader; a session without the tag, or with an "
+    "unlisted value, gets nothing; every grant carries the tenant term"
 )
 
 
@@ -268,17 +280,22 @@ def _requests(src: Source, lat: _Lattice, role: str) -> list[Req]:
     return out
 
 
+Assign = tuple[tuple[str, str], ...]  # (attribute, IdP tag value) pairs; the first drives the label
+MAX_COMBINATIONS = 64  # value combinations tried for one rule that combines session attributes
+
+
 @dataclass
 class _Decided:
-    allowed: dict[tuple[str, str, str], set[Point]]  # (role, attribute, tag value) -> points
-    why: dict[tuple[str, str, str], set[str]]
+    allowed: dict[tuple[str, Assign], set[Point]]  # (role, assignment) -> points
+    why: dict[tuple[str, Assign], set[str]]
     gaps: list[str]
 
 
 def _points_for(
     src: Source, lat: _Lattice, dec: dict[Req, Decision], role: str, defaults: Point
-) -> tuple[set[Point], list[str]]:
-    """Points allowed for every mapped action (the module grants them together)."""
+) -> tuple[set[Point], list[str], set[Point]]:
+    """Points allowed for every mapped action (the module grants them together), gap
+    notes, and the points allowed for some mapped actions only."""
     cfg = src.cfg
     all_cols = list(itertools.product(*(tag_of(cfg, k).values for k in lat.col_keys)))
     per_action: list[set[Point]] = []
@@ -307,9 +324,62 @@ def _points_for(
     for pts in per_action:
         both &= pts
         union |= pts
-    if union - both:
-        partial.append(f"{len(union - both)} point(s) allowed for some mapped actions only")
-    return both, partial
+    return both, partial, union - both
+
+
+@dataclass
+class _RoleDecision:
+    points: set[Point]
+    notes: list[str]
+    some_actions: set[Point]  # allowed for some mapped actions only
+    depends: set[str]
+
+
+@dataclass
+class _Ctx:
+    tc: Toolchain
+    src: Source
+    lh: LakehouseConfig
+    lat: _Lattice
+    schema: Path
+    entities: Path
+    est: dict[str, Any]
+    defaults: Point
+    workdir: Path
+    n: int = 0
+
+    def who(self, role: str, assign: Assign) -> str:
+        tags = " ".join(f"{self.lh.session[a].key}={tv!r}" for a, tv in assign)
+        return f"{self.src.cfg.role_type}::{json.dumps(role)} {tags}"
+
+    def decide(self, assign: Assign) -> dict[str, _RoleDecision]:
+        """Per role: points allowed for every value of the unassigned attributes, gap notes,
+        points allowed for some mapped actions only, and the attributes residuals still read."""
+        est = self.est
+        for a, tv in assign:
+            est = specialise(est, a, self.lh.session[a].values[tv])
+        self.n += 1
+        pf = self.workdir / f"lakehouse_policies_{self.n}.json"
+        pf.write_text(json.dumps(est))
+        cfg = self.src.cfg
+        out: dict[str, _RoleDecision] = {}
+        for role in self.src.principals:
+            dec: dict[Req, Decision] = {}
+            depends: set[str] = set()
+            for r in _requests(self.src, self.lat, role):
+                res = self.tc.cedar.tpe(
+                    self.schema, pf, self.entities, cfg.principal_type, uid("Action", r[1]), r[2],
+                    principal_eid=member_id(role), resource_eid=r[3], policy_format="json",
+                )  # fmt: skip
+                if res.decision is Decision.ERROR:
+                    msg = "; ".join(x for d in res.diagnostics for x in d.flatten())
+                    raise LakehouseError(f"cedar tpe failed for {r} with {dict(assign)}: {msg}")
+                dec[r] = res.decision
+                if res.decision is Decision.UNKNOWN:
+                    depends |= {a for x in res.live_residuals() for a in RESIDUAL_ATTR.findall(x.condition)}
+            pts, notes, some = _points_for(self.src, self.lat, dec, role, self.defaults)
+            out[role] = _RoleDecision(pts, notes, some, depends - {a for a, _ in assign})
+        return out
 
 
 def _decide(
@@ -325,47 +395,90 @@ def _decide(
     tf = workdir / "lakehouse_tpe_entities.json"
     tf.write_text(json.dumps(src.entities + lat.entities + members))
     defaults = tuple(str(tag_of(cfg, k).default) for k in lat.col_keys)
+    ctx = _Ctx(tc, src, lh, lat, schema, tf, tc.cedar.translate_policy(policies), defaults, workdir)
     out = _Decided({}, {}, [])
-    est = tc.cedar.translate_policy(policies)
-    for n, (attr, st) in enumerate(sorted(lh.session.items())):
-        for m, (tv, cv) in enumerate(st.values.items()):
-            pf = workdir / f"lakehouse_policies_{n}_{m}.json"
-            pf.write_text(json.dumps(specialise(est, attr, cv)))
-            for role in src.principals:
-                dec: dict[Req, Decision] = {}
-                depends: set[str] = set()
-                for r in _requests(src, lat, role):
-                    res = tc.cedar.tpe(
-                        schema, pf, tf, pt, uid("Action", r[1]), r[2],
-                        principal_eid=member_id(role), resource_eid=r[3], policy_format="json",
-                    )  # fmt: skip
-                    if res.decision is Decision.ERROR:
-                        msg = "; ".join(x for d in res.diagnostics for x in d.flatten())
-                        raise LakehouseError(f"cedar tpe failed for {r} with {attr}={tv!r}: {msg}")
-                    dec[r] = res.decision
-                    if res.decision is Decision.UNKNOWN:
-                        depends |= {
-                            a for x in res.live_residuals() for a in RESIDUAL_ATTR.findall(x.condition)
-                        }
-                pts, partial = _points_for(src, lat, dec, role, defaults)
-                out.allowed[(role, attr, tv)] = pts
-                who = f"{cfg.role_type}::{json.dumps(role)} {st.key}={tv!r}"
-                if depends:
-                    out.gaps.append(
-                        f"{who}: some points also depend on {', '.join(sorted(depends))}; not granted "
-                        "(rules combining session attributes: authztools-ngl.5)"
-                    )
-                out.gaps += [
-                    f"{who}: {p}; not granted (a mapping grants read and describe together)" for p in partial
-                ]
+    pending: list[tuple[str, str, str, set[str]]] = []
+    some: dict[tuple[str, Assign], set[Point]] = {}
+    for attr, st in sorted(lh.session.items()):
+        for tv in st.values:
+            for role, rd in ctx.decide(((attr, tv),)).items():
+                key = (role, ((attr, tv),))
+                out.allowed[key], some[key] = rd.points, rd.some_actions
+                out.gaps += _partial(ctx.who(role, key[1]), rd.notes, rd.some_actions)
+                if rd.depends:
+                    pending.append((role, attr, tv, rd.depends))
+    out.gaps += _combine(ctx, out, some, pending)
     out.why = _why(tc, src, lh, lat, policies, out.allowed, workdir)
     return out
 
 
+def _partial(who: str, notes: list[str], some: set[Point]) -> list[str]:
+    if some:
+        notes = [*notes, f"{len(some)} point(s) allowed for some mapped actions only"]
+    return [f"{who}: {p}; not granted (a mapping grants read and describe together)" for p in notes]
+
+
+def _combine(
+    ctx: _Ctx, out: _Decided, some: dict[tuple[str, Assign], set[Point]],
+    pending: list[tuple[str, str, str, set[str]]],
+) -> list[str]:  # fmt: skip
+    """Second pass (ngl.5): decide every combination of the session attributes a tag
+    value's residuals read; points allowed only for a combination are conditional."""
+    lh = ctx.lh
+    gaps: list[str] = []
+    cache: dict[frozenset[tuple[str, str]], dict[str, _RoleDecision]] = {}
+    for role, attr, tv, depends in pending:
+        who = ctx.who(role, ((attr, tv),))
+        undeclared = depends - set(lh.session)
+        if undeclared:
+            gaps.append(
+                f"{who}: some points also depend on {', '.join(sorted(undeclared))}, not a declared "
+                "session tag; not granted"
+            )
+            continue
+        if lh.method != "native_grant":
+            gaps.append(
+                f"{who}: some points also depend on {', '.join(sorted(depends))}; combining session "
+                "attributes needs method native_grant (an attribute role carries one label value); "
+                "not granted"
+            )
+            continue
+        others = sorted(depends)
+        combos = list(itertools.product(*(lh.session[a].values for a in others)))
+        if len(combos) > MAX_COMBINATIONS:
+            gaps.append(
+                f"{who}: some points depend on {', '.join(others)}: {len(combos)} value combinations "
+                f"exceed {MAX_COMBINATIONS}; not granted"
+            )
+            continue
+        for combo in combos:
+            assign = tuple(sorted({(attr, tv), *zip(others, combo, strict=True)}))  # driver: first attribute
+            key = frozenset(assign)
+            if key not in cache:
+                cache[key] = ctx.decide(assign)
+            if (role, assign) in out.allowed:  # reached from another attribute of the combination
+                continue
+            rd = cache[key][role]
+            granted: set[Point] = set()
+            known: set[Point] = set()  # already reported for one of the attributes
+            for a in assign:
+                granted |= out.allowed.get((role, (a,)), set())
+                known |= some.get((role, (a,)), set())
+            out.allowed[(role, assign)] = rd.points - granted
+            cw = ctx.who(role, assign)
+            gaps += _partial(cw, rd.notes, rd.some_actions - known)
+            if rd.depends:
+                gaps.append(
+                    f"{cw}: some points also depend on {', '.join(sorted(rd.depends))}; not granted "
+                    "(attributes not in the combination)"
+                )
+    return gaps
+
+
 def _why(
     tc: Toolchain, src: Source, lh: LakehouseConfig, lat: _Lattice, policies: Path,
-    allowed: dict[tuple[str, str, str], set[Point]], workdir: Path,
-) -> dict[tuple[str, str, str], set[str]]:  # fmt: skip
+    allowed: dict[tuple[str, Assign], set[Point]], workdir: Path,
+) -> dict[tuple[str, Assign], set[str]]:  # fmt: skip
     """Traceability: rules that allow the granted table points for members with
     the tag value and two contrasting samples of every other attribute."""
     cfg = src.cfg
@@ -373,9 +486,9 @@ def _why(
     shape = _o(_o(_o(_o(src.schema[""]["entityTypes"]).get(pt)).get("shape")).get("attributes"))
     tables = {pv: tb for pv, tb in lat.points}
     nk = len(lat.keys)
-    out: dict[tuple[str, str, str], set[str]] = {}
+    out: dict[tuple[str, Assign], set[str]] = {}
     for key, pts in allowed.items():
-        role, attr, tv = key
+        role, assign = key
         reqs: set[tuple[str, str, str]] = set()
         for p in pts:
             tb = tables[p[:nk]]
@@ -389,7 +502,7 @@ def _why(
         batch = [(member, uid("Action", a), uid(t, rid)) for a, t, rid in sorted(reqs)]
         found: list[list[set[str]]] = []
         for hi in (False, True):
-            attrs = sample_attrs(shape, src, hi) | {attr: lh.session[attr].values[tv]}
+            attrs = sample_attrs(shape, src, hi) | {a: lh.session[a].values[tv] for a, tv in assign}
             ef = workdir / "lakehouse_member_entities.json"
             ent = {
                 "uid": {"type": pt, "id": member_id(role)},
@@ -406,6 +519,11 @@ def _why(
     return out
 
 
+Statics = tuple[tuple[str, tuple[str, ...]], ...]
+GKey = tuple[str, Statics, Assign]  # driver attribute, statics, required (attribute, value)s
+MKey = tuple[str, Statics, tuple[str, ...], Any, tuple[str, ...]]  # ..., required attributes, content, roles
+
+
 def _mappings(
     src: Source, lh: LakehouseConfig, lat: _Lattice, d: _Decided
 ) -> tuple[list[AttributeMapping], list[str]]:
@@ -414,51 +532,77 @@ def _mappings(
     order = {k: tag_of(cfg, k).values for k in all_keys}
     regs = set(lh.regulations.values())
     gaps: list[str] = []
-    # (attribute, statics) -> role -> tag value -> driven values ; and source rules
-    groups: dict[tuple[str, tuple[tuple[str, tuple[str, ...]], ...]], dict[str, dict[str, set[str]]]] = {}
-    rules: dict[tuple[str, tuple[tuple[str, tuple[str, ...]], ...]], set[str]] = {}
-    for (role, attr, tv), pts in sorted(d.allowed.items()):
+    # (driver attribute, statics, required (attribute, value)s) -> role -> tag value -> driven values
+    groups: dict[GKey, dict[str, dict[str, set[str]]]] = {}
+    rules: dict[GKey, set[str]] = {}
+    for (role, assign), pts in sorted(d.allowed.items()):
+        (attr, tv), req = assign[0], assign[1:]
         dkey = lh.labels[lh.session[attr].drives]
         for box in pack(pts, all_keys):
             if any(box[k] == ["true"] for k in regs):  # "only data under regulation r": not selectable
+                tags = " ".join(f"{a}={v!r}" for a, v in assign)
                 gaps.append(
-                    f"{cfg.role_type}::{json.dumps(role)} {attr}={tv!r} {box}: allowed only on data labelled "
+                    f"{cfg.role_type}::{json.dumps(role)} {tags} {box}: allowed only on data labelled "
                     "yes for a regulation; a mapping cannot select that, not granted"
                 )
                 continue
             statics = tuple((k, tuple(v for v in order[k] if v in box[k])) for k in all_keys if k != dkey)
-            g = groups.setdefault((attr, statics), {}).setdefault(role, {})
+            g = groups.setdefault((attr, statics, req), {}).setdefault(role, {})
             g.setdefault(tv, set()).update(box[dkey])
-            rules.setdefault((attr, statics), set()).update(d.why.get((role, attr, tv), set()))
-    merged: dict[tuple[str, Any, Any], set[str]] = {}  # same mapping content for several roles
-    for (attr, statics), per_role in groups.items():
+            rules.setdefault((attr, statics, req), set()).update(d.why.get((role, assign), set()))
+    # same content for several roles -> one mapping; then, for one required attribute,
+    # same content and roles for several of its values -> one mapping listing them
+    merged: dict[MKey, tuple[set[tuple[str, ...]], set[str]]] = {}
+    by_role: dict[tuple[str, Statics, Assign, Any], set[str]] = {}
+    for (attr, statics, req), per_role in groups.items():
+        dkey = lh.labels[lh.session[attr].drives]
         for role, vals in per_role.items():
-            dkey = lh.labels[lh.session[attr].drives]
             content = tuple((tv, tuple(v for v in order[dkey] if v in vals[tv])) for tv in sorted(vals))
-            merged.setdefault((attr, statics, content), set()).add(role)
+            by_role.setdefault((attr, statics, req, content), set()).add(role)
+    for (attr, statics, req, content), roles in by_role.items():
+        rkey = tuple(a for a, _ in req)
+        e = merged.setdefault((attr, statics, rkey, content, tuple(sorted(roles))), (set(), set()))
+        e[0].add(tuple(v for _, v in req))
+        e[1].update(rules[(attr, statics, req)])
     out: list[AttributeMapping] = []
-    for n, ((attr, statics, content), roles) in enumerate(
+    for n, ((attr, statics, rkey, content, roles), (rvals, why)) in enumerate(
         sorted(merged.items(), key=lambda x: json.dumps(x[0])), 1
     ):
-        out.append(
-            AttributeMapping(
-                name=f"authztools_{attr}_{n}",
-                attribute=attr,
-                label=lh.session[attr].drives,
-                values=content,
-                statics=statics,
-                roles=tuple(sorted(roles)),
-                source_rules=tuple(sorted(rules[(attr, statics)])),
-            )
-        )
+        require: tuple[tuple[str, tuple[str, ...]], ...] = ()
+        if len(rkey) == 1:
+            require = ((rkey[0], tuple(sorted(v[0] for v in rvals))),)
+        elif rkey:  # several required attributes: one mapping per value combination
+            for k, combo in enumerate(sorted(rvals)):
+                out.append(_mapping(lh, f"{n}_{k}", attr, content, statics, roles, why,
+                                    tuple((a, (v,)) for a, v in zip(rkey, combo, strict=True))))  # fmt: skip
+            continue
+        out.append(_mapping(lh, str(n), attr, content, statics, roles, why, require))
     return out, gaps
+
+
+def _mapping(
+    lh: LakehouseConfig, n: str, attr: str, content: Any, statics: Statics, roles: tuple[str, ...],
+    why: set[str], require: tuple[tuple[str, tuple[str, ...]], ...],
+) -> AttributeMapping:  # fmt: skip
+    suffix = "".join(f"_and_{a}" for a, _ in require)
+    return AttributeMapping(
+        name=f"authztools_{attr}{suffix}_{n}",
+        attribute=attr,
+        label=lh.session[attr].drives,
+        values=content,
+        statics=statics,
+        roles=roles,
+        source_rules=tuple(sorted(why)),
+        require=require,
+    )
 
 
 # --------------------------------------------------------------------------- module semantics (Cedar)
 
 
-def _principal_cond(st: SessionTag, tag_value: str) -> str:
-    cond = f"principal.{st.attribute} == {st.literal(tag_value)}"
+def _principal_cond(st: SessionTag, tag_values: Sequence[str]) -> str:
+    alts = [f"principal.{st.attribute} == {st.literal(tv)}" for tv in tag_values]
+    cond = alts[0] if len(alts) == 1 else "(" + " || ".join(alts) + ")"
     return f"principal has {st.attribute} && {cond}" if st.optional else cond
 
 
@@ -473,7 +617,8 @@ def render_model(plan: LakehousePlan, src: Source) -> str:
                 labels = [(dkey, dvals), *m.statics]
                 for a in cfg.permissions:
                     for lv in sorted(src.applies(a)):
-                        conds = [_principal_cond(st, tv)]
+                        conds = [_principal_cond(st, [tv])]
+                        conds += [_principal_cond(lh.session[ra], tvs) for ra, tvs in m.require]
                         conds += [tag_cond(cfg, tag_of(cfg, k), lv, vals) for k, vals in labels]
                         pol = permit(
                             f"lakehouse.{m.name}.{role}.{i}.{a}.{lv}",
@@ -483,7 +628,8 @@ def render_model(plan: LakehousePlan, src: Source) -> str:
                             conds,
                         )
                         if pol:
-                            out.append(f"// {st.key}={json.dumps(tv)}\n{pol}")
+                            req = "".join(f" && {lh.session[a].key} in {list(v)}" for a, v in m.require)
+                            out.append(f"// {st.key}={json.dumps(tv)}{req}\n{pol}")
     return "\n\n".join(out) + "\n"
 
 
@@ -593,7 +739,7 @@ def _report(
             )
         elif data:
             ok = r.id in used
-            via = "attribute mappings" if ok else "allows nothing a single-attribute mapping can express"
+            via = "attribute mappings" if ok else "allows nothing an attribute mapping can express"
             out.append({"rule": r.id, "status": "translated" if ok else "not-granted", "via": via})
         elif other and r.effect == "forbid":
             out.append(

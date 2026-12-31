@@ -705,8 +705,8 @@ and diffs), so CI systems and AI agents can act on the results.
      attribute-role grants
      ([ADR-0004](docs/adr/0004-lakehouse-policy-authority.md)). The
      `lakehouse-abac` target generates the tenant's attribute mappings,
-     one session attribute per mapping; rules combining attributes are
-     `authztools-ngl.5`.
+     including rules that combine session attributes, as one conditioned
+     mapping (`require_session_tags`, `native_grant` only).
    - Still open: per-user row filters by a principal tag (lakehouse
      sandbox S8), and conditioned grants from the direct translator.
 4. **Verification engine:** *Partly resolved by ADR-0001.* Policy-level

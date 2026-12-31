@@ -18,7 +18,13 @@ from authztools.report.run import load_config as load_report_config
 from authztools.toolchain import ProofStatus, Toolchain
 from authztools.translate.lakehouse import translator as lht
 from authztools.translate.lakehouse.config import LakehouseError, lakeformation_text, load_config
-from authztools.translate.lakehouse.translator import LakehousePlan, specialise, tfvars_path, translate
+from authztools.translate.lakehouse.translator import (
+    AttributeMapping,
+    LakehousePlan,
+    specialise,
+    tfvars_path,
+    translate,
+)
 from golden_cases import REPO
 
 F = REPO / "tests" / "fixtures" / "lakehouse"
@@ -129,10 +135,11 @@ def test_mappings_are_proved(plan: LakehousePlan) -> None:
 def test_unexpressible_rules_are_reported(plan: LakehousePlan) -> None:
     status = {r["rule"]: r["status"] for r in plan.report}
     assert status["DEPT.table"] == status["DEPT.column"] == status["PII"] == "translated"
-    assert status["SENIOR.table"] == "not-granted" and status["WRITE"] == "untranslatable"
-    assert any("Department='Sales'" in g and "depend on level" in g and "ngl.5" in g for g in plan.gaps)
+    assert status["SENIOR.table"] == status["SENIOR.column"] == "translated"
+    assert status["WRITE"] == "untranslatable"
     assert plan.completeness is not None
-    assert set(plan.completeness["gaps_by_rule"]) == {"SENIOR.table"}
+    # PII columns: describe is allowed, read is not; a mapping grants both or neither
+    assert plan.completeness["source_allows_lf_denies"] == ['alice describe Column::"sales.customers.email"']
 
 
 @pytest.mark.toolchain
@@ -148,7 +155,11 @@ def test_tfvars_written_only_for_proved_mappings(
         toolchain, F / "schema.cedarschema", F / "policies.cedar", F / "entities.json",
         lakeformation_text(yaml.safe_load(CONFIG)),
     )  # fmt: skip
-    m = next(m for m in plan.mappings if m.label == "domain" and ("regulation_pii", ("false",)) in m.statics)
+    m = next(
+        m
+        for m in plan.mappings
+        if m.label == "domain" and not m.require and ("regulation_pii", ("false",)) in m.statics
+    )
     bad = replace(m, values=(*m.values, ("HR", ("finance",))))
     widened = LakehousePlan(
         plan.config, [bad if x is m else x for x in plan.mappings], plan.report, plan.gaps
@@ -187,3 +198,59 @@ def test_report_attests_the_generated_tfvars(toolchain: Toolchain, tmp_path: Pat
     t = r["targets"][0]
     assert t["kind"] == "lakehouse-abac" and [u["rule"] for u in t["untranslatable"]] == ["WRITE"]
     assert t["untranslatable"][0]["acknowledged"] is True
+
+
+# --------------------------------------------------------------------------- ngl.5: combined attributes
+
+
+def _reprove(
+    tc: Toolchain, plan: LakehousePlan, mappings: list[AttributeMapping], work: Path
+) -> LakehousePlan:
+    src = lht.load_source(
+        tc, F / "schema.cedarschema", F / "policies.cedar", F / "entities.json",
+        lakeformation_text(yaml.safe_load(CONFIG)),
+    )  # fmt: skip
+    p = LakehousePlan(plan.config, mappings, plan.report, plan.gaps)
+    p.model, p.bindings = lht.render_model(p, src), plan.bindings
+    lht.prove_i6(tc, p, src, F / "schema.cedarschema", F / "policies.cedar", work)
+    return p
+
+
+@pytest.mark.toolchain
+def test_combined_attributes_compile_to_one_condition(plan: LakehousePlan) -> None:
+    (m,) = [m for m in plan.mappings if m.require]
+    assert (m.attribute, m.label, m.values, m.require) == (
+        "department", "domain", (("Sales", ("sales",)),), (("level", ("Senior",)),)
+    )  # fmt: skip
+    assert set(m.source_rules) == {"SENIOR.table", "SENIOR.column"}
+    tf = plan.tfvars()["abac_attribute_mappings"]["sales"][m.name]
+    assert tf["require_session_tags"] == {"Level": ["Senior"]} and tf["sensitivity_values"] == [
+        "confidential"
+    ]
+    assert 'principal.department == Department::"sales" && principal.level == "senior"' in plan.model
+    assert not any("depend on" in g for g in plan.gaps)
+
+
+@pytest.mark.toolchain
+def test_split_mappings_over_grant_and_are_refuted(
+    toolchain: Toolchain, plan: LakehousePlan, tmp_path: Path
+) -> None:
+    (m,) = [m for m in plan.mappings if m.require]
+    rest = [x for x in plan.mappings if x is not m]
+    # Department=Sales alone: junior sales staff would read confidential sales data.
+    dept = _reprove(toolchain, plan, [*rest, replace(m, require=())], tmp_path)
+    assert dept.i6 is ProofStatus.REFUTED
+    # Level=Senior alone, limited to the sales domain: senior staff of any department would read it.
+    lvl = replace(m, attribute="level", label="sensitivity", values=(("Senior", ("confidential",)),),
+                  statics=(("domain", ("sales",)), ("regulation_pii", ("false",))), require=())  # fmt: skip
+    split = _reprove(toolchain, plan, [*rest, lvl], tmp_path)
+    assert split.i6 is ProofStatus.REFUTED
+    assert _reprove(toolchain, plan, plan.mappings, tmp_path).i6 is ProofStatus.PROVED
+
+
+@pytest.mark.toolchain
+def test_attribute_role_fails_closed_on_combined_attributes(toolchain: Toolchain) -> None:
+    p = _translate(toolchain, CONFIG.replace("method: native_grant", "method: attribute_role"))
+    assert p.i6 is ProofStatus.PROVED and not any(m.require for m in p.mappings)
+    assert any("needs method native_grant" in g for g in p.gaps)
+    assert {r["rule"]: r["status"] for r in p.report}["SENIOR.table"] == "not-granted"
