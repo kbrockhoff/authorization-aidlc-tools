@@ -85,8 +85,21 @@ def session_tags(lakeformation_config: str) -> SessionTags | None:
     if d is None:
         return None
     raw = yaml.safe_load(lakeformation_config)
-    lakehouse = lakeformation_config if isinstance(raw, dict) and "tenant" in raw else None
-    return SessionTags(principal_type=d[0], resource_types=d[1], sources=d[2], lakehouse=lakehouse)
+    if not (isinstance(raw, dict) and "tenant" in raw):
+        return SessionTags(principal_type=d[0], resource_types=d[1], sources=d[2])
+    labels = cast("dict[str, Any]", cast("dict[str, Any]", raw).get("labels") or {})
+    isolation = {
+        lb: str(cast("dict[str, Any]", labels[lb]).get("attribute", lb))
+        for lb in ("tenant", "zone")
+        if isinstance(labels.get(lb), dict)
+    }
+    return SessionTags(
+        principal_type=d[0],
+        resource_types=d[1],
+        sources=d[2],
+        lakehouse=lakeformation_config,
+        isolation=isolation,
+    )
 
 
 __all__ = ["Finding", "LintConfig", "Located", "SessionTags", "lint", "session_tags"]

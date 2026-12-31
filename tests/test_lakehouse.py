@@ -79,7 +79,7 @@ def test_config_loads(schema_json: dict[str, Any]) -> None:
     [
         ("tenant: sales\n", "", "`tenant`"),
         ("role_type: Role ", "# ", "role_type is required"),
-        ('  "regulation:pii"', "  zone", "tenant and zone are never driven"),
+        ('  "regulation:pii"', "  tenant_id", "label 'tenant_id'"),
         ("  sensitivity:\n    level: table", "  sens:\n    level: table", "label 'sens'"),
         ("    drives: sensitivity\n", "    drives: domain\n", "both drive domain"),
         ("    values: {Senior: senior, Junior: junior}\n", "", "String attribute needs `values`"),
@@ -347,3 +347,94 @@ def test_lint_l9_rejects_unencodable_session_tags(toolchain: Toolchain, tmp_path
         main([*args[:-1], str(E / "policies.cedar"), "--lakeformation-config", str(E / "lakehouse.yaml")])
         == 0
     )
+
+
+# --------------------------------------------------------------------------- ngl.7: tenant and zone
+
+T = REPO / "tests" / "fixtures" / "lakehouse-tenants"
+TCONFIG = (T / "lakehouse.yaml").read_text()
+TENANT_TAG = "  tenant: {key: Tenant, source: x, drives: domain}\n"
+
+
+@pytest.fixture(scope="module")
+def tenants(toolchain: Toolchain) -> LakehousePlan:
+    return translate(toolchain, T / "schema.cedarschema", T / "policies.cedar", T / "entities.json", TCONFIG)
+
+
+@pytest.mark.toolchain
+@pytest.mark.parametrize(
+    ("old", "new", "why"),
+    [
+        ("tenant: acme\n", "tenant: initech\n", "'initech' is not a value of the tenant label"),
+        ("zones: [consumption]", "zones: [curated]", r"zones \['curated'\] are not values"),
+        ("session_tags:\n", "session_tags:\n" + TENANT_TAG, "never from a session tag"),
+    ],
+)  # fmt: skip
+def test_isolation_config_refusals(toolchain: Toolchain, old: str, new: str, why: str) -> None:
+    assert old in TCONFIG
+    with pytest.raises(LakehouseError, match=why):
+        load_config(TCONFIG.replace(old, new, 1), toolchain.cedar.translate_schema(T / "schema.cedarschema"))
+
+
+@pytest.mark.toolchain
+def test_mappings_stay_in_the_tenant_and_its_zones(tenants: LakehousePlan) -> None:
+    assert tenants.i6 is ProofStatus.PROVED and tenants.tenant is ProofStatus.PROVED
+    (m,) = tenants.tfvars()["abac_attribute_mappings"]["acme"].values()
+    assert m["zones"] == ["consumption"] and "tenant" not in json.dumps(m)  # the module adds the tenant term
+    assert '[Tenant::"acme"].contains(resource.database.tenant)' in tenants.model
+    # the source also allows globex and raw-zone data; that is not acme's gap
+    assert tenants.completeness is not None and tenants.completeness["source_allows_lf_denies"] == []
+    assert {r[3] for r in tenants.allowed} == {
+        "acme_sales.t",
+        "acme_sales.t.c",
+        "acme_finance.t",
+        "acme_finance.t.c",
+    }
+
+
+@pytest.mark.toolchain
+def test_cross_tenant_mapping_is_refuted(
+    toolchain: Toolchain, tenants: LakehousePlan, tmp_path: Path
+) -> None:
+    src = lht.load_source(
+        toolchain, T / "schema.cedarschema", T / "policies.cedar", T / "entities.json",
+        lakeformation_text(yaml.safe_load(TCONFIG)),
+    )  # fmt: skip
+    (m,) = tenants.mappings
+    wide = replace(
+        m, statics=tuple((k, ("acme", "globex")) if k == "tenant" else (k, v) for k, v in m.statics)
+    )
+    p = LakehousePlan(tenants.config, [wide], tenants.report, tenants.gaps)
+    p.model, p.bindings, p.envelope = lht.render_model(p, src), tenants.bindings, tenants.envelope
+    lht.prove_i6(toolchain, p, src, T / "schema.cedarschema", T / "policies.cedar", tmp_path)
+    lht.prove_tenant(toolchain, p, src, T / "schema.cedarschema", tmp_path)
+    # the source has no tenant concept, so I6 still holds: only the invariant catches it
+    assert p.i6 is ProofStatus.PROVED and p.tenant is ProofStatus.REFUTED and p.tenant_failing
+    p.write(tmp_path / "out")
+    assert not (tmp_path / "out" / tfvars_path("acme")).exists()
+
+
+@pytest.mark.toolchain
+def test_lint_l10_refuses_tenant_from_principal_attributes(toolchain: Toolchain, tmp_path: Path) -> None:
+    from authztools.lint.cedar import LintConfig, lint, session_tags  # noqa: PLC0415
+
+    st = session_tags(TCONFIG)
+    assert st is not None and dict(st.isolation) == {"tenant": "tenant", "zone": "zone"}
+    pol = tmp_path / "p.cedar"
+    pol.write_text((T / "policies.cedar").read_text() + (T / "cross_tenant.cedar").read_text())
+    found = [
+        loc.finding for loc in lint(toolchain, T / "schema.cedarschema", pol, None, LintConfig(session=st))
+    ]
+    l10 = [f for f in found if f.code == "L10"]
+    assert {f.subject for f in l10} == {"SAME-TENANT"} and len(l10) == 2
+    assert any("resource's tenant" in f.message for f in l10)
+    ok = lint(toolchain, T / "schema.cedarschema", T / "policies.cedar", None, LintConfig(session=st))
+    assert not [loc for loc in ok if loc.finding.severity == "error"]
+
+
+@pytest.mark.toolchain
+def test_report_proves_the_tenant_invariant(toolchain: Toolchain, tmp_path: Path) -> None:
+    r = generate(toolchain, load_report_config(T / "authztools.yaml"), tmp_path / "out")
+    results = {p["id"]: p["result"] for p in r["properties"]}
+    assert results["TENANT.lakehouse"] == results["I6.lakehouse"] == "holds"
+    assert r["verdict"]["status"] == "pass"

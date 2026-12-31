@@ -382,7 +382,12 @@ as `tenants/<tenant>.abac.auto.tfvars.json`
 
 - `labels` binds the lakehouse labels (`domain`, `sensitivity`,
   `regulation:<name>`) to resource attributes. `sensitivity` is required.
-  Tenant and zone are never policy attributes.
+- Bind `tenant` and `zone` too, when the catalog carries them
+  ([example](../../tests/fixtures/lakehouse-tenants/lakehouse.yaml)). Write
+  rules within a tenant, never across: do not compare a principal
+  attribute with the resource's tenant or zone (lint L10). The report
+  then proves `TENANT.<target>`, "never cross-tenant", on the generated
+  mappings.
 - `session_tags` gives, per user attribute, the tag key, the IdP that
   asserts it (`source`, also the mapping's `trusted_tag_sources`), the
   label it drives, and how IdP values encode Cedar values.
@@ -650,7 +655,7 @@ access) fails open.
 
 | Output | Meaning | What to do |
 |---|---|---|
-| `L1`…`L9` lint error | the rule is unsafe or outside what can be proved | fix the located rule; the README lists each code |
+| `L1`…`L10` lint error | the rule is unsafe or outside what can be proved | fix the located rule; the README lists each code |
 | invariant `refuted` | a real request breaks the property | `authztools explain --bundle out/audit --counterexample <id>` replays it; fix the rule or, if the access is intended, the envelope |
 | invariant `unknown` / `timeout` | not proved | treated as a failure; simplify the rule or split the invariant |
 | target soundness failed | the generated config would allow something the policy denies | report it as a bug in `authztools`; do not deploy |

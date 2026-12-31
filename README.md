@@ -293,6 +293,7 @@ located findings:
 | L7 | warning | a wildcard `like` over a principal attribute that widens access (hole 8b.4) |
 | L8 | error | with `--lakeformation-config` in user-in-role mode: a data rule reads a principal attribute that is not a session tag declared with its trusted source (hole 8a.10) |
 | L9 | error | with a lakehouse config as `--lakeformation-config`: a data rule reads a session tag whose type or `values` have no lakehouse encoding (hole 8a.10) |
+| L10 | error | with a lakehouse config that binds `tenant` or `zone`: a data rule compares a principal attribute with the resource's tenant or zone, or reads a principal attribute of that name; they come from the role and namespace, never a session tag (hole 8a.10) |
 
 `authztools report` runs the same lint. Configure it in `authztools.yaml`
 under `lint: {ranks: {classification: [0, 2]}, tool_group: crm}`; the tool
@@ -606,6 +607,14 @@ session_tags:                                     # Cedar attribute -> its sessi
   driving one label (004 FR-004). Two session tags may not drive the same
   label either. Lint L9 fails a data rule that reads a session tag with no
   encoding.
+- **Tenant and zone** ([example](tests/fixtures/lakehouse-tenants/)):
+  `labels` may bind `tenant` and `zone` to enum resource attributes. The
+  translator maps only the tenant's own data in its `zones` (another
+  tenant's data is neither granted nor a gap), and SymCC proves the
+  standard invariant `TENANT.<target>`: model + bindings never reach
+  another tenant or zone. The tfvars file is withheld if it fails. Session
+  tags may not name or drive tenant or zone, and lint L10 fails a rule
+  such as `principal.tenant == resource.database.tenant`.
 - `tenants/<tenant>.abac.auto.tfvars.json` sets
   `abac_attribute_mappings = {<tenant> = {...}}` (`variable` in the
   config). It is written only for proved mappings, and `authztools report`

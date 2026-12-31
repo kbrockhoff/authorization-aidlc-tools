@@ -82,6 +82,7 @@ from authztools.translate.lakehouse.config import (
 from authztools.verify.counterexample import CounterexampleError, Minimised, Replay, minimise
 
 MODEL_AND_BINDINGS = "lakehouse_model+bindings.cedar"  # the left-hand side of the I6 implication
+ENVELOPE = "lakehouse_tenant_envelope.cedar"  # the right-hand side of the tenant-isolation implication
 FORMAT = "authztools/lakehouse-abac-plan/1"
 
 Point = tuple[str, ...]  # tag values, in the order of the lattice keys (table, then column keys)
@@ -129,6 +130,9 @@ class LakehousePlan:
     completeness: dict[str, Any] | None = None
     # snapshot requests (user id, action, resource type, resource id) the mappings allow
     allowed: set[tuple[str, str, str, str]] = field(default_factory=set[tuple[str, str, str, str]])
+    envelope: str = ""  # "never cross-tenant": the tenant's (and zones') data only; empty: no tenant label
+    tenant: ProofStatus | None = None  # model + bindings => envelope (ngl.7)
+    tenant_failing: list[str] = field(default_factory=list[str])
 
     def tfvars(self) -> dict[str, Any]:
         c = self.config
@@ -144,12 +148,18 @@ class LakehousePlan:
         }
         if c.zones is not None:
             d["zones"] = list(c.zones)
+        zkey = c.isolation.get("zone")
         d["eligible_principals"] = [c.lf.arn(r) for r in m.roles]
         d["method"] = c.method
         regulations: list[str] = []
         for key, vals in m.statics:
             label = c.label_of(key)
-            if label == "sensitivity":
+            if label == "tenant":  # implied: every mapping belongs to the tenant
+                continue
+            if key == zkey:
+                if c.zones is not None or set(vals) != set(tag_of(c.lf, key).values):
+                    d["zones"] = list(vals)
+            elif label == "sensitivity":
                 d["sensitivity_values"] = list(vals)
             elif label == "domain":
                 if set(vals) != set(tag_of(c.lf, key).values):
@@ -180,6 +190,9 @@ class LakehousePlan:
             "I6": None
             if self.i6 is None
             else {"status": self.i6.value, "failing": self.i6_failing, "completeness": self.completeness},
+            "tenant_isolation": None
+            if self.tenant is None
+            else {"status": self.tenant.value, "failing": self.tenant_failing},
         }
 
     def trust_base(self) -> list[dict[str, str]]:
@@ -210,9 +223,11 @@ class LakehousePlan:
         (out / "lakehouse_model.cedar").write_text(self.model)
         (out / "lakehouse_bindings.cedar").write_text(self.bindings)
         (out / MODEL_AND_BINDINGS).write_text(self.model + "\n" + self.bindings)
+        if self.envelope:
+            (out / ENVELOPE).write_text(self.envelope)
         f = out / tfvars_path(self.config.tenant)
         f.unlink(missing_ok=True)  # never leave stale deployable output behind
-        if self.i6 is not ProofStatus.PROVED:
+        if self.i6 is not ProofStatus.PROVED or self.tenant not in (None, ProofStatus.PROVED):
             if f.parent.is_dir() and not any(f.parent.iterdir()):
                 f.parent.rmdir()
             return
@@ -541,8 +556,10 @@ def _mappings(
     # (driver attribute, statics, required (attribute, value)s) -> role -> tag value -> driven values
     groups: dict[GKey, dict[str, dict[str, set[str]]]] = {}
     rules: dict[GKey, set[str]] = {}
-    for (role, assign), pts in sorted(d.allowed.items()):
+    scope = _scope(lh, all_keys)
+    for (role, assign), allowed in sorted(d.allowed.items()):
         (attr, tv), req = assign[0], assign[1:]
+        pts = {p for p in allowed if all(p[i] in ok for i, ok in scope)}  # the tenant's own data, its zones
         dkey = lh.labels[lh.session[attr].drives]
         for box in pack(pts, all_keys):
             if any(box[k] == ["true"] for k in regs):  # "only data under regulation r": not selectable
@@ -584,6 +601,17 @@ def _mappings(
             continue
         out.append(_mapping(lh, str(n), attr, content, statics, roles, why, require))
     return out, gaps
+
+
+def _scope(lh: LakehouseConfig, keys: Sequence[str]) -> list[tuple[int, set[str]]]:
+    """Point positions of the isolation labels, and the values this tenant's mappings may grant."""
+    out: list[tuple[int, set[str]]] = []
+    iso = lh.isolation
+    if "tenant" in iso:
+        out.append((keys.index(iso["tenant"]), {lh.tenant}))
+    if "zone" in iso and lh.zones is not None:
+        out.append((keys.index(iso["zone"]), set(lh.zones)))
+    return out
 
 
 def _mapping(
@@ -637,6 +665,48 @@ def render_model(plan: LakehousePlan, src: Source) -> str:
                             req = "".join(f" && {lh.session[a].key} in {list(v)}" for a, v in m.require)
                             out.append(f"// {st.key}={json.dumps(tv)}{req}\n{pol}")
     return "\n\n".join(out) + "\n"
+
+
+def render_envelope(lh: LakehouseConfig, src: Source) -> str:
+    """The "never cross-tenant" invariant: any data action, on the tenant's own
+    data in its zones only (empty without a `tenant` label)."""
+    if "tenant" not in lh.isolation:
+        return ""
+    cfg = src.cfg
+    allowed = [(lh.isolation["tenant"], [lh.tenant])]
+    if "zone" in lh.isolation and lh.zones is not None:
+        allowed.append((lh.isolation["zone"], list(lh.zones)))
+    out = [f"// GENERATED: never cross-tenant: {dict(allowed)}"]
+    for a in cfg.permissions:
+        for lv in sorted(src.applies(a)):
+            conds = [tag_cond(cfg, tag_of(cfg, k), lv, vals) for k, vals in allowed]
+            pol = permit(f"tenant.{a}.{lv}", "principal", a, cfg.types[lv], conds)
+            if pol:
+                out.append(pol)
+    return "\n\n".join(out) + "\n"
+
+
+def prove_tenant(tc: Toolchain, plan: LakehousePlan, src: Source, schema: Path, workdir: Path) -> None:
+    """SymCC: lakehouse model + bindings => the tenant envelope, for every environment."""
+    if not plan.envelope:
+        return
+    lhs, rhs = workdir / MODEL_AND_BINDINGS, workdir / ENVELOPE
+    lhs.write_text(plan.model + "\n" + plan.bindings)
+    rhs.write_text(plan.envelope)
+    statuses: set[ProofStatus] = set()
+    for env in i6_envs(src):
+        r = tc.cedar.implies(env, schema, lhs, rhs)
+        statuses.add(r.status)
+        if r.status is not ProofStatus.PROVED:
+            cx = r.counterexample
+            detail = f": {cx.principal} {cx.action} {cx.resource}" if cx is not None else ""
+            plan.tenant_failing.append(f"{' '.join(env)} {r.status.value}{detail}")
+    if not plan.tenant_failing:
+        plan.tenant = ProofStatus.PROVED
+    elif statuses <= {ProofStatus.PROVED, ProofStatus.REFUTED}:
+        plan.tenant = ProofStatus.REFUTED
+    else:
+        plan.tenant = ProofStatus.ERROR
 
 
 # --------------------------------------------------------------------------- I6 and completeness
@@ -695,6 +765,11 @@ def check_completeness(
     m = decide_all(tc, model, entities, cfg, reqs)
     plan.allowed = {r for r in reqs if m[r] is not None}
     missed = [r for r in reqs if s[r] is not None and m[r] is None]
+    if plan.envelope:  # another tenant's (or zone's) data is not this tenant's gap
+        env = workdir / ENVELOPE
+        env.write_text(plan.envelope)
+        inside = decide_all(tc, env, entities, cfg, missed)
+        missed = [r for r in missed if inside[r] is not None]
     by_rule: dict[str, list[dict[str, str]]] = {}
     for r in missed:
         req = {
@@ -794,13 +869,16 @@ def translate(
         plan = LakehousePlan(lh, mappings, _report(src, lh, mappings, src.rules), decided.gaps + gaps)
         plan.model = render_model(plan, src)
         plan.bindings = render_bindings(src)
+        plan.envelope = render_envelope(lh, src)
         if prove:
             prove_i6(tc, plan, src, schema, policies, work)
+            prove_tenant(tc, plan, src, schema, work)
             plan.completeness = check_completeness(tc, plan, src, policies, entities, work)
     return plan
 
 
 __all__: Sequence[str] = (
+    "ENVELOPE",
     "MODEL_AND_BINDINGS",
     "AttributeMapping",
     "LakehousePlan",

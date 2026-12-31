@@ -68,6 +68,7 @@ from authztools.translate.lakeformation.translator import (
 )
 from authztools.translate.lakeformation.translator import translate as translate_lakeformation
 from authztools.translate.lakehouse.config import LakehouseError
+from authztools.translate.lakehouse.translator import ENVELOPE as LH_ENVELOPE
 from authztools.translate.lakehouse.translator import MODEL_AND_BINDINGS as LH_MODEL_AND_BINDINGS
 from authztools.translate.lakehouse.translator import LakehousePlan, tfvars_path
 from authztools.translate.lakehouse.translator import translate as translate_lakehouse
@@ -1126,6 +1127,34 @@ def _gaps_json(comp: dict[str, Any]) -> list[dict[str, Any]]:
     return [{"rule": r, "count": len(reqs), "examples": reqs[:5]} for r, reqs in sorted(by_rule.items())]
 
 
+def _tenant_property(b: ReportBuilder, t: TargetSpec, lh: LakehousePlan, plan_dir: Path) -> None:
+    """Standard invariant for a lakehouse target with a tenant label (ngl.7)."""
+    pid = f"TENANT.{t.id}"
+    b.add_proof_artifact(f"pa-{t.id}-lh-envelope", "derived-policy", plan_dir / LH_ENVELOPE, pid)
+    b.add_property(
+        pid,
+        f"Lakehouse mappings never reach another tenant than {lh.config.tenant!r} (or another zone)",
+        "invariant",
+        RESULT[lh.tenant] if lh.tenant else "not-run",
+        "proof",
+        t.required_assurance,
+        ["T-CEDAR", "T-SOLVER", f"T-LH.{t.id}", f"T-LHBIND.{t.id}"],
+        [
+            {
+                "method": "symcc",
+                "engine": ENGINE,
+                "queries": len(lh.i6_envs),
+                "environments": [f"{p} x {a} x {r}" for p, a, r in lh.i6_envs],
+                "artifacts": [f"pa-{t.id}-lh-model", f"pa-{t.id}-lh-bindings", f"pa-{t.id}-lh-envelope"],
+            }
+        ],
+        target=t.id,
+        statement="lakehouse model + bindings allows => the resource's tenant label is the target's tenant "
+        "(and its zone one of the configured zones)"
+        + (f". Failing: {'; '.join(lh.tenant_failing)}" if lh.tenant_failing else ""),
+    )
+
+
 def _lakehouse(
     b: ReportBuilder, t: TargetSpec, lh: LakehousePlan, cfg: ReportConfig, out: Path, rules: list[Any]
 ) -> None:
@@ -1185,6 +1214,8 @@ def _lakehouse(
         "lakehouse model + bindings allows => the source allows."
         + (f" Failing: {'; '.join(lh.i6_failing)}" if lh.i6_failing else ""),
     )
+    if lh.envelope:
+        _tenant_property(b, t, lh, plan_dir)
     tb = {x["text"]: x for x in lh.trust_base()}
     texts = list(tb)
     b.add_assumption(

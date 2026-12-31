@@ -32,7 +32,7 @@ entity uid. `authztools.lint.cedar` runs the toolchain and adds locations.
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, cast
 
@@ -65,6 +65,8 @@ class SessionTags:
     # session-tag encoding -> why (L9; filled in by `lint` from the schema)
     lakehouse: str | None = None
     unencodable: Mapping[str, str] = field(default_factory=dict[str, str])
+    # lakehouse isolation labels: `tenant` / `zone` -> the resource attribute bound to it (L10)
+    isolation: Mapping[str, str] = field(default_factory=dict[str, str])
 
 
 @dataclass(frozen=True)
@@ -280,6 +282,7 @@ def _session_provenance(
     ):
         return
     read = _principal_attrs(raw.get("conditions"))
+    yield from _isolation(raw, subject, pid, st, read)
     for attr in sorted(read & set(st.unencodable)):
         yield Finding(
             "L9",
@@ -300,6 +303,53 @@ def _session_provenance(
             key=pid,
             hole_class="8a.10",
         )
+
+
+_COMPARE = ("==", "!=", "in", "contains", "containsAll", "containsAny", "<", "<=", ">", ">=", "like")
+
+
+def _reads(node: object, root: str, attrs: Collection[str] | None = None) -> bool:
+    """Whether `node` reads an attribute (one of `attrs`, if given) off a path from `root`."""
+
+    def rooted(n: object) -> bool:
+        d = _o(n)
+        if d.get("Var") == root:
+            return True
+        return rooted(_o(d.get(".")).get("left")) if "." in d else False
+
+    for d in _walk(node):
+        e = _o(d.get("."))
+        if e and rooted(e.get("left")) and (attrs is None or e.get("attr") in attrs):
+            return True
+    return False
+
+
+def _isolation(
+    raw: dict[str, Any], subject: str, pid: str, st: SessionTags, read: set[str]
+) -> Iterator[Finding]:
+    """L10: tenant and zone come from the role and namespace, never from a session tag."""
+    if not st.isolation:
+        return
+    names = set(st.isolation.values())
+    why = (
+        "Tenant and zone come from the role and the catalog namespace, never from a session tag "
+        "(lakehouse 004 FR-003, FR-009): grant within the tenant and let the module add the tenant term"
+    )
+    for attr in sorted(read & (names | set(st.isolation))):
+        msg = f"reads principal.{attr}, an isolation label taken from a principal attribute. {why}"
+        yield Finding("L10", "error", subject, msg, key=pid, hole_class="8a.10")
+    for d in _walk(raw.get("conditions")):
+        for op in _COMPARE:
+            e = _o(d.get(op))
+            sides = [e.get("left"), e.get("right") if "right" in e else e.get("pattern")]
+            if not e or not all(sides):
+                continue
+            for a, b in (sides, sides[::-1]):
+                if _reads(a, "principal") and _reads(b, "resource", names):
+                    label = next(lb for lb, n in st.isolation.items() if _reads(b, "resource", [n]))
+                    msg = f"compares a principal attribute with the resource's {label} (`{op}`). {why}"
+                    yield Finding("L10", "error", subject, msg, key=pid, hole_class="8a.10")
+                    break
 
 
 def _tools(schema: SchemaView, cfg: LintConfig, out: list[Finding]) -> set[tuple[str, str]]:

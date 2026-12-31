@@ -1,0 +1,7 @@
+# `authztools report` configuration for the lakehouse-tenants fixture (authztools-ngl.7).
+schema: schema.cedarschema
+policies: policies.cedar
+entities: entities.json
+invariants: invariants.yaml
+targets:
+  lakehouse: {kind: lakehouse-abac, config: lakehouse.yaml}

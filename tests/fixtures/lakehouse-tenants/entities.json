@@ -1,0 +1,322 @@
+[
+  {
+    "uid": {
+      "type": "Role",
+      "id": "analyst"
+    },
+    "attrs": {},
+    "parents": []
+  },
+  {
+    "uid": {
+      "type": "User",
+      "id": "ann"
+    },
+    "attrs": {
+      "department": {
+        "__entity": {
+          "type": "Domain",
+          "id": "sales"
+        }
+      }
+    },
+    "parents": [
+      {
+        "type": "Role",
+        "id": "analyst"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "User",
+      "id": "fay"
+    },
+    "attrs": {
+      "department": {
+        "__entity": {
+          "type": "Domain",
+          "id": "finance"
+        }
+      }
+    },
+    "parents": [
+      {
+        "type": "Role",
+        "id": "analyst"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Database",
+      "id": "acme_sales"
+    },
+    "attrs": {
+      "domain": {
+        "__entity": {
+          "type": "Domain",
+          "id": "sales"
+        }
+      },
+      "tenant": {
+        "__entity": {
+          "type": "Tenant",
+          "id": "acme"
+        }
+      },
+      "zone": {
+        "__entity": {
+          "type": "Zone",
+          "id": "consumption"
+        }
+      }
+    },
+    "parents": []
+  },
+  {
+    "uid": {
+      "type": "Table",
+      "id": "acme_sales.t"
+    },
+    "attrs": {
+      "database": {
+        "__entity": {
+          "type": "Database",
+          "id": "acme_sales"
+        }
+      },
+      "classification": 1
+    },
+    "parents": [
+      {
+        "type": "Database",
+        "id": "acme_sales"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Column",
+      "id": "acme_sales.t.c"
+    },
+    "attrs": {
+      "table": {
+        "__entity": {
+          "type": "Table",
+          "id": "acme_sales.t"
+        }
+      }
+    },
+    "parents": [
+      {
+        "type": "Table",
+        "id": "acme_sales.t"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Database",
+      "id": "acme_raw"
+    },
+    "attrs": {
+      "domain": {
+        "__entity": {
+          "type": "Domain",
+          "id": "sales"
+        }
+      },
+      "tenant": {
+        "__entity": {
+          "type": "Tenant",
+          "id": "acme"
+        }
+      },
+      "zone": {
+        "__entity": {
+          "type": "Zone",
+          "id": "raw"
+        }
+      }
+    },
+    "parents": []
+  },
+  {
+    "uid": {
+      "type": "Table",
+      "id": "acme_raw.t"
+    },
+    "attrs": {
+      "database": {
+        "__entity": {
+          "type": "Database",
+          "id": "acme_raw"
+        }
+      },
+      "classification": 1
+    },
+    "parents": [
+      {
+        "type": "Database",
+        "id": "acme_raw"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Column",
+      "id": "acme_raw.t.c"
+    },
+    "attrs": {
+      "table": {
+        "__entity": {
+          "type": "Table",
+          "id": "acme_raw.t"
+        }
+      }
+    },
+    "parents": [
+      {
+        "type": "Table",
+        "id": "acme_raw.t"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Database",
+      "id": "globex_sales"
+    },
+    "attrs": {
+      "domain": {
+        "__entity": {
+          "type": "Domain",
+          "id": "sales"
+        }
+      },
+      "tenant": {
+        "__entity": {
+          "type": "Tenant",
+          "id": "globex"
+        }
+      },
+      "zone": {
+        "__entity": {
+          "type": "Zone",
+          "id": "consumption"
+        }
+      }
+    },
+    "parents": []
+  },
+  {
+    "uid": {
+      "type": "Table",
+      "id": "globex_sales.t"
+    },
+    "attrs": {
+      "database": {
+        "__entity": {
+          "type": "Database",
+          "id": "globex_sales"
+        }
+      },
+      "classification": 1
+    },
+    "parents": [
+      {
+        "type": "Database",
+        "id": "globex_sales"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Column",
+      "id": "globex_sales.t.c"
+    },
+    "attrs": {
+      "table": {
+        "__entity": {
+          "type": "Table",
+          "id": "globex_sales.t"
+        }
+      }
+    },
+    "parents": [
+      {
+        "type": "Table",
+        "id": "globex_sales.t"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Database",
+      "id": "acme_finance"
+    },
+    "attrs": {
+      "domain": {
+        "__entity": {
+          "type": "Domain",
+          "id": "finance"
+        }
+      },
+      "tenant": {
+        "__entity": {
+          "type": "Tenant",
+          "id": "acme"
+        }
+      },
+      "zone": {
+        "__entity": {
+          "type": "Zone",
+          "id": "consumption"
+        }
+      }
+    },
+    "parents": []
+  },
+  {
+    "uid": {
+      "type": "Table",
+      "id": "acme_finance.t"
+    },
+    "attrs": {
+      "database": {
+        "__entity": {
+          "type": "Database",
+          "id": "acme_finance"
+        }
+      },
+      "classification": 1
+    },
+    "parents": [
+      {
+        "type": "Database",
+        "id": "acme_finance"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Column",
+      "id": "acme_finance.t.c"
+    },
+    "attrs": {
+      "table": {
+        "__entity": {
+          "type": "Table",
+          "id": "acme_finance.t"
+        }
+      }
+    },
+    "parents": [
+      {
+        "type": "Table",
+        "id": "acme_finance.t"
+      }
+    ]
+  }
+]

@@ -1,0 +1,15 @@
+// Tenant and zone isolation for the lakehouse target (authztools-ngl.7).
+// Every database carries its lakehouse tenant and data zone.
+entity Domain enum ["sales", "finance"];
+entity Tenant enum ["acme", "globex"];
+entity Zone enum ["raw", "consumption"];
+
+entity Role;
+entity User in [Role] = { department: Domain, tenant?: Tenant };
+
+entity Database = { domain: Domain, tenant: Tenant, zone: Zone };
+entity Table in [Database] = { database: Database, classification: Long };
+entity Column in [Table] = { table: Table };
+
+action read appliesTo { principal: User, resource: [Table, Column] };
+action describe appliesTo { principal: User, resource: [Table, Column] };

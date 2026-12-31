@@ -709,7 +709,9 @@ and diffs), so CI systems and AI agents can act on the results.
      `lakehouse-abac` target generates the tenant's attribute mappings,
      including rules that combine session attributes, as one conditioned
      mapping (`require_session_tags`, `native_grant` only). Sets and
-     ranks are encoded as closed tag values and rank names.
+     ranks are encoded as closed tag values and rank names. Tenant and
+     zone are resource labels only (lint L10), and "never cross-tenant"
+     is a standard proved invariant of the generated mappings.
    - Still open: per-user row filters by a principal tag (lakehouse
      sandbox S8), and conditioned grants from the direct translator.
 4. **Verification engine:** *Partly resolved by ADR-0001.* Policy-level

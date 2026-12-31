@@ -17,6 +17,12 @@ drives, and how IdP tag values encode Cedar values (authztools-ngl.6):
 - `Set` of enum entities or strings: a closed set of tag values, each
   mapped to a whole set (`SalesMarketing: [sales, marketing]`).
 
+`labels` may also bind `tenant` and `zone` (authztools-ngl.7): enum
+resource attributes holding the lakehouse tenant and data zone. They are
+never driven by a session tag; the translator maps only the tenant's own
+points (and the configured zones) and proves the "never cross-tenant"
+invariant on its output.
+
 One tag key per set member is not offered: those keys would all drive one
 label, which the lakehouse module refuses as an ambiguous derivation
 (004 FR-004).
@@ -40,6 +46,7 @@ from authztools.translate.lakeformation.config import load_config as load_lf_con
 
 METHODS = ("native_grant", "attribute_role")
 DRIVABLE = ("domain", "sensitivity")  # regulation-driven mappings: not yet (only static regulations)
+ISOLATION = ("tenant", "zone")  # bound to resource attributes, never driven by a session tag
 
 
 class LakehouseError(LakeFormationError):
@@ -93,6 +100,11 @@ class LakehouseConfig:
     def tag(self, label: str) -> Tag:
         key = self.labels[label]
         return next(t for t in self.lf.tags if t.key == key)
+
+    @property
+    def isolation(self) -> dict[str, str]:
+        """`tenant` / `zone` -> LF tag key, for the ones bound in `labels`."""
+        return {lb: k for lb, k in self.labels.items() if lb in ISOLATION}
 
     def label_of(self, key: str) -> str:
         return next(lb for lb, k in self.labels.items() if k == key)
@@ -257,23 +269,37 @@ def load_config(text: str, schema: Mapping[str, Any]) -> LakehouseConfig:
         raise LakehouseError("role_type is required: lakehouse mappings apply to users in a shared role")
     labels_raw = _o(d.get("labels"))
     for lb in labels_raw:
-        if lb not in ("domain", "sensitivity") and not str(lb).startswith("regulation:"):
+        if lb not in ("domain", "sensitivity", *ISOLATION) and not str(lb).startswith("regulation:"):
             raise LakehouseError(
-                f"label {lb!r}: lakehouse labels are domain, sensitivity and regulation:<name>; "
-                "tenant and zone are never driven by a policy attribute"
+                f"label {lb!r}: lakehouse labels are domain, sensitivity, regulation:<name>, and the "
+                "isolation labels tenant and zone"
             )
     if "sensitivity" not in labels_raw:
         raise LakehouseError("the `sensitivity` label is required: every lakehouse mapping limits it")
     lf = load_config_lf(lakeformation_text(d), schema)
     labels = {str(lb): _label_key(str(lb)) for lb in labels_raw}
-    kinds = {"domain": ("enum",), "sensitivity": ("enum", "rank")}
+    kinds = {"domain": ("enum",), "sensitivity": ("enum", "rank"), "tenant": ("enum",), "zone": ("enum",)}
     for lb, key in labels.items():
         t = next(t for t in lf.tags if t.key == key)
         want = kinds.get(lb, ("bool",))
         if t.kind not in want:
             raise LakehouseError(f"label {lb}: needs a {' or '.join(want)} attribute, got {t.kind}")
+    zones = d.get("zones")
+    if "tenant" in labels and tenant not in next(t for t in lf.tags if t.key == "tenant").values:
+        raise LakehouseError(f"tenant {tenant!r} is not a value of the tenant label's attribute")
+    if "zone" in labels and zones is not None:
+        known = next(t for t in lf.tags if t.key == "zone").values
+        if bad := sorted(set(_strs(zones)) - set(known)):
+            raise LakehouseError(f"zones {bad} are not values of the zone label's attribute {known}")
     actions = tuple(lf.permissions)
     session = {a: _session_tag(a, _o(spec), d, schema, lf) for a, spec in _o(d.get("session_tags")).items()}
+    iso_attrs = {lb: str(_o(labels_raw[lb]).get("attribute", lb)) for lb in ISOLATION if lb in labels_raw}
+    for attr in session:
+        if attr in iso_attrs.values() or attr in ISOLATION:
+            raise LakehouseError(
+                f"session_tags.{attr}: tenant and zone come from the role and the catalog namespace, never "
+                "from a session tag (lakehouse 004 FR-003)"
+            )
     drivers: dict[str, str] = {}
     for st in session.values():
         if st.drives not in labels:
@@ -287,7 +313,6 @@ def load_config(text: str, schema: Mapping[str, Any]) -> LakehouseConfig:
     method = str(d.get("method", "native_grant"))
     if method not in METHODS:
         raise LakehouseError(f"method must be one of {METHODS}")
-    zones = d.get("zones")
     return LakehouseConfig(
         tenant=tenant,
         method=method,

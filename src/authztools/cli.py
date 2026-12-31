@@ -395,7 +395,11 @@ def _translate_lakehouse(args: argparse.Namespace) -> int:
             f"{len(c.get('source_allows_lf_denies', []))} gaps, "
             f"{len(c.get('lf_allows_source_denies', []))} mappings allow what the source denies"
         )
-        if t.i6.value != "proved":
+        if t.tenant is not None:
+            print(f"  never cross-tenant (model + bindings => tenant {t.config.tenant!r}): {t.tenant.value}")
+            for f in t.tenant_failing:
+                print(f"    {f}")
+        if t.i6.value != "proved" or (t.tenant is not None and t.tenant.value != "proved"):
             return EXIT_UNSOUND
     return 0
 
