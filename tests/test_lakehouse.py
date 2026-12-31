@@ -254,3 +254,96 @@ def test_attribute_role_fails_closed_on_combined_attributes(toolchain: Toolchain
     assert p.i6 is ProofStatus.PROVED and not any(m.require for m in p.mappings)
     assert any("needs method native_grant" in g for g in p.gaps)
     assert {r["rule"]: r["status"] for r in p.report}["SENIOR.table"] == "not-granted"
+
+
+# --------------------------------------------------------------------------- ngl.6: encodings
+
+E = REPO / "tests" / "fixtures" / "lakehouse-encodings"
+ECONFIG = (E / "lakehouse.yaml").read_text()
+SENS = "    drives: sensitivity\n"
+REGION = f'  region:\n    key: Region\n    source: "{IDP}"\n    drives: domain\n  clearance:'
+
+
+@pytest.fixture(scope="module")
+def enc_schema(toolchain: Toolchain) -> dict[str, Any]:
+    return toolchain.cedar.translate_schema(E / "schema.cedarschema")
+
+
+@pytest.mark.toolchain
+def test_set_and_rank_encodings(enc_schema: dict[str, Any]) -> None:
+    c = load_config(ECONFIG, enc_schema)
+    d, r = c.session["domains"], c.session["clearance"]
+    assert d.literal("SalesMarketing") == '[Domain::"marketing", Domain::"sales"]'
+    assert dict(r.values) == {"public": 0, "internal": 1, "confidential": 2}  # sensitivity names by default
+    ranks = ECONFIG.replace(
+        "    drives: sensitivity\n", "    drives: sensitivity\n    values: {L1: 1, Top: confidential}\n"
+    )
+    assert dict(load_config(ranks, enc_schema).session["clearance"].values) == {"L1": 1, "Top": 2}
+
+
+@pytest.mark.toolchain
+@pytest.mark.parametrize(
+    ("old", "new", "why"),
+    [
+        ("    drives: domain\n", "    drives: domain\n    encoding: per_member\n", "FR-004"),
+        ("      Sales: [sales]\n", "      Sales: [sales, hr]\n", "'hr' is not one of Domain"),
+        ("      Sales: [sales]\n", "      Sales: sales\n", "non-empty list"),
+        (SENS, SENS + "    values: {Top: secret}\n", "neither an integer"),
+        ("  clearance:", REGION, "type Record"),
+    ],
+)  # fmt: skip
+def test_encoding_refusals(enc_schema: dict[str, Any], old: str, new: str, why: str) -> None:
+    assert old in ECONFIG
+    with pytest.raises(LakehouseError, match=why):
+        load_config(ECONFIG.replace(old, new, 1), enc_schema)
+
+
+@pytest.mark.toolchain
+def test_long_needs_values_unless_it_drives_sensitivity(enc_schema: dict[str, Any]) -> None:
+    # swap the driven labels: clearance now drives domain, so the sensitivity names do not apply
+    text = ECONFIG.replace("drives: domain", "drives: DOM").replace("drives: sensitivity", "drives: domain")
+    with pytest.raises(LakehouseError, match="Long attribute needs `values`"):
+        load_config(text.replace("drives: DOM", "drives: sensitivity"), enc_schema)
+
+
+@pytest.mark.toolchain
+def test_encoded_mappings_are_proved(toolchain: Toolchain) -> None:
+    p = translate(toolchain, E / "schema.cedarschema", E / "policies.cedar", E / "entities.json", ECONFIG)
+    assert p.i6 is ProofStatus.PROVED and p.gaps == []
+    assert p.completeness is not None
+    assert p.completeness["source_allows_lf_denies"] == p.completeness["lf_allows_source_denies"] == []
+    tf = p.tfvars()["abac_attribute_mappings"]["sales"]
+    by_set = {m["require_session_tags"]["Domains"][0]: m for m in tf.values()}
+    assert set(by_set) == {"Sales", "SalesMarketing", "All"}
+    # rank downward closure: clearance internal -> public and internal
+    assert by_set["Sales"]["values"]["internal"] == ["public", "internal"]
+    assert by_set["SalesMarketing"]["domains"] == ["sales", "marketing"] and "domains" not in by_set["All"]
+
+
+@pytest.mark.toolchain
+def test_lint_l9_rejects_unencodable_session_tags(toolchain: Toolchain, tmp_path: Path) -> None:
+    from authztools.lint.cedar import LintConfig, lint, session_tags  # noqa: PLC0415
+
+    cfg_text = ECONFIG.replace("  clearance:", REGION)
+    pol = tmp_path / "p.cedar"
+    pol.write_text(
+        (E / "policies.cedar").read_text()
+        + '\n@id("EU")\npermit (principal is User, action == Action::"read", resource is Table)\n'
+        'when { principal has region && principal.region.code == "eu" };\n'
+    )
+    st = session_tags(cfg_text)
+    assert st is not None and st.lakehouse == cfg_text
+    found = [
+        loc.finding for loc in lint(toolchain, E / "schema.cedarschema", pol, None, LintConfig(session=st))
+    ]
+    l9 = [f for f in found if f.code == "L9"]
+    assert [f.subject for f in l9] == ["EU"] and "type Record" in l9[0].message
+    assert not [f for f in found if f.code == "L9" and f.subject != "EU"]
+    cfg = tmp_path / "lakehouse.yaml"
+    cfg.write_text(cfg_text)
+    args = ["lint", "cedar", "--schema", str(E / "schema.cedarschema"), "--policies", str(pol)]
+    assert main([*args, "--lakeformation-config", str(cfg)]) == 1
+    assert (
+        main([*args[:-1], str(E / "policies.cedar"), "--lakeformation-config", str(E / "lakehouse.yaml")])
+        == 0
+    )

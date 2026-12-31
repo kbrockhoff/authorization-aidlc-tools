@@ -292,6 +292,7 @@ located findings:
 | L6 | error | outside the analyzable fragment: templates, the empty set literal `[]` |
 | L7 | warning | a wildcard `like` over a principal attribute that widens access (hole 8b.4) |
 | L8 | error | with `--lakeformation-config` in user-in-role mode: a data rule reads a principal attribute that is not a session tag declared with its trusted source (hole 8a.10) |
+| L9 | error | with a lakehouse config as `--lakeformation-config`: a data rule reads a session tag whose type or `values` have no lakehouse encoding (hole 8a.10) |
 
 `authztools report` runs the same lint. Configure it in `authztools.yaml`
 under `lint: {ranks: {classification: [0, 2]}, tool_group: crm}`; the tool
@@ -596,9 +597,15 @@ session_tags:                                     # Cedar attribute -> its sessi
   read-only), points a mapping cannot select (only data under a
   regulation), and access that holds for one mapped action but not the
   other.
-- A session tag encodes an enum or a `String` attribute. Long ranks and
-  sets need an encoding (`authztools-ngl.6`). Two session tags may not
-  drive the same label; the module refuses that as ambiguous.
+- A session tag encodes an enum, a `String`, a `Long` rank, or a `Set` of
+  enums or strings ([example](tests/fixtures/lakehouse-encodings/)). A
+  rank's tag values are integers or `sensitivity` names, and its downward
+  closure comes from the policy (`clearance` internal reads public and
+  internal). A set uses closed tag values that each stand for a whole set.
+  One key per set member is refused: the module rejects several keys
+  driving one label (004 FR-004). Two session tags may not drive the same
+  label either. Lint L9 fails a data rule that reads a session tag with no
+  encoding.
 - `tenants/<tenant>.abac.auto.tfvars.json` sets
   `abac_attribute_mappings = {<tenant> = {...}}` (`variable` in the
   config). It is written only for proved mappings, and `authztools report`

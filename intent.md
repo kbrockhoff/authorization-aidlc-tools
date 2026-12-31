@@ -408,7 +408,9 @@ At minimum, beyond the logic checks on the source policy.
     influence (a role trust policy that allows `sts:TagSession` for keys
     the IdP does not assert), or attributes with no declared trusted
     source. A user who sets their own `department` or `employee_id`
-    chooses their own access.
+    chooses their own access. A list-valued attribute packed into one
+    tag (`"sales,finance"`) and matched with `like` over-matches; the
+    lakehouse target encodes sets as closed tag values instead (lint L9).
 
 ### 8b. AgentCore Policy / Gateway
 
@@ -706,7 +708,8 @@ and diffs), so CI systems and AI agents can act on the results.
      ([ADR-0004](docs/adr/0004-lakehouse-policy-authority.md)). The
      `lakehouse-abac` target generates the tenant's attribute mappings,
      including rules that combine session attributes, as one conditioned
-     mapping (`require_session_tags`, `native_grant` only).
+     mapping (`require_session_tags`, `native_grant` only). Sets and
+     ranks are encoded as closed tag values and rank names.
    - Still open: per-user row filters by a principal tag (lakehouse
      sandbox S8), and conditioned grants from the direct translator.
 4. **Verification engine:** *Partly resolved by ADR-0001.* Policy-level

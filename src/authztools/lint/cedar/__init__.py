@@ -5,7 +5,7 @@ trust; the source text is scanned only to locate findings."""
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, cast
 
@@ -50,7 +50,14 @@ def lint(
     if not v.valid:
         msg = "; ".join(m for d in v.diagnostics for m in d.flatten()) or "rejected"
         out.append(Located(Finding("L0", "error", None, f"strict validation fails: {msg}"), policies))
-    view = SchemaView.from_json(_schema_json(tc, schema))
+    sj = _schema_json(tc, schema)
+    view = SchemaView.from_json(sj)
+    if cfg.session is not None and cfg.session.lakehouse is not None:
+        from authztools.translate.lakehouse.config import encoding_problems  # noqa: PLC0415
+
+        cfg = replace(
+            cfg, session=replace(cfg.session, unencodable=encoding_problems(cfg.session.lakehouse, sj))
+        )
     spans = {s.key: s for s in policy_spans(policies.read_text())}
     for f in lint_policies(est, view, cfg):
         if f.file == "schema":
@@ -68,11 +75,18 @@ def lint(
 
 
 def session_tags(lakeformation_config: str) -> SessionTags | None:
-    """L8 input from a Lake Formation target config (None: no users in a role)."""
+    """L8 input from a Lake Formation or lakehouse target config (None: no users
+    in a role). A lakehouse config (it names a `tenant`) also enables L9."""
+    import yaml  # noqa: PLC0415
+
     from authztools.translate.lakeformation.config import session_declaration  # noqa: PLC0415
 
     d = session_declaration(lakeformation_config)
-    return None if d is None else SessionTags(principal_type=d[0], resource_types=d[1], sources=d[2])
+    if d is None:
+        return None
+    raw = yaml.safe_load(lakeformation_config)
+    lakehouse = lakeformation_config if isinstance(raw, dict) and "tenant" in raw else None
+    return SessionTags(principal_type=d[0], resource_types=d[1], sources=d[2], lakehouse=lakehouse)
 
 
 __all__ = ["Finding", "LintConfig", "Located", "SessionTags", "lint", "session_tags"]

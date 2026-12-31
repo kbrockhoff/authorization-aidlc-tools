@@ -237,14 +237,20 @@ MODULE_MODEL = (
 def specialise(est: dict[str, Any], attribute: str, value: object) -> dict[str, Any]:
     """The policy set with `principal.<attribute>` replaced by `value` (`has` by true)."""
 
+    lit = (
+        {"Set": [{"Value": x} for x in cast("list[object]", value)]}
+        if isinstance(value, list)
+        else {"Value": value}
+    )
+
     def sub(n: object) -> object:
         if isinstance(n, dict):
             d = cast("dict[str, Any]", n)
             if len(d) == 1:
-                for op, rep in ((".", value), ("has", True)):
+                for op, rep in ((".", lit), ("has", {"Value": True})):
                     e = _o(d.get(op))
                     if e.get("left") == {"Var": "principal"} and e.get("attr") == attribute:
-                        return {"Value": rep}
+                        return rep
             return {k: sub(v) for k, v in d.items()}
         if isinstance(n, list):
             return [sub(x) for x in cast("list[object]", n)]

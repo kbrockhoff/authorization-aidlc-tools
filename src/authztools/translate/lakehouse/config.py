@@ -6,7 +6,20 @@ The lakehouse module owns the Lake Formation vocabulary: platform labels
 binds each to a Cedar resource attribute, with the same rules as the
 `tags` of a `lakeformation` target. `session_tags` binds each session tag
 to a principal attribute: its tag key, its trusted source, the label it
-drives, and how IdP tag values encode Cedar values.
+drives, and how IdP tag values encode Cedar values (authztools-ngl.6):
+
+- enum entity: `values` maps tag values to enum ids (default: identity);
+- `String`: `values` maps tag values to strings;
+- `Long` rank: `values` maps tag values to integers, or to names of the
+  `sensitivity` label's values (default, when the tag drives sensitivity:
+  the sensitivity names themselves). The rank's downward closure follows
+  from the policy (`classification <= clearance`);
+- `Set` of enum entities or strings: a closed set of tag values, each
+  mapped to a whole set (`SalesMarketing: [sales, marketing]`).
+
+One tag key per set member is not offered: those keys would all drive one
+label, which the lakehouse module refuses as an ambiguous derivation
+(004 FR-004).
 
 The configuration is checked by building the equivalent `lakeformation`
 configuration (users in a shared role) and loading it against the schema,
@@ -54,11 +67,16 @@ class SessionTag:
 
     def literal(self, tag_value: str) -> str:
         """The Cedar literal for an IdP tag value."""
-        v = self.values[tag_value]
-        if isinstance(v, bool):
-            return "true" if v else "false"
-        e = _o(_o(v).get("__entity"))
-        return f"{e['type']}::{json.dumps(e['id'])}" if e else json.dumps(v)
+        return cedar_literal(self.values[tag_value])
+
+
+def cedar_literal(v: object) -> str:
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, list):
+        return "[" + ", ".join(cedar_literal(x) for x in cast("list[object]", v)) + "]"
+    e = _o(_o(v).get("__entity"))
+    return f"{e['type']}::{json.dumps(e['id'])}" if e else json.dumps(v)
 
 
 @dataclass(frozen=True)
@@ -109,38 +127,125 @@ def lakeformation_text(d: dict[str, Any]) -> str:
     return yaml.safe_dump(lf, sort_keys=False)
 
 
-def _session_tag(attr: str, spec: dict[str, Any], schema: Mapping[str, Any], cfg: Config) -> SessionTag:
-    body = _o(schema[""])
-    ets = _o(body.get("entityTypes"))
-    shape = _o(_o(_o(ets.get(cfg.principal_type)).get("shape")).get("attributes"))
-    a = _o(shape.get(attr))
+def _encode(
+    attr: str, spec: dict[str, Any], d: dict[str, Any], schema: Mapping[str, Any], principal_type: str
+) -> tuple[dict[str, object], bool]:
+    """IdP tag value -> Cedar JSON value, and whether the attribute is optional."""
+    ets = _o(_o(schema[""]).get("entityTypes"))
+    shape = _o(_o(_o(ets.get(principal_type)).get("shape")).get("attributes"))
+    if attr not in shape:
+        raise LakehouseError(f"session_tags.{attr}: {principal_type} has no attribute {attr}")
+    a = _o(shape[attr])
     tname = str(a.get("name", a.get("type")))
+    where = f"session_tags.{attr}"
+    if "encoding" in spec:
+        raise LakehouseError(
+            f"{where}: `encoding` {spec['encoding']!r} is not offered. One tag key per set member would "
+            "make several keys drive one label, which the lakehouse module refuses (004 FR-004); map "
+            "closed tag values to whole sets in `values` instead"
+        )
+    raw = _o(spec.get("values"))
+    if spec.get("values") is not None and not isinstance(spec.get("values"), dict):
+        raise LakehouseError(f"{where}: `values` must map tag values to Cedar values")
+
+    values: dict[str, object]
+    if tname == "Set":
+        el = _o(a.get("element"))
+        values = _set_values(where, f"{principal_type}.{attr}", str(el.get("name", el.get("type"))), raw, ets)
+    elif _strs(_o(ets.get(tname)).get("enum")):
+        ids = _strs(_o(ets.get(tname)).get("enum"))
+        values = {}
+        for tv, cv in (raw or {i: i for i in ids}).items():
+            if str(cv) not in ids:
+                raise LakehouseError(f"{where}.values.{tv}: {cv!r} is not one of {tname} {ids}")
+            values[str(tv)] = {"__entity": {"type": tname, "id": str(cv)}}
+    elif tname == "String":
+        if not raw:
+            raise LakehouseError(f"{where}: a String attribute needs `values` (tag -> string)")
+        values = {str(tv): str(cv) for tv, cv in raw.items()}
+    elif tname == "Long":
+        values = _rank_values(where, spec, raw, d)
+    else:
+        raise LakehouseError(
+            f"{where}: {principal_type}.{attr} has type {tname}; a session tag encodes an enum, a String, "
+            "a Long rank, or a Set of enums or strings"
+        )
+    if not values or any(not tv for tv in values):
+        raise LakehouseError(f"{where}: tag values must not be empty")
+    return values, not a.get("required", True)
+
+
+def _set_values(
+    where: str, what: str, et: str, raw: dict[str, Any], ets: dict[str, Any]
+) -> dict[str, object]:
+    ids = _strs(_o(ets.get(et)).get("enum"))
+    if not ids and et != "String":
+        raise LakehouseError(
+            f"{where}: {what} is a Set of {et}; a session tag encodes a set of enums or strings"
+        )
+    if not raw:
+        raise LakehouseError(f"{where}: a Set attribute needs `values` (tag value -> list of members)")
+    values: dict[str, object] = {}
+    for tv, members in raw.items():
+        if not isinstance(members, list) or not members:
+            raise LakehouseError(f"{where}.values.{tv}: expected a non-empty list of members")
+        out: list[object] = []
+        for m in sorted({str(x) for x in cast("list[object]", members)}):
+            if ids and m not in ids:
+                raise LakehouseError(f"{where}.values.{tv}: {m!r} is not one of {et} {ids}")
+            out.append({"__entity": {"type": et, "id": m}} if ids else m)
+        values[str(tv)] = out
+    return values
+
+
+def _rank_values(
+    where: str, spec: dict[str, Any], raw: dict[str, Any], d: dict[str, Any]
+) -> dict[str, object]:
+    """Long rank: tag value -> integer, directly or by sensitivity name."""
+    sens = _o(_o(d.get("labels")).get("sensitivity"))
+    names = {str(k): v for k, v in _o(sens.get("values")).items()}
+    if not raw and not (spec.get("drives") == "sensitivity" and names):
+        raise LakehouseError(
+            f"{where}: a Long attribute needs `values` (tag value -> rank, or a sensitivity name)"
+        )
+    values: dict[str, object] = {}
+    for tv, cv in (raw or {n: n for n in names}).items():
+        if isinstance(cv, int) and not isinstance(cv, bool):
+            values[str(tv)] = cv
+        elif str(cv) in names and isinstance(names[str(cv)], int):
+            values[str(tv)] = int(names[str(cv)])
+        else:
+            raise LakehouseError(
+                f"{where}.values.{tv}: {cv!r} is neither an integer rank nor a sensitivity name "
+                f"{sorted(names)}"
+            )
+    return values
+
+
+def encoding_problems(text: str, schema: Mapping[str, Any]) -> dict[str, str]:
+    """For lint L9: declared session tags with no valid encoding -> why."""
+    d = _o(yaml.safe_load(text))
+    pt = str(d.get("principal_type", "User"))
+    out: dict[str, str] = {}
+    for attr, spec in _o(d.get("session_tags")).items():
+        try:
+            _encode(str(attr), _o(spec), d, schema, pt)
+        except LakehouseError as e:
+            out[str(attr)] = str(e)
+    return out
+
+
+def _session_tag(
+    attr: str, spec: dict[str, Any], d: dict[str, Any], schema: Mapping[str, Any], cfg: Config
+) -> SessionTag:
     key = str(spec.get("key") or "")
     if not key or key.lower().startswith(("aws:", "lakehouse:")):
         raise LakehouseError(f"session_tags.{attr}: `key` (the session tag key) is required and not reserved")
     drives = str(spec.get("drives"))
     if drives not in DRIVABLE:
         raise LakehouseError(f"session_tags.{attr}: `drives` must be one of {DRIVABLE}")
-    raw = _o(spec.get("values"))
-    ids = _strs(_o(ets.get(tname)).get("enum"))
-    values: dict[str, object] = {}
-    if ids:
-        for tv, cv in (raw or {i: i for i in ids}).items():
-            if str(cv) not in ids:
-                raise LakehouseError(f"session_tags.{attr}.values.{tv}: {cv!r} is not one of {tname} {ids}")
-            values[str(tv)] = {"__entity": {"type": tname, "id": str(cv)}}
-    elif tname == "String":
-        if not raw:
-            raise LakehouseError(f"session_tags.{attr}: a String attribute needs `values` (tag -> string)")
-        values = {str(tv): str(cv) for tv, cv in raw.items()}
-    else:  # Long ranks and sets need an encoding (authztools-ngl.6)
-        raise LakehouseError(
-            f"session_tags.{attr}: {cfg.principal_type}.{attr} has type {tname}; a session tag encodes "
-            "an enum or a String (set and rank encodings: authztools-ngl.6)"
-        )
-    if any(not tv for tv in values):
-        raise LakehouseError(f"session_tags.{attr}: tag values must not be empty")
-    return SessionTag(attr, key, cfg.session_tags[attr], drives, values, not a.get("required", True))
+    values, optional = _encode(attr, spec, d, schema, cfg.principal_type)
+    return SessionTag(attr, key, cfg.session_tags[attr], drives, values, optional)
 
 
 def load_config(text: str, schema: Mapping[str, Any]) -> LakehouseConfig:
@@ -168,7 +273,7 @@ def load_config(text: str, schema: Mapping[str, Any]) -> LakehouseConfig:
         if t.kind not in want:
             raise LakehouseError(f"label {lb}: needs a {' or '.join(want)} attribute, got {t.kind}")
     actions = tuple(lf.permissions)
-    session = {a: _session_tag(a, _o(spec), schema, lf) for a, spec in _o(d.get("session_tags")).items()}
+    session = {a: _session_tag(a, _o(spec), d, schema, lf) for a, spec in _o(d.get("session_tags")).items()}
     drivers: dict[str, str] = {}
     for st in session.values():
         if st.drives not in labels:

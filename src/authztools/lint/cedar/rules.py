@@ -61,6 +61,10 @@ class SessionTags:
     principal_type: str
     resource_types: frozenset[str]
     sources: Mapping[str, str]
+    # lakehouse targets: the lakehouse.yaml text, and declared tags with no
+    # session-tag encoding -> why (L9; filled in by `lint` from the schema)
+    lakehouse: str | None = None
+    unencodable: Mapping[str, str] = field(default_factory=dict[str, str])
 
 
 @dataclass(frozen=True)
@@ -275,7 +279,17 @@ def _session_provenance(
         and _resource_may_be(rule.resource, set(st.resource_types))
     ):
         return
-    for attr in sorted(_principal_attrs(raw.get("conditions")) - set(st.sources)):
+    read = _principal_attrs(raw.get("conditions"))
+    for attr in sorted(read & set(st.unencodable)):
+        yield Finding(
+            "L9",
+            "error",
+            subject,
+            f"reads principal.{attr}, a session tag with no lakehouse encoding: {st.unencodable[attr]}",
+            key=pid,
+            hole_class="8a.10",
+        )
+    for attr in sorted(read - set(st.sources)):
         yield Finding(
             "L8",
             "error",

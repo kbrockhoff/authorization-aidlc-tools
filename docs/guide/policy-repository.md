@@ -386,6 +386,24 @@ as `tenants/<tenant>.abac.auto.tfvars.json`
 - `session_tags` gives, per user attribute, the tag key, the IdP that
   asserts it (`source`, also the mapping's `trusted_tag_sources`), the
   label it drives, and how IdP values encode Cedar values.
+- Session tags are single strings, so `values` fixes an encoding per
+  attribute type ([example](../../tests/fixtures/lakehouse-encodings/lakehouse.yaml)):
+
+  | Cedar type | `values` | Example |
+  |---|---|---|
+  | enum entity | tag value -> enum id; default: the ids themselves | `Marketing: marketing` |
+  | `String` | tag value -> string (required) | `Senior: senior` |
+  | `Long` rank | tag value -> integer, or a `sensitivity` name; default when the tag drives `sensitivity`: the sensitivity names | `Top: confidential`, `L1: 1` |
+  | `Set` of enums or strings | tag value -> list of members: a closed set of tag values, each standing for a whole set | `SalesMarketing: [sales, marketing]` |
+
+  Write ranks as `resource.classification <= principal.clearance`: the
+  translator then maps `internal` to `[public, internal]` (the downward
+  closure). Records, decimals, IP addresses and sets of other types have
+  no encoding: the target refuses them and lint L9 fails a rule that
+  reads one. One tag key per set member (`Domain_sales=true`) is not
+  offered, because the lakehouse module refuses several keys driving one
+  label (004 FR-004). Keep the closed values few: each is decided
+  separately.
 - A rule that needs two session tags at once (department **and** level)
   becomes one mapping with `require_session_tags`, under `native_grant`.
   Under `attribute_role` it is reported and not granted. Keep the number
@@ -632,7 +650,7 @@ access) fails open.
 
 | Output | Meaning | What to do |
 |---|---|---|
-| `L1`…`L8` lint error | the rule is unsafe or outside what can be proved | fix the located rule; the README lists each code |
+| `L1`…`L9` lint error | the rule is unsafe or outside what can be proved | fix the located rule; the README lists each code |
 | invariant `refuted` | a real request breaks the property | `authztools explain --bundle out/audit --counterexample <id>` replays it; fix the rule or, if the access is intended, the envelope |
 | invariant `unknown` / `timeout` | not proved | treated as a failure; simplify the rule or split the invariant |
 | target soundness failed | the generated config would allow something the policy denies | report it as a bug in `authztools`; do not deploy |
