@@ -1,10 +1,10 @@
 # What `lakehouse-abac` cannot translate, and why
 
-Status: current as of authztools-ngl.8. Figures come from `authztools report`
+Status: current as of authztools-ngl.15. Figures come from `authztools report`
 over the reference data plane,
 [`tests/fixtures/lakehouse-reference/`](../../tests/fixtures/lakehouse-reference/)
-(the reference rules unchanged, users in shared roles, only `domains` and
-`clearance` as session tags).
+(the reference rules unchanged, users in shared roles; `domains` and
+`clearance` drive labels, `employment` is a condition-only tag).
 
 ## How to read this
 
@@ -70,21 +70,26 @@ for row filters.
 
 ### 1.2 Gates on attributes that are not session tags (lakehouse D7)
 
-**Examples:**
-
-- P3: `forbid … when { resource.pii && !principal.pii_access }`
-- P6.table, P6.column and P6.row:
-  `forbid … when { principal.employment == contractor && classification >= 2 }`
+**Example:** P3: `forbid … when { resource.pii && !principal.pii_access }`
 
 **Why it cannot be translated:**
 
-- Users in a shared role carry only what the IdP asserts as session tags.
-  Each tag has to drive one label (domain or sensitivity), and the module
-  refuses two tags driving the same label.
-- In the reference, `domains` drives domain and `clearance` drives
-  sensitivity. That leaves no label for `pii_access` or `employment`.
-- 004 has no PII-flag mapping and no regulation-driven mapping that the
-  translator supports.
+- Users in a shared role carry only what the IdP asserts as session tags,
+  and a rule reading any other attribute has nothing a mapping can
+  condition on.
+- A gate can often be declared as a **condition-only tag** (no `drives`,
+  authztools-ngl.15): it is then ANDed into conditioned mappings through
+  `require_session_tags`. The reference does this for `employment`, so P6
+  ("contractors never read confidential data") is translated: confidential
+  data is granted only to sessions with `Employment=Employee`.
+- `pii_access` gates a *column label* (`pii`) rather than a whole point, in
+  the opposite direction: it must *add* PII columns. That needs a mapping
+  driven by a regulation, which the translator does not build. In the
+  reference it is left undeclared, so P3 stays untranslatable. (`pii_access`
+  is a Bool, which has no session-tag encoding yet. Even with one, a
+  combination would add only PII-labelled points, which a mapping cannot
+  select on their own: it would need a mapping that lists the regulation,
+  which the translator does not build.)
 
 **What the translator does:**
 
@@ -92,24 +97,13 @@ for row filters.
   are not mapped.
 - The rule is reported with reason `end-user-attribute`: a forbid as
   `folded-fail-closed`, a permit as `omitted-permit`.
-- P6.row is reported as a gate, not a row filter, because it reads only
-  table labels through the row.
 
-**Cost:**
+**Cost:** **PII columns are lost to everyone**, including `hr_partner`, who
+has `pii_access = true`.
 
-- **Confidential data is lost to everyone**, because P6 forbids it for
-  contractors, and with `employment` unknown everyone might be a contractor.
-- **PII columns are lost to everyone**, including `hr_partner`, who has
-  `pii_access = true`.
-
-**What would unlock it:**
-
-- **`authztools-ngl.15`:** a condition-only tag, such as `Employment`, used
-  only in `require_session_tags`. Confidential data would then be granted to
-  employees through one conditioned mapping, using the module change D4
-  already needs.
-- **Regulation-driven mappings:** `pii_access` would drive `regulation:pii`.
-  Not built; it needs the module's regulation-label semantics pinned down.
+**What would unlock it:** regulation-driven mappings: `pii_access` would
+drive `regulation:pii`. Not built; it needs the module's regulation-label
+semantics pinned down.
 
 ### 1.3 Writes
 
@@ -123,9 +117,9 @@ because no write or admin grant exists for them to restrict.
 
 ### Effect on the verdict
 
-- With P3, P4, P5 and P6.* in `acknowledged`, the reference report
-  **passes**. Without them it **fails** with six
-  `untranslatable-unacknowledged` reasons.
+- With P3, P4 and P5 in `acknowledged`, the reference report **passes**.
+  Without them it **fails** with three `untranslatable-unacknowledged`
+  reasons.
 - Lint L8 flags every read of an undeclared attribute. In the report, L8
   becomes a *warning* only on rules that the lakehouse target folds closed
   **and** that are acknowledged. No grant depends on those attributes, so a
@@ -134,13 +128,14 @@ because no write or admin grant exists for them to restrict.
 ## 2. Lost access that is not a rule-level status
 
 These show up as completeness gaps in the plan. Each one names the role and
-tag value it affects.
+tag values it affects; a note already reported for a role is not repeated
+for its combinations.
 
 | Gap | Why a mapping cannot express it | Reference count |
 |---|---|---|
-| **Some rows restricted** | Same as 1.1, counted per role, tag value and label point | 153 |
-| **Read and describe differ** | A mapping grants SELECT and DESCRIBE together. P3 forbids *read* of PII columns but not *describe*, so a role that may describe them but not read them gets neither | 36 |
-| **Depends on an undeclared attribute** (`employment`, `pii_access`, `regions`) | Same as 1.2, counted per tag value and combination | 45 |
+| **Some rows restricted** | Same as 1.1, counted per role and label point | 27 |
+| **Read and describe differ** | A mapping grants SELECT and DESCRIBE together. P3 forbids *read* of PII columns but not *describe*, so a role that may describe them but not read them gets neither | 45 |
+| **Depends on an undeclared attribute** (`pii_access`, `regions`) | Same as 1.2, counted per role and tag value | 18 |
 | **Columns only** | Some columns of a table are allowed, but the table's default-label columns are not. A mapping grants a table together with its columns | 0 here |
 | **Only data under a regulation** | A rule allows a point only when it is labelled yes for a regulation. A mapping can include regulated data but cannot select it alone | 0 here |
 | **Combined tags under `attribute_role`** | An attribute role carries one label value, so `department AND level` needs `native_grant` with `require_session_tags` | 0 here (the reference uses `native_grant`) |
@@ -148,25 +143,29 @@ tag value it affects.
 | **"Allows nothing a mapping can express"** | The rule's access is entirely covered by the cases above. Its status is `not-granted` | 0 here |
 
 The snapshot check covers 476 user × action × resource requests in the
-reference. **105 requests are allowed by the source but not by the
+reference. **89 requests are allowed by the source but not by the
 mappings**, all attributed to the P1 permits. The rules that blocked them
-(P3, P4, P6) are listed under section 1 instead. Lost requests by user:
+(P3, P4) are listed under section 1 instead. Lost requests by user:
 
 | User | Lost | Mainly |
 |---|---|---|
 | `sales_analyst_us`, `sales_analyst_eu` | 24 each | `sales.orders` (regional) and `sales.customers` (regional and confidential) |
 | `data_engineer` | 22 | Regional sales tables across domains |
 | `sales_contractor` | 13 | `sales.orders`, which is internal and readable under the source but regional |
-| `hr_partner` | 12 | `hr.employees` (confidential) and PII columns despite `pii_access` |
-| `finance_analyst` | 10 | `finance.ledger` (confidential) |
+| `hr_partner` | 6 | PII columns of `hr.employees` (`full_name`, `national_id`, `salary`) despite `pii_access` |
+| `finance_analyst` | 0 | |
+
+Before condition-only tags (ngl.15), P6 folded confidential data closed for
+everyone: 105 requests were lost, including `finance.ledger` and
+`hr.employees`.
 
 **No mapping allows anything the source denies.** That direction is empty,
 and I6 proves it symbolically for every session-tag value.
 
-**What survives:** public data in every domain, and each domain's internal
-data for users whose `Domains` tag includes it. For example, `Domains=Sales`
-with clearance internal or above can read internal sales data except
-regional tables.
+**What survives:** public data in every domain; each domain's internal data
+for users whose `Domains` tag includes it; and each domain's confidential
+data for users with `Domains` including it, clearance confidential and
+`Employment=Employee`. Regional tables and PII columns are never granted.
 
 ## 3. Refused configurations (nothing emitted)
 
@@ -192,7 +191,6 @@ regional tables.
 
 | Change | Unlocks | Where |
 |---|---|---|
-| `authztools-ngl.15`: condition-only session tags | Confidential data for employees (P6); most of the 105 lost requests for confidential tables | authztools, no new module change |
 | Lakehouse sandbox S8 plus a row-filter extension | Regional rows (P4), e.g. US analysts reading US rows | terraform-aws-lakehouse |
 | Regulation-driven mappings | PII columns for `pii_access` holders (P3) | Both repos |
 | Separate SELECT and DESCRIBE mappings | The 36 read/describe gaps | terraform-aws-lakehouse |

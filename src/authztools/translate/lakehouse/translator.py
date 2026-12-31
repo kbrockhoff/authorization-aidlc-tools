@@ -44,8 +44,10 @@ from __future__ import annotations
 
 import itertools
 import json
+import os
 import tempfile
 from collections.abc import Collection, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, cast
@@ -54,7 +56,7 @@ import yaml
 
 from authztools.ir.policy import Rule
 from authztools.toolchain import Decision, Env, ProofStatus, Toolchain
-from authztools.toolchain.results import Residual
+from authztools.toolchain.results import Residual, TpeResult
 from authztools.translate.lakeformation.translator import (
     RESIDUAL_ATTR,
     Source,
@@ -447,6 +449,7 @@ def specialise_resource(
 
 
 Assign = tuple[tuple[str, str], ...]  # (attribute, IdP tag value) pairs; the first drives the label
+TPE_WORKERS = min(8, os.cpu_count() or 1)  # concurrent `cedar tpe` processes
 MAX_COMBINATIONS = 64  # value combinations tried for one rule that combines session attributes
 
 
@@ -521,6 +524,8 @@ class _Ctx:
     defaults: Point
     workdir: Path
     n: int = 0
+    role_sensitive: bool = True  # some policy names a role entity
+    seen: dict[str, set[str]] = field(default_factory=dict[str, set[str]])  # gap notes reported, per role
 
     def _files(self, est: dict[str, Any]) -> dict[tuple[str, str], Path]:
         return _write_files(self, est)
@@ -538,28 +543,51 @@ class _Ctx:
         self.n += 1
         cfg = self.src.cfg
         files = self._files(est)
+        # without a policy that names a role, every role decides alike: decide one, share it
+        roles = self.src.principals if self.role_sensitive else self.src.principals[:1]
+        reqs = [r for role in roles for r in _requests(self.src, self.lat, role)]
+        ttype = cfg.types["table"]
+
+        def run(r: Req) -> TpeResult:
+            return self.tc.cedar.tpe(
+                self.schema, files[(r[2], r[3])], self.entities, cfg.principal_type,
+                uid("Action", r[1]), r[2], principal_eid=member_id(r[0]), resource_eid=r[3],
+                policy_format="json",
+            )  # fmt: skip
+
+        # tables first: a column or row decision matters only below an allowed table
+        tables = [r for r in reqs if r[2] == ttype]
+        table_of = {col: tb for tb, cols in self.lat.columns.items() for _, col in cols}
+        table_of |= {row: tb for tb, row in self.lat.rows.items()}
+        with ThreadPoolExecutor(max_workers=TPE_WORKERS) as pool:
+            results = dict(zip(tables, pool.map(run, tables), strict=True))
+            below = [
+                r for r in reqs
+                if r[2] != ttype and results[(r[0], r[1], ttype, table_of[r[3]])].decision is Decision.ALLOW
+            ]  # fmt: skip
+            results |= dict(zip(below, pool.map(run, below), strict=True))
         out: dict[str, _RoleDecision] = {}
-        for role in self.src.principals:
+        for role in roles:
             dec: dict[Req, Decision] = {}
             depends: set[str] = set()
             row_rules: set[str] = set()
             for r in _requests(self.src, self.lat, role):
-                is_row = r[2] == cfg.types["row"]
-                res = self.tc.cedar.tpe(
-                    self.schema, files[(r[2], r[3])], self.entities, cfg.principal_type,
-                    uid("Action", r[1]), r[2], principal_eid=member_id(role), resource_eid=r[3],
-                    policy_format="json",
-                )  # fmt: skip
-                if is_row and res.decision is not Decision.ALLOW:
-                    row_rules |= {_rule_id(x) for x in res.live_residuals() if x.effect == "forbid"}
+                if r not in results:  # below a table that is not allowed: irrelevant
+                    continue
+                res = results[r]
                 if res.decision is Decision.ERROR:
                     msg = "; ".join(x for d in res.diagnostics for x in d.flatten())
                     raise LakehouseError(f"cedar tpe failed for {r} with {dict(assign)}: {msg}")
+                if r[2] == cfg.types["row"] and res.decision is not Decision.ALLOW:
+                    row_rules |= {_rule_id(x) for x in res.live_residuals() if x.effect == "forbid"}
                 dec[r] = res.decision
                 if res.decision is Decision.UNKNOWN:
                     depends |= {a for x in res.live_residuals() for a in RESIDUAL_ATTR.findall(x.condition)}
             pts, notes, some = _points_for(self.src, self.lat, dec, role, self.defaults)
             out[role] = _RoleDecision(pts, notes, some, depends - {a for a, _ in assign}, row_rules)
+        for role in self.src.principals:
+            if role not in out:  # role-insensitive: the same decision (points carry no role)
+                out[role] = out[roles[0]]
         return out
 
 
@@ -603,17 +631,23 @@ def _decide(
     tf = workdir / "lakehouse_tpe_entities.json"
     tf.write_text(json.dumps(src.entities + lat.entities + members))
     defaults = tuple(str(tag_of(cfg, k).default) for k in lat.col_keys)
-    ctx = _Ctx(tc, src, lh, lat, schema, tf, tc.cedar.translate_policy(policies), defaults, workdir)
+    est = tc.cedar.translate_policy(policies)
+    ctx = _Ctx(tc, src, lh, lat, schema, tf, est, defaults, workdir)
+    ctx.role_sensitive = json.dumps({"type": role_t})[1:-1] in json.dumps(est)
     out = _Decided({}, {}, [])
     pending: list[tuple[str, str, str, set[str]]] = []
     some: dict[tuple[str, Assign], set[Point]] = {}
     for attr, st in sorted(lh.session.items()):
+        if st.drives is None:  # condition only: reached through the combination pass
+            continue
         for tv in st.values:
             for role, rd in ctx.decide(((attr, tv),)).items():
                 key = (role, ((attr, tv),))
                 out.allowed[key], some[key] = rd.points, rd.some_actions
                 out.row_rules |= rd.row_rules
-                out.gaps += _partial(ctx.who(role, key[1]), rd.notes, rd.some_actions)
+                out.gaps += _partial(
+                    ctx.who(role, key[1]), rd.notes, rd.some_actions, ctx.seen.setdefault(role, set())
+                )
                 if rd.depends:
                     pending.append((role, attr, tv, rd.depends))
     out.gaps += _combine(ctx, out, some, pending)
@@ -621,10 +655,20 @@ def _decide(
     return out
 
 
-def _partial(who: str, notes: list[str], some: set[Point]) -> list[str]:
+def _ordered(pairs: set[tuple[str, str]], lh: LakehouseConfig) -> Assign:
+    """Driver first: the first attribute (by name) that drives a label; then the rest by name."""
+    srt = sorted(pairs)
+    driver = next(p for p in srt if lh.session[p[0]].drives is not None)
+    return (driver, *(p for p in srt if p != driver))
+
+
+def _partial(who: str, notes: list[str], some: set[Point], seen: set[str]) -> list[str]:
+    """Gap lines for notes not yet reported for the role (a combination repeats its parts')."""
+    new = [n for n in notes if n not in seen]
+    seen.update(new)
     if some:
-        notes = [*notes, f"{len(some)} point(s) allowed for some mapped actions only"]
-    return [f"{who}: {p}; not granted (a mapping grants read and describe together)" for p in notes]
+        new.append(f"{len(some)} point(s) allowed for some mapped actions only")
+    return [f"{who}: {p}; not granted (a mapping grants read and describe together)" for p in new]
 
 
 def _combine(
@@ -636,6 +680,7 @@ def _combine(
     lh = ctx.lh
     gaps: list[str] = []
     cache: dict[frozenset[tuple[str, str]], dict[str, _RoleDecision]] = {}
+    wanted: set[frozenset[tuple[str, str]]] = set()
     for role, attr, tv, reads in pending:
         who = ctx.who(role, ((attr, tv),))
         undeclared = reads - set(lh.session)
@@ -663,22 +708,36 @@ def _combine(
             )
             continue
         for combo in combos:
-            assign = tuple(sorted({(attr, tv), *zip(others, combo, strict=True)}))  # driver: first attribute
-            key = frozenset(assign)
-            if key not in cache:
-                cache[key] = ctx.decide(assign)
-            if (role, assign) in out.allowed:  # reached from another attribute of the combination
-                continue
-            rd = cache[key][role]
+            wanted.add(frozenset({(attr, tv), *zip(others, combo, strict=True)}))
+    # every sub-combination with a driving attribute too, so a combination is
+    # conditioned only on what it adds (internal data needs no Employment tag)
+    for key in list(wanted):
+        for n in range(2, len(key)):
+            for sub in itertools.combinations(sorted(key), n):
+                if any(lh.session[a].drives is not None for a, _ in sub):
+                    wanted.add(frozenset(sub))
+    for key in sorted(wanted, key=lambda k: (len(k), sorted(k))):
+        cache[key] = ctx.decide(_ordered(set(key), lh))
+    for key in sorted(wanted, key=lambda k: (len(k), sorted(k))):
+        assign = _ordered(set(key), lh)
+        for role, rd in cache[key].items():
             granted: set[Point] = set()
-            known: set[Point] = set()  # already reported for one of the attributes
-            for a in assign:
-                granted |= out.allowed.get((role, (a,)), set())
-                known |= some.get((role, (a,)), set())
+            known: set[Point] = set()  # already reported for a smaller combination
+            for n in range(1, len(key)):
+                for sub in itertools.combinations(sorted(key), n):
+                    sk = frozenset(sub)
+                    if n == 1:
+                        granted |= out.allowed.get((role, sub), set())
+                        known |= some.get((role, sub), set())
+                    elif sk in cache:
+                        granted |= cache[sk][role].points
+                        known |= cache[sk][role].some_actions
             out.allowed[(role, assign)] = rd.points - granted
             out.row_rules |= rd.row_rules
             cw = ctx.who(role, assign)
-            gaps += _partial(cw, rd.notes, rd.some_actions - known)
+            gaps += _partial(cw, rd.notes, rd.some_actions - known, ctx.seen.setdefault(role, set()))
+            if rd.depends - set(lh.session):
+                continue  # reported for the tag value
             if rd.depends:
                 gaps.append(
                     f"{cw}: some points also depend on {', '.join(sorted(rd.depends))}; not granted "
@@ -752,7 +811,7 @@ def _mappings(
     for (role, assign), allowed in sorted(d.allowed.items()):
         (attr, tv), req = assign[0], assign[1:]
         pts = {p for p in allowed if all(p[i] in ok for i, ok in scope)}  # the tenant's own data, its zones
-        dkey = lh.labels[lh.session[attr].drives]
+        dkey = lh.labels[str(lh.session[attr].drives)]
         for box in pack(pts, all_keys):
             if any(box[k] == ["true"] for k in regs):  # "only data under regulation r": not selectable
                 tags = " ".join(f"{a}={v!r}" for a, v in assign)
@@ -770,7 +829,7 @@ def _mappings(
     merged: dict[MKey, tuple[set[tuple[str, ...]], set[str]]] = {}
     by_role: dict[tuple[str, Statics, Assign, Any], set[str]] = {}
     for (attr, statics, req), per_role in groups.items():
-        dkey = lh.labels[lh.session[attr].drives]
+        dkey = lh.labels[str(lh.session[attr].drives)]
         for role, vals in per_role.items():
             content = tuple((tv, tuple(v for v in order[dkey] if v in vals[tv])) for tv in sorted(vals))
             by_role.setdefault((attr, statics, req, content), set()).add(role)
@@ -814,7 +873,7 @@ def _mapping(
     return AttributeMapping(
         name=f"authztools_{attr}{suffix}_{n}",
         attribute=attr,
-        label=lh.session[attr].drives,
+        label=str(lh.session[attr].drives),
         values=content,
         statics=statics,
         roles=roles,
@@ -1043,7 +1102,7 @@ def _report(
             if set(_strs(_o(_o(acts.get(a)).get("appliesTo")).get("resourceTypes"))) & catalog
         }
         closed = "folded-fail-closed" if r.effect == "forbid" else "omitted-permit"
-        row_filter = r.id in row_rules and (r.id in readers or r.id not in gated)
+        row_filter = r.id in row_rules and r.id in readers  # reads row attributes (P4: region)
         if data and row_filter:
             out.append(_untranslatable(r.id, ["platform-limit"], "folded-fail-closed",
                 "row filter: a mapping has no row filter (lakehouse D6, sandbox S8); tables whose rows it "

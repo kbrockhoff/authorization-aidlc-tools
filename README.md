@@ -610,8 +610,10 @@ session_tags:                                     # Cedar attribute -> its sessi
     the other tables stay mappable. Per-user row filters wait on
     lakehouse sandbox S8.
   - *gates on attributes no mapping carries* (D7), such as
-    `principal.pii_access` or `principal.employment`: the access they
-    govern is not granted. With the rule acknowledged, lint L8 on it is a
+    `principal.pii_access`: the access they govern is not granted. Declare
+    a gate as a **condition-only** session tag (no `drives`) where you can:
+    it is then ANDed into conditioned mappings, as `Employment=Employee`
+    is for the reference's confidential data (P6). With the rule acknowledged, lint L8 on it is a
     warning in the report: no grant depends on the attribute.
   - *writes*: mappings are read-only.
 - A session tag encodes an enum, a `String`, a `Long` rank, or a `Set` of

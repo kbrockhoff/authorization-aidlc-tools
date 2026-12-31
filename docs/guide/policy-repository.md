@@ -414,9 +414,12 @@ as `tenants/<tenant>.abac.auto.tfvars.json`
   Under `attribute_role` it is reported and not granted. Keep the number
   of tag values small: each combination is decided separately (at most 64
   per rule).
+- A session tag without `drives` is condition-only: it never drives a
+  label and only appears in `require_session_tags`. Use it for gates such
+  as `employment` in "contractors never read confidential data".
 - Some rules cannot become mappings and are folded closed: row filters
   such as regional rows, gates on attributes that are not session tags
-  (`pii_access`, `employment`), and writes. List them in `acknowledged`
+  (`pii_access`), and writes. List them in `acknowledged`
   once you accept the lost access; until then the verdict fails. Keep
   tables with row filters apart with a regulation label (presence of
   the filter column), so they do not block every other table's reads.

@@ -479,11 +479,10 @@ def reference(reference_out: Path) -> dict[str, Any]:
 def test_reference_untranslatable_rules_are_acknowledged(reference: dict[str, Any]) -> None:
     (t,) = reference["targets"]
     u = {x["rule"]: x for x in t["untranslatable"]}
-    assert set(u) == {"P3", "P4", "P5", "P6.table", "P6.column", "P6.row"}
+    assert set(u) == {"P3", "P4", "P5"}  # P6 (employment) is translated: a condition-only tag (ngl.15)
     assert all(x["acknowledged"] for x in u.values())
     assert u["P4"]["handling"] == "folded-fail-closed" and "row filter" in u["P4"]["detail"]  # D6
     assert u["P3"]["reasons"] == ["end-user-attribute"] and "pii_access" in u["P3"]["detail"]  # D7
-    assert u["P6.row"]["reasons"] == ["end-user-attribute"]  # a gate on the whole table, not a row filter
     assert u["P5"]["handling"] == "omitted-permit" and "read-only" in u["P5"]["detail"]  # write
     results = {p["id"]: p["result"] for p in reference["properties"]}
     assert results["I6.lakehouse"] == "holds" and reference["verdict"]["status"] == "pass"
@@ -515,8 +514,28 @@ def test_reference_mappings_fold_rows_and_gates_closed(reference_out: Path) -> N
     tf = json.loads((reference_out / "plans" / "lakehouse" / tfvars_path("corp")).read_text())
     maps = list(tf["abac_attribute_mappings"]["corp"].values())
     assert all(m["regulations"] == [] for m in maps)  # never regional (P4 rows) or pii (P3) data
-    # P6 (employment) gates confidential data, so no mapping grants it
-    assert all(lv != "confidential" for m in maps for vals in m["values"].values() for lv in vals)
+    # P6: confidential data only for employees, through the condition-only Employment tag (ngl.15)
+    conf = [m for m in maps if any("confidential" in v for v in m["values"].values())]
+    assert conf and all(m["require_session_tags"]["Employment"] == ["Employee"] for m in conf)
     sales = next(m for m in maps if m.get("require_session_tags") == {"Domains": ["Sales"]})
-    assert sales["domains"] == ["sales"] and sales["values"]["internal"] == ["internal"]
+    assert sales["domains"] == ["sales"] and sales["values"]["internal"] == [
+        "internal"
+    ]  # no Employment needed
+    plan_rules = {x["rule"]: x["status"] for x in plan["translation_report"]}
+    assert plan_rules["P6.table"] == plan_rules["P6.row"] == "translated"
     assert any("some rows are restricted" in g for g in plan["completeness_gaps"])
+
+
+# --------------------------------------------------------------------------- ngl.15: condition-only tags
+
+
+@pytest.mark.toolchain
+def test_condition_only_tags(toolchain: Toolchain) -> None:
+    schema = toolchain.cedar.translate_schema(R / "schema.cedarschema")
+    text = (R / "lakehouse.yaml").read_text()
+    c = load_config(text, schema)
+    assert c.session["employment"].drives is None and c.session["employment"].key == "Employment"
+    # a condition-only tag does not take a label, so it never conflicts with a driving tag
+    assert {st.drives for st in c.session.values()} == {"domain", "sensitivity", None}
+    with pytest.raises(LakehouseError, match="or omitted for a condition-only tag"):
+        load_config(text.replace("    key: Employment ", "    drives: zone\n    key: Employment "), schema)

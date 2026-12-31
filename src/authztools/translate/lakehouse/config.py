@@ -17,6 +17,11 @@ drives, and how IdP tag values encode Cedar values (authztools-ngl.6):
 - `Set` of enum entities or strings: a closed set of tag values, each
   mapped to a whole set (`SalesMarketing: [sales, marketing]`).
 
+A tag without `drives` is condition-only (authztools-ngl.15): it never
+drives a label, and appears only in a mapping's `require_session_tags`,
+for rules that combine it with a driving tag (`employment` in "contractors
+never read confidential data").
+
 `labels` may also bind `tenant` and `zone` (authztools-ngl.7): enum
 resource attributes holding the lakehouse tenant and data zone. They are
 never driven by a session tag; the translator maps only the tenant's own
@@ -68,7 +73,7 @@ class SessionTag:
     attribute: str
     key: str
     source: str
-    drives: str  # domain | sensitivity
+    drives: str | None  # domain | sensitivity; None: condition only (in require_session_tags)
     values: Mapping[str, object]  # IdP tag value -> Cedar JSON value
     optional: bool  # the Cedar attribute is optional
 
@@ -253,9 +258,11 @@ def _session_tag(
     key = str(spec.get("key") or "")
     if not key or key.lower().startswith(("aws:", "lakehouse:")):
         raise LakehouseError(f"session_tags.{attr}: `key` (the session tag key) is required and not reserved")
-    drives = str(spec.get("drives"))
-    if drives not in DRIVABLE:
-        raise LakehouseError(f"session_tags.{attr}: `drives` must be one of {DRIVABLE}")
+    drives = None if spec.get("drives") is None else str(spec["drives"])
+    if drives is not None and drives not in DRIVABLE:
+        raise LakehouseError(
+            f"session_tags.{attr}: `drives` must be one of {DRIVABLE}, or omitted for a condition-only tag"
+        )
     values, optional = _encode(attr, spec, d, schema, cfg.principal_type)
     return SessionTag(attr, key, cfg.session_tags[attr], drives, values, optional)
 
@@ -302,6 +309,8 @@ def load_config(text: str, schema: Mapping[str, Any]) -> LakehouseConfig:
             )
     drivers: dict[str, str] = {}
     for st in session.values():
+        if st.drives is None:  # condition only: ANDed into conditioned mappings, never drives a label
+            continue
         if st.drives not in labels:
             raise LakehouseError(f"session_tags.{st.attribute}: drives {st.drives}, which is not in `labels`")
         if st.drives in drivers:  # the module refuses this as an ambiguous derivation
