@@ -713,7 +713,9 @@ and diffs), so CI systems and AI agents can act on the results.
      zone are resource labels only (lint L10), and "never cross-tenant"
      is a standard proved invariant of the generated mappings.
    - Still open: per-user row filters by a principal tag (lakehouse
-     sandbox S8), and conditioned grants from the direct translator.
+     sandbox S8; until then the lakehouse target folds row filters
+     closed and reports them as untranslatable), and conditioned grants
+     from the direct translator.
 4. **Verification engine:** *Partly resolved by ADR-0001.* Policy-level
    properties, and target soundness where the target can be expressed
    in Cedar (Lake Formation model, AgentCore), use Cedar SymCC with

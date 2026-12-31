@@ -598,6 +598,22 @@ session_tags:                                     # Cedar attribute -> its sessi
   read-only), points a mapping cannot select (only data under a
   regulation), and access that holds for one mapped action but not the
   other.
+- **Untranslatable rules** ([example](tests/fixtures/lakehouse-reference/),
+  the reference data plane; [full analysis](docs/design/lakehouse-untranslatable.md))
+  are listed in the report and fail the verdict
+  until `acknowledged`:
+  - *row filters* (lakehouse D6): a table grant reads every row, so a
+    table is mapped only if every row is readable. Each table point is
+    decided for a row with unknown attributes. A rule like P4 (regional
+    rows) folds its tables closed; bind the trigger to a regulation label
+    (`"regulation:regional": {level: table, has: row_region_column}`) so
+    the other tables stay mappable. Per-user row filters wait on
+    lakehouse sandbox S8.
+  - *gates on attributes no mapping carries* (D7), such as
+    `principal.pii_access` or `principal.employment`: the access they
+    govern is not granted. With the rule acknowledged, lint L8 on it is a
+    warning in the report: no grant depends on the attribute.
+  - *writes*: mappings are read-only.
 - A session tag encodes an enum, a `String`, a `Long` rank, or a `Set` of
   enums or strings ([example](tests/fixtures/lakehouse-encodings/)). A
   rank's tag values are integers or `sensitivity` names, and its downward
@@ -1010,7 +1026,7 @@ one, or when its default differs from the package version.
 | [`intent.md`](intent.md) | problem, goals, hole classes, success criteria, open questions |
 | [`docs/adr/`](docs/adr/) | decisions: Cedar as source language, target gaps and ownership, Python implementation, policy authority in lakehouse accounts |
 | [`docs/research/`](docs/research/) | desk research on candidate languages and on each target platform |
-| [`docs/design/`](docs/design/) | audit report design and JSON schema; [shared GitHub Actions workflows](docs/design/shared-workflows.md) spec and [plan](docs/design/shared-workflows-plan.md) |
+| [`docs/design/`](docs/design/) | audit report design and JSON schema; [shared GitHub Actions workflows](docs/design/shared-workflows.md) spec and [plan](docs/design/shared-workflows-plan.md); [what `lakehouse-abac` cannot translate](docs/design/lakehouse-untranslatable.md) |
 | [`docs/guide/`](docs/guide/) | [setting up a policy repository](docs/guide/policy-repository.md): layout, config, CI, maintenance |
 | [`spikes/`](spikes/) | reproducible evidence: language bake-off, Dogwood, ReBAC/Keto, AgentCore probe |
 | `src/authztools/` | the tool |

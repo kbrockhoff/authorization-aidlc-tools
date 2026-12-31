@@ -45,7 +45,7 @@ from __future__ import annotations
 import itertools
 import json
 import tempfile
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, cast
@@ -54,9 +54,11 @@ import yaml
 
 from authztools.ir.policy import Rule
 from authztools.toolchain import Decision, Env, ProofStatus, Toolchain
+from authztools.toolchain.results import Residual
 from authztools.translate.lakeformation.translator import (
     RESIDUAL_ATTR,
     Source,
+    catalog_path,
     decide_all,
     i6_envs,
     lattice,
@@ -271,7 +273,100 @@ def specialise(est: dict[str, Any], attribute: str, value: object) -> dict[str, 
             return [sub(x) for x in cast("list[object]", n)]
         return n
 
-    return cast("dict[str, Any]", sub(est))
+    return fold(cast("dict[str, Any]", sub(est)))
+
+
+_CMP = ("==", "!=", "<", "<=", ">", ">=")
+
+
+def _lit(n: object) -> tuple[bool, object]:
+    d = _o(n)
+    if "Value" in d and len(d) == 1:
+        return True, d["Value"]
+    if "Set" in d and len(d) == 1:
+        items = [_lit(x) for x in cast("list[object]", d["Set"])]
+        if all(ok for ok, _ in items):
+            return True, [v for _, v in items]
+    return False, None
+
+
+def _int(v: object) -> bool:
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+def _same(a: object, b: object) -> bool:
+    return type(a) is type(b) and a == b
+
+
+def _eval(n: object) -> object:
+    """Exact Cedar identities only: literal comparisons and membership, `!` of a
+    literal, and short-circuit `&&` / `||` with a literal operand."""
+    if isinstance(n, list):
+        return [_eval(x) for x in cast("list[object]", n)]
+    if not isinstance(n, dict):
+        return n
+    d = {k: _eval(v) for k, v in cast("dict[str, Any]", n).items()}
+    if len(d) != 1:
+        return d
+    op, arg = next(iter(d.items()))
+    e = _o(arg)
+    lk, lv = _lit(e.get("left"))
+    rk, rv = _lit(e.get("right"))
+    if op in _CMP and lk and rk:
+        if op == "==":
+            return {"Value": _same(lv, rv)}
+        if op == "!=":
+            return {"Value": not _same(lv, rv)}
+        if _int(lv) and _int(rv):
+            a, b = cast("int", lv), cast("int", rv)
+            return {"Value": {"<": a < b, "<=": a <= b, ">": a > b, ">=": a >= b}[op]}
+    if op == "contains" and lk and rk and isinstance(lv, list):
+        return {"Value": any(_same(x, rv) for x in cast("list[object]", lv))}
+    if op == "!":
+        ak, av = _lit(e.get("arg"))
+        if ak and isinstance(av, bool):
+            return {"Value": not av}
+    if op == "&&":
+        if lk and lv is False:
+            return {"Value": False}
+        if lk and lv is True:
+            return e["right"]
+        if rk and rv is True:
+            return e["left"]
+    if op == "||":
+        if lk and lv is True:
+            return {"Value": True}
+        if lk and lv is False:
+            return e["right"]
+        if rk and rv is False:
+            return e["left"]
+    return d
+
+
+def _conjuncts(n: object) -> list[object]:
+    e = _o(_o(n).get("&&"))
+    return _conjuncts(e["left"]) + _conjuncts(e["right"]) if e else [n]
+
+
+def fold(est: dict[str, Any]) -> dict[str, Any]:
+    """Constant-fold every policy condition. A top-level `when` conjunct that is
+    false makes the policy inapplicable (false or error: it does not apply)."""
+    out = dict(est)
+    pols: dict[str, Any] = {}
+    for pid, raw in _o(est.get("staticPolicies")).items():
+        pol = dict(_o(raw))
+        conds: list[object] = []
+        for c in cast("list[object]", pol.get("conditions") or []):
+            cd = dict(_o(c))
+            body = _eval(cd.get("body"))
+            if cd.get("kind") == "when" and any(_lit(x)[0] and _lit(x)[1] is False for x in _conjuncts(body)):
+                body = {"Value": False}
+            cd["body"] = body
+            conds.append(cd)
+        pol["conditions"] = conds
+        pols[str(pid)] = pol
+    out["staticPolicies"] = pols
+    return out
 
 
 # --------------------------------------------------------------------------- compile
@@ -284,6 +379,7 @@ class _Lattice:
     points: list[tuple[Point, str]]  # table point -> synthetic table id
     columns: dict[str, list[tuple[Point, str]]]  # synthetic table -> (column point, column id)
     entities: list[dict[str, Any]]
+    rows: dict[str, str] = field(default_factory=dict[str, str])  # synthetic table -> its unknown row
 
 
 Req = tuple[str, str, str, str]  # role, action, resource type, resource id
@@ -298,7 +394,56 @@ def _requests(src: Source, lat: _Lattice, role: str) -> list[Req]:
             out.append((role, a, cfg.types["table"], tb))
             if "column" in lv:
                 out += [(role, a, cfg.types["column"], col) for _, col in lat.columns[tb]]
+            if "row" in lv:  # a table grant reads every row: any row of the table, attributes unknown
+                out.append((role, a, cfg.types["row"], lat.rows[tb]))
     return out
+
+
+def _path_est(path: str) -> dict[str, Any]:
+    parts = path.split(".")
+    e: dict[str, Any] = {"Var": parts[0]}
+    for part in parts[1:]:
+        e = {".": {"left": e, "attr": part}}
+    return e
+
+
+def specialise_resource(
+    est: dict[str, Any], src: Source, level: str, keys: Sequence[str], point: Point
+) -> dict[str, Any]:
+    """The policy set for a resource at `level` whose labels are `point`: reads
+    of label attributes along the catalog path become the point's values (for
+    an unknown row, every other row and table attribute stays unknown). Then
+    constant-folded, so `unknown && false` does not keep a policy live."""
+    cfg = src.cfg
+    dots: dict[tuple[str, str], object] = {}
+    has: dict[tuple[str, str], bool] = {}
+    for k, tv in zip(keys, point, strict=True):
+        tag = tag_of(cfg, k)
+        path = catalog_path(cfg, level, tag.level)
+        if path is None:
+            continue
+        left = json.dumps(_path_est(path), sort_keys=True)
+        if tag.kind == "has":
+            has[(left, tag.attribute)] = tv == "true"
+        else:
+            dots[(left, tag.attribute)] = tag.json[tv]
+            has[(left, tag.attribute)] = True
+
+    def sub(n: object) -> object:
+        if isinstance(n, dict):
+            d = cast("dict[str, Any]", n)
+            if len(d) == 1:
+                for op, table in ((".", dots), ("has", has)):
+                    e = _o(d.get(op))
+                    key = (json.dumps(e.get("left"), sort_keys=True), str(e.get("attr")))
+                    if e and key in table:
+                        return {"Value": table[key]}
+            return {k: sub(v) for k, v in d.items()}
+        if isinstance(n, list):
+            return [sub(x) for x in cast("list[object]", n)]
+        return n
+
+    return fold(cast("dict[str, Any]", sub(est)))
 
 
 Assign = tuple[tuple[str, str], ...]  # (attribute, IdP tag value) pairs; the first drives the label
@@ -310,6 +455,7 @@ class _Decided:
     allowed: dict[tuple[str, Assign], set[Point]]  # (role, assignment) -> points
     why: dict[tuple[str, Assign], set[str]]
     gaps: list[str]
+    row_rules: set[str] = field(default_factory=set[str])
 
 
 def _points_for(
@@ -326,6 +472,12 @@ def _points_for(
         pts: set[Point] = set()
         for pv, tb in lat.points:
             if dec[(role, a, cfg.types["table"], tb)] is not Decision.ALLOW:
+                continue
+            if "row" in lv and dec[(role, a, cfg.types["row"], lat.rows[tb])] is not Decision.ALLOW:
+                partial.append(
+                    f"{a} {dict(zip(lat.keys, pv, strict=True))}: some rows are restricted; a mapping has no "
+                    "row filter (lakehouse D6, sandbox S8)"
+                )
                 continue
             if "column" not in lv:
                 pts.update((*pv, *cv) for cv in all_cols)
@@ -354,6 +506,7 @@ class _RoleDecision:
     notes: list[str]
     some_actions: set[Point]  # allowed for some mapped actions only
     depends: set[str]
+    row_rules: set[str] = field(default_factory=set[str])  # rules that keep some rows from a table read
 
 
 @dataclass
@@ -369,6 +522,9 @@ class _Ctx:
     workdir: Path
     n: int = 0
 
+    def _files(self, est: dict[str, Any]) -> dict[tuple[str, str], Path]:
+        return _write_files(self, est)
+
     def who(self, role: str, assign: Assign) -> str:
         tags = " ".join(f"{self.lh.session[a].key}={tv!r}" for a, tv in assign)
         return f"{self.src.cfg.role_type}::{json.dumps(role)} {tags}"
@@ -380,18 +536,22 @@ class _Ctx:
         for a, tv in assign:
             est = specialise(est, a, self.lh.session[a].values[tv])
         self.n += 1
-        pf = self.workdir / f"lakehouse_policies_{self.n}.json"
-        pf.write_text(json.dumps(est))
         cfg = self.src.cfg
+        files = self._files(est)
         out: dict[str, _RoleDecision] = {}
         for role in self.src.principals:
             dec: dict[Req, Decision] = {}
             depends: set[str] = set()
+            row_rules: set[str] = set()
             for r in _requests(self.src, self.lat, role):
+                is_row = r[2] == cfg.types["row"]
                 res = self.tc.cedar.tpe(
-                    self.schema, pf, self.entities, cfg.principal_type, uid("Action", r[1]), r[2],
-                    principal_eid=member_id(role), resource_eid=r[3], policy_format="json",
+                    self.schema, files[(r[2], r[3])], self.entities, cfg.principal_type,
+                    uid("Action", r[1]), r[2], principal_eid=member_id(role), resource_eid=r[3],
+                    policy_format="json",
                 )  # fmt: skip
+                if is_row and res.decision is not Decision.ALLOW:
+                    row_rules |= {_rule_id(x) for x in res.live_residuals() if x.effect == "forbid"}
                 if res.decision is Decision.ERROR:
                     msg = "; ".join(x for d in res.diagnostics for x in d.flatten())
                     raise LakehouseError(f"cedar tpe failed for {r} with {dict(assign)}: {msg}")
@@ -399,8 +559,35 @@ class _Ctx:
                 if res.decision is Decision.UNKNOWN:
                     depends |= {a for x in res.live_residuals() for a in RESIDUAL_ATTR.findall(x.condition)}
             pts, notes, some = _points_for(self.src, self.lat, dec, role, self.defaults)
-            out[role] = _RoleDecision(pts, notes, some, depends - {a for a, _ in assign})
+            out[role] = _RoleDecision(pts, notes, some, depends - {a for a, _ in assign}, row_rules)
         return out
+
+
+def _write_files(ctx: _Ctx, est: dict[str, Any]) -> dict[tuple[str, str], Path]:
+    """One policy file per lattice resource, specialised to its labels."""
+    src, lat, cfg = ctx.src, ctx.lat, ctx.src.cfg
+    out: dict[tuple[str, str], Path] = {}
+
+    def put(rtype: str, rid: str, policies: dict[str, Any]) -> None:
+        f = ctx.workdir / f"lakehouse_policies_{ctx.n}_{len(out)}.json"
+        f.write_text(json.dumps(policies))
+        out[(rtype, rid)] = f
+
+    for pv, tb in lat.points:
+        put(cfg.types["table"], tb, specialise_resource(est, src, "table", lat.keys, pv))
+        if tb in lat.rows:
+            put(cfg.types["row"], lat.rows[tb], specialise_resource(est, src, "row", lat.keys, pv))
+        for cv, col in lat.columns[tb]:
+            put(
+                cfg.types["column"],
+                col,
+                specialise_resource(est, src, "column", lat.keys + lat.col_keys, pv + cv),
+            )
+    return out
+
+
+def _rule_id(r: Residual) -> str:
+    return dict(r.annotations).get("id", r.policy_id)
 
 
 def _decide(
@@ -425,6 +612,7 @@ def _decide(
             for role, rd in ctx.decide(((attr, tv),)).items():
                 key = (role, ((attr, tv),))
                 out.allowed[key], some[key] = rd.points, rd.some_actions
+                out.row_rules |= rd.row_rules
                 out.gaps += _partial(ctx.who(role, key[1]), rd.notes, rd.some_actions)
                 if rd.depends:
                     pending.append((role, attr, tv, rd.depends))
@@ -448,14 +636,16 @@ def _combine(
     lh = ctx.lh
     gaps: list[str] = []
     cache: dict[frozenset[tuple[str, str]], dict[str, _RoleDecision]] = {}
-    for role, attr, tv, depends in pending:
+    for role, attr, tv, reads in pending:
         who = ctx.who(role, ((attr, tv),))
-        undeclared = depends - set(lh.session)
-        if undeclared:
+        undeclared = reads - set(lh.session)
+        if undeclared:  # those points stay unknown (not granted); combine over the declared ones
             gaps.append(
                 f"{who}: some points also depend on {', '.join(sorted(undeclared))}, not a declared "
                 "session tag; not granted"
             )
+        depends = reads & set(lh.session)
+        if not depends:
             continue
         if lh.method != "native_grant":
             gaps.append(
@@ -486,6 +676,7 @@ def _combine(
                 granted |= out.allowed.get((role, (a,)), set())
                 known |= some.get((role, (a,)), set())
             out.allowed[(role, assign)] = rd.points - granted
+            out.row_rules |= rd.row_rules
             cw = ctx.who(role, assign)
             gaps += _partial(cw, rd.notes, rd.some_actions - known)
             if rd.depends:
@@ -530,7 +721,8 @@ def _why(
                 "attrs": attrs,
                 "parents": [{"type": role_t, "id": role}],
             }
-            ef.write_text(json.dumps([*src.entities, *lat.entities, ent]))
+            known = [e for e in lat.entities if e.get("attrs") is not None]  # not the unknown rows
+            ef.write_text(json.dumps([*src.entities, *known, ent]))
             res = tc.cedar.authorize_batch(policies, ef, batch)
             found.append([set(r.determining_policies) for r in res])
         rules: set[str] = set()
@@ -795,10 +987,46 @@ def check_completeness(
 # --------------------------------------------------------------------------- report
 
 
+def _gates(est: dict[str, Any], lh: LakehouseConfig) -> tuple[dict[str, set[str]], set[str]]:
+    """Rule id -> principal attributes it reads that no mapping can carry (lakehouse D7);
+    and the rules that read a resource attribute other than the catalog link (on a
+    Row: a row filter, lakehouse D6)."""
+    out: dict[str, set[str]] = {}
+    readers: set[str] = set()
+    link = lh.lf.links["row"]
+    for pid, raw in _o(est.get("staticPolicies")).items():
+        pol = _o(raw)
+        rid = str(_o(pol.get("annotations")).get("id") or pid)
+        read: set[str] = set()
+        stack: list[object] = [pol.get("conditions")]
+        while stack:
+            n = stack.pop()
+            if isinstance(n, dict):
+                d = cast("dict[str, Any]", n)
+                for op in (".", "has"):
+                    e = _o(d.get(op))
+                    if e.get("left") == {"Var": "principal"}:
+                        read.add(str(e.get("attr")))
+                    if e.get("left") == {"Var": "resource"} and e.get("attr") != link:
+                        readers.add(rid)
+                stack.extend(d.values())
+            elif isinstance(n, list):
+                stack.extend(cast("list[object]", n))
+        if bad := read - set(lh.session):
+            out[rid] = bad
+    return out, readers
+
+
+def _untranslatable(rule: str, reasons: list[str], handling: str, via: str) -> dict[str, Any]:
+    return {"rule": rule, "status": "untranslatable", "reasons": reasons, "handling": handling, "via": via}
+
+
 def _report(
-    src: Source, lh: LakehouseConfig, mappings: list[AttributeMapping], rules: list[Rule]
-) -> list[dict[str, Any]]:
+    src: Source, lh: LakehouseConfig, mappings: list[AttributeMapping], rules: list[Rule],
+    row_rules: Collection[str] = (), gates: tuple[dict[str, set[str]], set[str]] | None = None,
+) -> list[dict[str, Any]]:  # fmt: skip
     cfg = src.cfg
+    gated, readers = gates or ({}, set[str]())
     used = {r for m in mappings for r in m.source_rules}
     catalog = {cfg.types[lv] for lv in ("database", "table", "column", "row")}
     acts = _o(src.schema[""]["actions"])
@@ -814,10 +1042,25 @@ def _report(
             for a in scope - data
             if set(_strs(_o(_o(acts.get(a)).get("appliesTo")).get("resourceTypes"))) & catalog
         }
-        if data and r.effect == "forbid":
+        closed = "folded-fail-closed" if r.effect == "forbid" else "omitted-permit"
+        row_filter = r.id in row_rules and (r.id in readers or r.id not in gated)
+        if data and row_filter:
+            out.append(_untranslatable(r.id, ["platform-limit"], "folded-fail-closed",
+                "row filter: a mapping has no row filter (lakehouse D6, sandbox S8); tables whose rows it "
+                "may restrict are not granted read"))  # fmt: skip
+        elif data and r.id in gated:
+            attrs = ", ".join(f"principal.{a}" for a in sorted(gated[r.id]))
+            out.append(_untranslatable(r.id, ["end-user-attribute"], closed,
+                f"reads {attrs}, not a session tag a mapping can carry (lakehouse D7); the access it "
+                "governs is not granted"))  # fmt: skip
+        elif data and r.effect == "forbid":
             out.append(
                 {"rule": r.id, "status": "translated", "via": "narrowing: denied points are never mapped"}
             )
+        elif data and rtype == cfg.types["row"]:
+            ok = bool(mappings)
+            via = "rows are read through table grants" if ok else "no table grant reads these rows"
+            out.append({"rule": r.id, "status": "translated" if ok else "not-granted", "via": via})
         elif data:
             ok = r.id in used
             via = "attribute mappings" if ok else "allows nothing an attribute mapping can express"
@@ -827,13 +1070,8 @@ def _report(
                 {"rule": r.id, "status": "translated", "via": "absence of grants: mappings are read-only"}
             )
         elif other:
-            out.append(
-                {
-                    "rule": r.id,
-                    "status": "untranslatable",
-                    "via": f"not emitted (fail closed): mappings are read-only; actions {sorted(other)}",
-                }
-            )
+            out.append(_untranslatable(r.id, ["platform-limit"], "omitted-permit",
+                f"not emitted (fail closed): mappings are read-only; actions {sorted(other)}"))  # fmt: skip
     return out
 
 
@@ -846,13 +1084,20 @@ def _strs(v: object) -> list[str]:
 
 def _lattice_of(src: Source) -> _Lattice:
     keys, syn, points, columns = lattice(src)
-    return _Lattice(
+    lat = _Lattice(
         keys=keys,
         col_keys=[t.key for t in src.cfg.tags_at("column")],
         points=[(p.values, p.table) for p in points],
         columns=columns,
         entities=syn,
     )
+    if "row" in {lv for a in src.cfg.permissions for lv in src.applies(a)}:
+        rtype = src.cfg.types["row"]
+        lat.rows = {tb: f"__lakehouse__.row.{tb}" for _, tb in lat.points}
+        lat.entities += [
+            {"uid": {"type": rtype, "id": r}, "attrs": None, "parents": []} for r in lat.rows.values()
+        ]
+    return lat
 
 
 def translate(
@@ -866,7 +1111,10 @@ def translate(
         work = Path(d)
         decided = _decide(tc, src, lh, schema, policies, lat, work)
         mappings, gaps = _mappings(src, lh, lat, decided)
-        plan = LakehousePlan(lh, mappings, _report(src, lh, mappings, src.rules), decided.gaps + gaps)
+        report = _report(
+            src, lh, mappings, src.rules, decided.row_rules, _gates(tc.cedar.translate_policy(policies), lh)
+        )
+        plan = LakehousePlan(lh, mappings, report, decided.gaps + gaps)
         plan.model = render_model(plan, src)
         plan.bindings = render_bindings(src)
         plan.envelope = render_envelope(lh, src)

@@ -1,0 +1,39 @@
+// Data plane of the reference scenario with users in a shared role
+// (authztools-ngl.8): attributes arrive as IdP session tags.
+
+entity Domain enum ["sales", "finance", "hr"];
+entity Region enum ["US", "EU", "ALL"];
+entity Employment enum ["employee", "contractor"];
+
+// Data principal (an IAM role in Lake Formation; the end user on the
+// agent plane).
+entity Role;
+entity User in [Role] = {
+  domains: Set<Domain>,
+  clearance: Long,
+  regions: Set<Region>,
+  pii_access: Bool,
+  employment: Employment,
+  can_write: Bool,
+};
+
+entity Database = { domain: Domain };
+entity Table in [Database] = {
+  database: Database,
+  classification: Long,
+  row_region_column?: String,
+};
+entity Column in [Table] = { table: Table, pii: Bool };
+// A row slice: all rows of `table` whose region column equals `region`.
+entity Row in [Table] = { table: Table, region: Region };
+
+// ---------------- data plane ----------------
+action read appliesTo { principal: User, resource: [Table, Column, Row] };
+action describe appliesTo { principal: User, resource: [Table, Column] };
+action write appliesTo { principal: User, resource: [Table] };
+action admin;  // group: administrative actions (P7)
+action alter in [admin] appliesTo { principal: User, resource: [Database, Table] };
+action drop in [admin] appliesTo { principal: User, resource: [Database, Table] };
+action manage_tags in [admin] appliesTo { principal: User, resource: [Database, Table, Column] };
+action grant in [admin] appliesTo { principal: User, resource: [Database, Table, Column] };
+

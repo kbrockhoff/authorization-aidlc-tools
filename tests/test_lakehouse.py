@@ -438,3 +438,85 @@ def test_report_proves_the_tenant_invariant(toolchain: Toolchain, tmp_path: Path
     results = {p["id"]: p["result"] for p in r["properties"]}
     assert results["TENANT.lakehouse"] == results["I6.lakehouse"] == "holds"
     assert r["verdict"]["status"] == "pass"
+
+
+# --------------------------------------------------------------------------- ngl.8: untranslatable rules
+
+R = REPO / "tests" / "fixtures" / "lakehouse-reference"
+
+
+def test_fold_is_exact() -> None:
+    v = {"Value": True}
+    unknown = {".": {"left": {"Var": "principal"}, "attr": "employment"}}
+    cmp = {">=": {"left": {"Value": 0}, "right": {"Value": 2}}}
+    est = {"staticPolicies": {"p": {"conditions": [
+        {"kind": "when", "body": {"&&": {"left": {"==": {"left": unknown, "right": v}}, "right": cmp}}},
+        {"kind": "unless", "body": {"&&": {"left": unknown, "right": cmp}}},
+        {"kind": "when", "body": {"!": {"arg": {"||": {"left": unknown, "right": {"Value": True}}}}}},
+    ]}}}  # fmt: skip
+    c = lht.fold(est)["staticPolicies"]["p"]["conditions"]
+    assert c[0]["body"] == {"Value": False}  # top-level `when` conjunct false: the policy cannot apply
+    assert c[1]["body"] == {"&&": {"left": unknown, "right": {"Value": False}}}  # unless: an error matters
+    assert c[2]["body"] == {
+        "!": {"arg": {"||": {"left": unknown, "right": {"Value": True}}}}
+    }  # `x || true` kept
+
+
+@pytest.fixture(scope="module")
+def reference_out(toolchain: Toolchain, tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """One report run over the reference data plane, acknowledging the untranslatable rules."""
+    out = tmp_path_factory.mktemp("ref")
+    generate(toolchain, load_report_config(R / "authztools.yaml"), out)
+    return out
+
+
+@pytest.fixture(scope="module")
+def reference(reference_out: Path) -> dict[str, Any]:
+    return json.loads((reference_out / "report.json").read_text())
+
+
+@pytest.mark.toolchain
+def test_reference_untranslatable_rules_are_acknowledged(reference: dict[str, Any]) -> None:
+    (t,) = reference["targets"]
+    u = {x["rule"]: x for x in t["untranslatable"]}
+    assert set(u) == {"P3", "P4", "P5", "P6.table", "P6.column", "P6.row"}
+    assert all(x["acknowledged"] for x in u.values())
+    assert u["P4"]["handling"] == "folded-fail-closed" and "row filter" in u["P4"]["detail"]  # D6
+    assert u["P3"]["reasons"] == ["end-user-attribute"] and "pii_access" in u["P3"]["detail"]  # D7
+    assert u["P6.row"]["reasons"] == ["end-user-attribute"]  # a gate on the whole table, not a row filter
+    assert u["P5"]["handling"] == "omitted-permit" and "read-only" in u["P5"]["detail"]  # write
+    results = {p["id"]: p["result"] for p in reference["properties"]}
+    assert results["I6.lakehouse"] == "holds" and reference["verdict"]["status"] == "pass"
+    # L8 on the folded, acknowledged rules is a warning, not an error
+    l8 = [f for f in reference["findings"] if f["rule_id"] == "L8"]
+    assert l8 and all(f["level"] == "warning" for f in l8)
+
+
+@pytest.mark.toolchain
+def test_reference_verdict_fails_without_acknowledgement(reference: dict[str, Any]) -> None:
+    from authztools.report.build import verdict  # noqa: PLC0415
+
+    (t,) = reference["targets"]
+    bare = json.loads(json.dumps(reference))
+    for x in bare["targets"][0]["untranslatable"]:
+        x["acknowledged"] = False
+    v = verdict(bare["properties"], bare["targets"], bare["findings"])
+    assert v["status"] == "fail"
+    assert {r["ref"] for r in v["reasons"] if r["code"] == "untranslatable-unacknowledged"} == {
+        f"lakehouse:{x['rule']}" for x in t["untranslatable"]
+    }
+
+
+@pytest.mark.toolchain
+def test_reference_mappings_fold_rows_and_gates_closed(reference_out: Path) -> None:
+    plan = json.loads((reference_out / "plans" / "lakehouse" / "lakehouse-plan.json").read_text())
+    assert plan["I6"]["status"] == "proved"
+    assert plan["I6"]["completeness"]["lf_allows_source_denies"] == []
+    tf = json.loads((reference_out / "plans" / "lakehouse" / tfvars_path("corp")).read_text())
+    maps = list(tf["abac_attribute_mappings"]["corp"].values())
+    assert all(m["regulations"] == [] for m in maps)  # never regional (P4 rows) or pii (P3) data
+    # P6 (employment) gates confidential data, so no mapping grants it
+    assert all(lv != "confidential" for m in maps for vals in m["values"].values() for lv in vals)
+    sales = next(m for m in maps if m.get("require_session_tags") == {"Domains": ["Sales"]})
+    assert sales["domains"] == ["sales"] and sales["values"]["internal"] == ["internal"]
+    assert any("some rows are restricted" in g for g in plan["completeness_gaps"])

@@ -28,7 +28,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import shutil
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, cast
 
@@ -321,8 +321,14 @@ def _base_assumptions(b: ReportBuilder) -> None:
 def _lint(tc: Toolchain, b: ReportBuilder, cfg: ReportConfig) -> None:
     roles = {cfg.policies: "source-policy", cfg.schema: "source-schema", cfg.entities: "entity-snapshot"}
     failed: set[str] = set()
+    lakehouse = cfg.lint.session is not None and cfg.lint.session.lakehouse is not None
     for loc in lint_cedar(tc, cfg.schema, cfg.policies, cfg.entities, cfg.lint):
         f = loc.finding
+        if f.code == "L8" and lakehouse and f.subject in cfg.acknowledged:
+            # the lakehouse target folds a rule over an undeclared attribute closed (untranslatable,
+            # acknowledged): no grant depends on the attribute, so a user-set tag cannot widen access
+            f = replace(f, severity="warning", message=f.message + " (acknowledged: folded closed by the "
+                        "lakehouse target, which grants nothing that depends on it)")  # fmt: skip
         if f.severity == "error":
             failed.add(f.code)
         where: dict[str, Any] = {"path": b.add_input(loc.path, roles[loc.path])}
@@ -1246,8 +1252,8 @@ def _lakehouse(
         "untranslatable": [
             {
                 "rule": e["rule"],
-                "reasons": ["platform-limit"],
-                "handling": "omitted-permit",
+                "reasons": e.get("reasons", ["platform-limit"]),
+                "handling": e.get("handling", "omitted-permit"),
                 "detail": e["via"],
                 "acknowledged": _ack(cfg, e["rule"]),
             }

@@ -281,7 +281,7 @@ def load_config(text: str, schema: Mapping[str, Any]) -> LakehouseConfig:
     kinds = {"domain": ("enum",), "sensitivity": ("enum", "rank"), "tenant": ("enum",), "zone": ("enum",)}
     for lb, key in labels.items():
         t = next(t for t in lf.tags if t.key == key)
-        want = kinds.get(lb, ("bool",))
+        want = kinds.get(lb, ("bool", "has"))  # regulation: a Bool, or presence of an attribute
         if t.kind not in want:
             raise LakehouseError(f"label {lb}: needs a {' or '.join(want)} attribute, got {t.kind}")
     zones = d.get("zones")

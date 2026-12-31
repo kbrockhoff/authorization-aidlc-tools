@@ -1,0 +1,30 @@
+# The reference data plane on a terraform-aws-lakehouse tenant (authztools-ngl.8).
+tenant: corp
+principal_type: User
+role_type: Role
+role_arn: "arn:aws:iam::111122223333:role/{id}"
+method: native_grant
+actions: [read, describe]
+labels:
+  domain: {level: database, attribute: domain}
+  sensitivity:
+    level: table
+    attribute: classification
+    values: {public: 0, internal: 1, confidential: 2}
+  "regulation:pii": {level: column, attribute: pii, default: false}
+  # Tables with a region column carry row filters (P4), which a mapping cannot
+  # express. As a regulation label they are left out of every mapping, so the
+  # other tables' reads can still be mapped.
+  "regulation:regional": {level: table, has: row_region_column}
+session_tags:
+  domains:
+    key: Domains
+    source: "arn:aws:iam::111122223333:saml-provider/corp-idp"
+    drives: domain
+    values: {Sales: [sales], Finance: [finance], HR: [hr]}
+  clearance:
+    key: Clearance
+    source: "arn:aws:iam::111122223333:saml-provider/corp-idp"
+    drives: sensitivity
+# Not session tags: regions (P4 row filter), pii_access (P3), employment (P6)
+# and can_write (P5). Rules that read them are untranslatable (lakehouse D6, D7).
