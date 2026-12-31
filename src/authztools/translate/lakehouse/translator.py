@@ -42,6 +42,7 @@ under regulation r".
 
 from __future__ import annotations
 
+import hashlib
 import itertools
 import json
 import os
@@ -292,6 +293,11 @@ def _lit(n: object) -> tuple[bool, object]:
     return False, None
 
 
+def _is(n: object, value: bool) -> bool:
+    ok, v = _lit(n)
+    return ok and v is value
+
+
 def _int(v: object) -> bool:
     return isinstance(v, int) and not isinstance(v, bool)
 
@@ -350,9 +356,10 @@ def _conjuncts(n: object) -> list[object]:
     return _conjuncts(e["left"]) + _conjuncts(e["right"]) if e else [n]
 
 
-def fold(est: dict[str, Any]) -> dict[str, Any]:
+def fold(est: dict[str, Any], prune: bool = True) -> dict[str, Any]:
     """Constant-fold every policy condition. A top-level `when` conjunct that is
-    false makes the policy inapplicable (false or error: it does not apply)."""
+    false makes the policy inapplicable (false or error: it does not apply). With
+    `prune`, a policy that can never apply is dropped (fewer distinct policy files)."""
     out = dict(est)
     pols: dict[str, Any] = {}
     for pid, raw in _o(est.get("staticPolicies")).items():
@@ -361,12 +368,16 @@ def fold(est: dict[str, Any]) -> dict[str, Any]:
         for c in cast("list[object]", pol.get("conditions") or []):
             cd = dict(_o(c))
             body = _eval(cd.get("body"))
-            if cd.get("kind") == "when" and any(_lit(x)[0] and _lit(x)[1] is False for x in _conjuncts(body)):
+            if cd.get("kind") == "when" and any(_is(x, False) for x in _conjuncts(body)):
                 body = {"Value": False}
             cd["body"] = body
             conds.append(cd)
         pol["conditions"] = conds
-        pols[str(pid)] = pol
+        dead = any(
+            _is(_o(c).get("body"), _o(c).get("kind", "when") != "when") for c in conds
+        )  # `when` false or `unless` true
+        if not (prune and dead):  # a policy whose `when` is false (or `unless` true) never applies
+            pols[str(pid)] = pol
     out["staticPolicies"] = pols
     return out
 
@@ -459,6 +470,8 @@ class _Decided:
     why: dict[tuple[str, Assign], set[str]]
     gaps: list[str]
     row_rules: set[str] = field(default_factory=set[str])
+    # a combination's points before subtracting smaller combinations' (for packing)
+    raw: dict[tuple[str, Assign], set[Point]] = field(default_factory=dict[tuple[str, Assign], set[Point]])
 
 
 def _points_for(
@@ -510,6 +523,7 @@ class _RoleDecision:
     some_actions: set[Point]  # allowed for some mapped actions only
     depends: set[str]
     row_rules: set[str] = field(default_factory=set[str])  # rules that keep some rows from a table read
+    dec: dict[Req, Decision] = field(default_factory=dict[Req, Decision])  # every decided request
 
 
 @dataclass
@@ -526,92 +540,115 @@ class _Ctx:
     n: int = 0
     role_sensitive: bool = True  # some policy names a role entity
     seen: dict[str, set[str]] = field(default_factory=dict[str, set[str]])  # gap notes reported, per role
-
-    def _files(self, est: dict[str, Any]) -> dict[tuple[str, str], Path]:
-        return _write_files(self, est)
+    tpe_cache: dict[tuple[str, Req], TpeResult] = field(default_factory=dict[tuple[str, Req], TpeResult])
 
     def who(self, role: str, assign: Assign) -> str:
         tags = " ".join(f"{self.lh.session[a].key}={tv!r}" for a, tv in assign)
         return f"{self.src.cfg.role_type}::{json.dumps(role)} {tags}"
 
-    def decide(self, assign: Assign) -> dict[str, _RoleDecision]:
+    def decide(
+        self, assign: Assign, parents: dict[str, _RoleDecision] | None = None
+    ) -> dict[str, _RoleDecision]:
         """Per role: points allowed for every value of the unassigned attributes, gap notes,
-        points allowed for some mapped actions only, and the attributes residuals still read."""
+        points allowed for some mapped actions only, and the attributes residuals still read.
+
+        With `parents` (the decision for a sub-assignment), only the requests it left
+        unknown are decided again: allowed for every value stays allowed for each value."""
         est = self.est
         for a, tv in assign:
             est = specialise(est, a, self.lh.session[a].values[tv])
         self.n += 1
         cfg = self.src.cfg
-        files = self._files(est)
+        files: dict[tuple[str, str], Path] = {}
+
+        def file(rtype: str, rid: str) -> Path:
+            if (rtype, rid) not in files:
+                files[(rtype, rid)] = _policy_file(self, est, rtype, rid)
+            return files[(rtype, rid)]
+
         # without a policy that names a role, every role decides alike: decide one, share it
         roles = self.src.principals if self.role_sensitive else self.src.principals[:1]
-        reqs = [r for role in roles for r in _requests(self.src, self.lat, role)]
         ttype = cfg.types["table"]
 
-        def run(r: Req) -> TpeResult:
-            return self.tc.cedar.tpe(
-                self.schema, files[(r[2], r[3])], self.entities, cfg.principal_type,
-                uid("Action", r[1]), r[2], principal_eid=member_id(r[0]), resource_eid=r[3],
-                policy_format="json",
-            )  # fmt: skip
+        def known(r: Req) -> Decision | None:
+            d = parents[r[0]].dec.get(r) if parents is not None else None
+            return d if d in (Decision.ALLOW, Decision.DENY) else None
 
-        # tables first: a column or row decision matters only below an allowed table
-        tables = [r for r in reqs if r[2] == ttype]
+        def run(r: Req) -> TpeResult:
+            f = file(r[2], r[3])
+            key = (f.name, r)
+            if key in self.tpe_cache:
+                return self.tpe_cache[key]
+            self.tpe_cache[key] = res = self.tc.cedar.tpe(
+                self.schema, f, self.entities, cfg.principal_type, uid("Action", r[1]), r[2],
+                principal_eid=member_id(r[0]), resource_eid=r[3], policy_format="json",
+            )  # fmt: skip
+            return res
+
+        reqs = [r for role in roles for r in _requests(self.src, self.lat, role)]
         table_of = {col: tb for tb, cols in self.lat.columns.items() for _, col in cols}
         table_of |= {row: tb for tb, row in self.lat.rows.items()}
+        dec: dict[str, dict[Req, Decision]] = {
+            role: dict(parents[role].dec) if parents is not None else {} for role in roles
+        }
+        results: dict[Req, TpeResult] = {}
         with ThreadPoolExecutor(max_workers=TPE_WORKERS) as pool:
-            results = dict(zip(tables, pool.map(run, tables), strict=True))
+            # tables first: a column or row decision matters only below an allowed table
+            tables = [r for r in reqs if r[2] == ttype and known(r) is None]
+            results |= dict(zip(tables, pool.map(run, tables), strict=True))
+            for r, res in results.items():
+                dec[r[0]][r] = res.decision
             below = [
                 r for r in reqs
-                if r[2] != ttype and results[(r[0], r[1], ttype, table_of[r[3]])].decision is Decision.ALLOW
+                if r[2] != ttype and known(r) is None
+                and dec[r[0]].get((r[0], r[1], ttype, table_of[r[3]])) is Decision.ALLOW
             ]  # fmt: skip
-            results |= dict(zip(below, pool.map(run, below), strict=True))
+            more = dict(zip(below, pool.map(run, below), strict=True))
+        results |= more
         out: dict[str, _RoleDecision] = {}
         for role in roles:
-            dec: dict[Req, Decision] = {}
             depends: set[str] = set()
             row_rules: set[str] = set()
-            for r in _requests(self.src, self.lat, role):
-                if r not in results:  # below a table that is not allowed: irrelevant
+            for r, res in results.items():
+                if r[0] != role:
                     continue
-                res = results[r]
                 if res.decision is Decision.ERROR:
                     msg = "; ".join(x for d in res.diagnostics for x in d.flatten())
                     raise LakehouseError(f"cedar tpe failed for {r} with {dict(assign)}: {msg}")
                 if r[2] == cfg.types["row"] and res.decision is not Decision.ALLOW:
                     row_rules |= {_rule_id(x) for x in res.live_residuals() if x.effect == "forbid"}
-                dec[r] = res.decision
+                dec[role][r] = res.decision
                 if res.decision is Decision.UNKNOWN:
                     depends |= {a for x in res.live_residuals() for a in RESIDUAL_ATTR.findall(x.condition)}
-            pts, notes, some = _points_for(self.src, self.lat, dec, role, self.defaults)
-            out[role] = _RoleDecision(pts, notes, some, depends - {a for a, _ in assign}, row_rules)
+            pts, notes, some = _points_for(self.src, self.lat, dec[role], role, self.defaults)
+            out[role] = _RoleDecision(
+                pts, notes, some, depends - {a for a, _ in assign}, row_rules, dec[role]
+            )
         for role in self.src.principals:
             if role not in out:  # role-insensitive: the same decision (points carry no role)
                 out[role] = out[roles[0]]
         return out
 
 
-def _write_files(ctx: _Ctx, est: dict[str, Any]) -> dict[tuple[str, str], Path]:
-    """One policy file per lattice resource, specialised to its labels."""
+def _policy_file(ctx: _Ctx, est: dict[str, Any], rtype: str, rid: str) -> Path:
+    """The policy set specialised to one lattice resource's labels (content-addressed)."""
     src, lat, cfg = ctx.src, ctx.lat, ctx.src.cfg
-    out: dict[tuple[str, str], Path] = {}
-
-    def put(rtype: str, rid: str, policies: dict[str, Any]) -> None:
-        f = ctx.workdir / f"lakehouse_policies_{ctx.n}_{len(out)}.json"
-        f.write_text(json.dumps(policies))
-        out[(rtype, rid)] = f
-
-    for pv, tb in lat.points:
-        put(cfg.types["table"], tb, specialise_resource(est, src, "table", lat.keys, pv))
-        if tb in lat.rows:
-            put(cfg.types["row"], lat.rows[tb], specialise_resource(est, src, "row", lat.keys, pv))
-        for cv, col in lat.columns[tb]:
-            put(
-                cfg.types["column"],
-                col,
-                specialise_resource(est, src, "column", lat.keys + lat.col_keys, pv + cv),
-            )
-    return out
+    if rtype == cfg.types["table"]:
+        pv = next(pv for pv, tb in lat.points if tb == rid)
+        policies = specialise_resource(est, src, "table", lat.keys, pv)
+    elif rtype == cfg.types["row"]:
+        tb = next(tb for tb, row in lat.rows.items() if row == rid)
+        pv = next(pv for pv, t in lat.points if t == tb)
+        policies = specialise_resource(est, src, "row", lat.keys, pv)
+    else:
+        tb, cv = next((tb, cv) for tb, cols in lat.columns.items() for cv, col in cols if col == rid)
+        pv = next(pv for pv, t in lat.points if t == tb)
+        policies = specialise_resource(est, src, "column", lat.keys + lat.col_keys, pv + cv)
+    text = json.dumps(policies, sort_keys=True)  # equal policy sets share results
+    f = ctx.workdir / f"lakehouse_policies_{hashlib.sha256(text.encode()).hexdigest()[:24]}.json"
+    if not f.exists():
+        f.write_text(text)
+    return f
 
 
 def _rule_id(r: Residual) -> str:
@@ -637,11 +674,13 @@ def _decide(
     out = _Decided({}, {}, [])
     pending: list[tuple[str, str, str, set[str]]] = []
     some: dict[tuple[str, Assign], set[Point]] = {}
+    singles: dict[tuple[str, str], dict[str, _RoleDecision]] = {}
     for attr, st in sorted(lh.session.items()):
         if st.drives is None:  # condition only: reached through the combination pass
             continue
         for tv in st.values:
-            for role, rd in ctx.decide(((attr, tv),)).items():
+            singles[(attr, tv)] = ctx.decide(((attr, tv),))
+            for role, rd in singles[(attr, tv)].items():
                 key = (role, ((attr, tv),))
                 out.allowed[key], some[key] = rd.points, rd.some_actions
                 out.row_rules |= rd.row_rules
@@ -650,7 +689,7 @@ def _decide(
                 )
                 if rd.depends:
                     pending.append((role, attr, tv, rd.depends))
-    out.gaps += _combine(ctx, out, some, pending)
+    out.gaps += _combine(ctx, out, some, pending, singles)
     out.why = _why(tc, src, lh, lat, policies, out.allowed, workdir)
     return out
 
@@ -673,76 +712,88 @@ def _partial(who: str, notes: list[str], some: set[Point], seen: set[str]) -> li
 
 def _combine(
     ctx: _Ctx, out: _Decided, some: dict[tuple[str, Assign], set[Point]],
-    pending: list[tuple[str, str, str, set[str]]],
+    pending: list[tuple[str, str, str, set[str]]], singles: dict[tuple[str, str], dict[str, _RoleDecision]],
 ) -> list[str]:  # fmt: skip
-    """Second pass (ngl.5): decide every combination of the session attributes a tag
-    value's residuals read; points allowed only for a combination are conditional."""
+    """Second pass (ngl.5): a tag value whose residuals read other session attributes
+    is refined one attribute at a time, only where points are still unknown. Points
+    allowed only for a combination are conditional on what it adds."""
     lh = ctx.lh
     gaps: list[str] = []
-    cache: dict[frozenset[tuple[str, str]], dict[str, _RoleDecision]] = {}
-    wanted: set[frozenset[tuple[str, str]]] = set()
+    nodes: dict[frozenset[tuple[str, str]], dict[str, _RoleDecision]] = {}
+    roots: dict[tuple[str, str], set[str]] = {}
     for role, attr, tv, reads in pending:
         who = ctx.who(role, ((attr, tv),))
-        undeclared = reads - set(lh.session)
-        if undeclared:  # those points stay unknown (not granted); combine over the declared ones
+        if undeclared := reads - set(lh.session):  # those points stay unknown (not granted)
             gaps.append(
                 f"{who}: some points also depend on {', '.join(sorted(undeclared))}, not a declared "
                 "session tag; not granted"
             )
-        depends = reads & set(lh.session)
-        if not depends:
+        if not reads & set(lh.session):
             continue
         if lh.method != "native_grant":
             gaps.append(
-                f"{who}: some points also depend on {', '.join(sorted(depends))}; combining session "
-                "attributes needs method native_grant (an attribute role carries one label value); "
-                "not granted"
+                f"{who}: some points also depend on {', '.join(sorted(reads & set(lh.session)))}; "
+                "combining session attributes needs method native_grant (an attribute role carries one "
+                "label value); not granted"
             )
             continue
-        others = sorted(depends)
-        combos = list(itertools.product(*(lh.session[a].values for a in others)))
-        if len(combos) > MAX_COMBINATIONS:
-            gaps.append(
-                f"{who}: some points depend on {', '.join(others)}: {len(combos)} value combinations "
-                f"exceed {MAX_COMBINATIONS}; not granted"
-            )
-            continue
-        for combo in combos:
-            wanted.add(frozenset({(attr, tv), *zip(others, combo, strict=True)}))
-    # every sub-combination with a driving attribute too, so a combination is
-    # conditioned only on what it adds (internal data needs no Employment tag)
-    for key in list(wanted):
-        for n in range(2, len(key)):
-            for sub in itertools.combinations(sorted(key), n):
-                if any(lh.session[a].drives is not None for a, _ in sub):
-                    wanted.add(frozenset(sub))
-    for key in sorted(wanted, key=lambda k: (len(k), sorted(k))):
-        cache[key] = ctx.decide(_ordered(set(key), lh))
-    for key in sorted(wanted, key=lambda k: (len(k), sorted(k))):
+        roots.setdefault((attr, tv), set()).add(role)
+    for (attr, tv), _roles in sorted(roots.items()):
+        stack = [(frozenset({(attr, tv)}), singles[(attr, tv)])]
+        count = 0
+        while stack:
+            key, parents = stack.pop()
+            reads = set[str]().union(*(rd.depends for rd in parents.values())) & set(lh.session)
+            nxt = sorted(reads - {a for a, _ in key})
+            if not nxt:
+                continue
+            a = nxt[0]  # refine one attribute at a time
+            for v in lh.session[a].values:
+                k2 = key | {(a, v)}
+                count += 1
+                if count > MAX_COMBINATIONS:
+                    gaps.append(
+                        f"{ctx.who(sorted(_roles)[0], ((attr, tv),))}: more than {MAX_COMBINATIONS} "
+                        "combinations of session attributes; the rest is not granted"
+                    )
+                    stack.clear()
+                    break
+                if k2 not in nodes:
+                    nodes[k2] = ctx.decide(_ordered(set(k2), lh), parents)
+                stack.append((k2, nodes[k2]))
+    # every sub-combination with a driving attribute too, so a combination is conditioned
+    # only on what it adds (public regional data needs Regions=All, not also a Domains value)
+    subs = {
+        frozenset(sub)
+        for key in nodes
+        for n in range(2, len(key))
+        for sub in itertools.combinations(sorted(key), n)
+        if any(lh.session[a].drives is not None for a, _ in sub)
+    }
+    for sub in sorted(subs - set(nodes), key=lambda k: (len(k), sorted(k))):
+        below = [k for k in nodes if k < sub]  # the largest decided part, else a single
+        driver = next((a, v) for a, v in sorted(sub) if lh.session[a].drives is not None)
+        parents = nodes[max(below, key=len)] if below else singles[driver]
+        nodes[sub] = ctx.decide(_ordered(set(sub), lh), parents)
+    for key in sorted(nodes, key=lambda k: (len(k), sorted(k))):
         assign = _ordered(set(key), lh)
-        for role, rd in cache[key].items():
+        for role, rd in nodes[key].items():
             granted: set[Point] = set()
             known: set[Point] = set()  # already reported for a smaller combination
             for n in range(1, len(key)):
                 for sub in itertools.combinations(sorted(key), n):
-                    sk = frozenset(sub)
                     if n == 1:
                         granted |= out.allowed.get((role, sub), set())
                         known |= some.get((role, sub), set())
-                    elif sk in cache:
-                        granted |= cache[sk][role].points
-                        known |= cache[sk][role].some_actions
+                    elif frozenset(sub) in nodes:
+                        granted |= nodes[frozenset(sub)][role].points
+                        known |= nodes[frozenset(sub)][role].some_actions
             out.allowed[(role, assign)] = rd.points - granted
+            out.raw[(role, assign)] = rd.points
             out.row_rules |= rd.row_rules
-            cw = ctx.who(role, assign)
-            gaps += _partial(cw, rd.notes, rd.some_actions - known, ctx.seen.setdefault(role, set()))
-            if rd.depends - set(lh.session):
-                continue  # reported for the tag value
-            if rd.depends:
-                gaps.append(
-                    f"{cw}: some points also depend on {', '.join(sorted(rd.depends))}; not granted "
-                    "(attributes not in the combination)"
-                )
+            gaps += _partial(
+                ctx.who(role, assign), rd.notes, rd.some_actions - known, ctx.seen.setdefault(role, set())
+            )
     return gaps
 
 
@@ -803,6 +854,7 @@ def _mappings(
     all_keys = lat.keys + lat.col_keys
     order = {k: tag_of(cfg, k).values for k in all_keys}
     regs = set(lh.regulations.values())
+    reg_idx = {i for i, k in enumerate(all_keys) if k in regs}
     gaps: list[str] = []
     # (driver attribute, statics, required (attribute, value)s) -> role -> tag value -> driven values
     groups: dict[GKey, dict[str, dict[str, set[str]]]] = {}
@@ -810,8 +862,20 @@ def _mappings(
     scope = _scope(lh, all_keys)
     for (role, assign), allowed in sorted(d.allowed.items()):
         (attr, tv), req = assign[0], assign[1:]
-        pts = {p for p in allowed if all(p[i] in ok for i, ok in scope)}  # the tenant's own data, its zones
+
+        def inside(pts: set[Point]) -> set[Point]:  # the tenant's own data, in its zones
+            return {p for p in pts if all(p[i] in ok for i, ok in scope)}
+
+        pts = inside(allowed)
         dkey = lh.labels[str(lh.session[attr].drives)]
+        if req:  # with the unregulated twins smaller combinations already reach: a mapping
+            # cannot select "only data under regulation r", but can list r (both kinds readable)
+            free = {tuple(x for i, x in enumerate(q) if i not in reg_idx) for q in pts}
+            pts |= {
+                q
+                for q in inside(d.raw[(role, assign)])
+                if tuple(x for i, x in enumerate(q) if i not in reg_idx) in free
+            }
         for box in pack(pts, all_keys):
             if any(box[k] == ["true"] for k in regs):  # "only data under regulation r": not selectable
                 tags = " ".join(f"{a}={v!r}" for a, v in assign)

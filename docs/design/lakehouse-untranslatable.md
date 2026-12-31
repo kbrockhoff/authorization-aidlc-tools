@@ -1,10 +1,11 @@
 # What `lakehouse-abac` cannot translate, and why
 
-Status: current as of authztools-ngl.15. Figures come from `authztools report`
+Status: current as of authztools-ngl.13. Figures come from `authztools report`
 over the reference data plane,
 [`tests/fixtures/lakehouse-reference/`](../../tests/fixtures/lakehouse-reference/)
-(the reference rules unchanged, users in shared roles; `domains` and
-`clearance` drive labels, `employment` is a condition-only tag).
+(the reference rules unchanged, users in shared roles; `domains` (closed
+values, including `All`) and `clearance` drive labels, `employment` and
+`regions` are condition-only tags).
 
 ## How to read this
 
@@ -60,9 +61,14 @@ the source) is the backstop if the translator itself has a bug.
 *any* table might have one, and on its own P4 blocks every table read. The
 fixture works around this by binding the trigger to a presence label:
 `"regulation:regional": {level: table, has: row_region_column}`. Mappings
-then leave out regional tables only. Even so, `sales.orders` and
-`sales.customers` are lost to everyone, including `sales_analyst_us`, whom P4
-would let read the US rows.
+then leave out regional tables for most sessions.
+
+With `regions` declared as a condition-only tag (closed values `US`, `EU`,
+`All`), a session with `Regions=All` passes P4 for every row, so it gets
+whole regional tables through mappings that list the `regional` regulation
+and require `Regions=All`. `data_engineer` loses nothing. Users who see one
+region (`sales_analyst_us`, `sales_analyst_eu`) still lose `sales.orders`
+and `sales.customers`, even though P4 would let them read their own rows.
 
 **What would unlock it:** S8 confirming per-value conditioned filter grants
 (one filter per value, granted with a tag condition), and a 004 extension
@@ -134,8 +140,8 @@ for its combinations.
 | Gap | Why a mapping cannot express it | Reference count |
 |---|---|---|
 | **Some rows restricted** | Same as 1.1, counted per role and label point | 27 |
-| **Read and describe differ** | A mapping grants SELECT and DESCRIBE together. P3 forbids *read* of PII columns but not *describe*, so a role that may describe them but not read them gets neither | 45 |
-| **Depends on an undeclared attribute** (`pii_access`, `regions`) | Same as 1.2, counted per role and tag value | 18 |
+| **Read and describe differ** | A mapping grants SELECT and DESCRIBE together. P3 forbids *read* of PII columns but not *describe*, so a role that may describe them but not read them gets neither | 57 |
+| **Depends on an undeclared attribute** (`pii_access`) | Same as 1.2, counted per role and tag value | 21 |
 | **Columns only** | Some columns of a table are allowed, but the table's default-label columns are not. A mapping grants a table together with its columns | 0 here |
 | **Only data under a regulation** | A rule allows a point only when it is labelled yes for a regulation. A mapping can include regulated data but cannot select it alone | 0 here |
 | **Combined tags under `attribute_role`** | An attribute role carries one label value, so `department AND level` needs `native_grant` with `require_session_tags` | 0 here (the reference uses `native_grant`) |
@@ -143,21 +149,22 @@ for its combinations.
 | **"Allows nothing a mapping can express"** | The rule's access is entirely covered by the cases above. Its status is `not-granted` | 0 here |
 
 The snapshot check covers 476 user × action × resource requests in the
-reference. **89 requests are allowed by the source but not by the
+reference. **67 requests are allowed by the source but not by the
 mappings**, all attributed to the P1 permits. The rules that blocked them
 (P3, P4) are listed under section 1 instead. Lost requests by user:
 
 | User | Lost | Mainly |
 |---|---|---|
 | `sales_analyst_us`, `sales_analyst_eu` | 24 each | `sales.orders` (regional) and `sales.customers` (regional and confidential) |
-| `data_engineer` | 22 | Regional sales tables across domains |
+| `data_engineer` | 0 | (`Regions=All`: whole regional tables) |
 | `sales_contractor` | 13 | `sales.orders`, which is internal and readable under the source but regional |
 | `hr_partner` | 6 | PII columns of `hr.employees` (`full_name`, `national_id`, `salary`) despite `pii_access` |
 | `finance_analyst` | 0 | |
 
 Before condition-only tags (ngl.15), P6 folded confidential data closed for
 everyone: 105 requests were lost, including `finance.ledger` and
-`hr.employees`.
+`hr.employees`. With `employment` alone, 89 were lost; declaring `regions`
+too (ngl.13) gave `data_engineer` the regional tables.
 
 **No mapping allows anything the source denies.** That direction is empty,
 and I6 proves it symbolically for every session-tag value.
@@ -165,7 +172,13 @@ and I6 proves it symbolically for every session-tag value.
 **What survives:** public data in every domain; each domain's internal data
 for users whose `Domains` tag includes it; and each domain's confidential
 data for users with `Domains` including it, clearance confidential and
-`Employment=Employee`. Regional tables and PII columns are never granted.
+`Employment=Employee`; and regional tables, under the same conditions, for
+sessions with `Regions=All`. PII columns are never granted, and regional
+tables never to single-region sessions.
+
+The reference translates to 20 mappings. Each requires only the tags its
+access depends on: for example public regional data requires `Regions=All`
+and no `Domains` value.
 
 ## 3. Refused configurations (nothing emitted)
 
@@ -191,9 +204,9 @@ data for users with `Domains` including it, clearance confidential and
 
 | Change | Unlocks | Where |
 |---|---|---|
-| Lakehouse sandbox S8 plus a row-filter extension | Regional rows (P4), e.g. US analysts reading US rows | terraform-aws-lakehouse |
+| Lakehouse sandbox S8 plus a row-filter extension | Regional rows (P4) for single-region sessions, e.g. US analysts reading US rows | terraform-aws-lakehouse |
 | Regulation-driven mappings | PII columns for `pii_access` holders (P3) | Both repos |
-| Separate SELECT and DESCRIBE mappings | The 36 read/describe gaps | terraform-aws-lakehouse |
+| Separate SELECT and DESCRIBE mappings | The 57 read/describe gaps | terraform-aws-lakehouse |
 | `authztools-ngl.14` per-member keys, if FR-004 is relaxed | Set membership as one key per member | Both repos |
 
 The module also needs two changes before *any* of this output can be

@@ -454,7 +454,8 @@ def test_fold_is_exact() -> None:
         {"kind": "unless", "body": {"&&": {"left": unknown, "right": cmp}}},
         {"kind": "when", "body": {"!": {"arg": {"||": {"left": unknown, "right": {"Value": True}}}}}},
     ]}}}  # fmt: skip
-    c = lht.fold(est)["staticPolicies"]["p"]["conditions"]
+    assert lht.fold(est)["staticPolicies"] == {}  # pruned: its first `when` is false
+    c = lht.fold(est, prune=False)["staticPolicies"]["p"]["conditions"]
     assert c[0]["body"] == {"Value": False}  # top-level `when` conjunct false: the policy cannot apply
     assert c[1]["body"] == {"&&": {"left": unknown, "right": {"Value": False}}}  # unless: an error matters
     assert c[2]["body"] == {
@@ -513,7 +514,11 @@ def test_reference_mappings_fold_rows_and_gates_closed(reference_out: Path) -> N
     assert plan["I6"]["completeness"]["lf_allows_source_denies"] == []
     tf = json.loads((reference_out / "plans" / "lakehouse" / tfvars_path("corp")).read_text())
     maps = list(tf["abac_attribute_mappings"]["corp"].values())
-    assert all(m["regulations"] == [] for m in maps)  # never regional (P4 rows) or pii (P3) data
+    assert all("pii" not in m["regulations"] for m in maps)  # never pii (P3) data
+    # regional data only to sessions seeing every region: P4 filters rows for the others (ngl.13)
+    regional = [m for m in maps if "regional" in m["regulations"]]
+    assert regional and all(m["require_session_tags"]["Regions"] == ["All"] for m in regional)
+    assert all(m.get("require_session_tags", {}).get("Regions") in (None, ["All"]) for m in maps)
     # P6: confidential data only for employees, through the condition-only Employment tag (ngl.15)
     conf = [m for m in maps if any("confidential" in v for v in m["values"].values())]
     assert conf and all(m["require_session_tags"]["Employment"] == ["Employee"] for m in conf)
