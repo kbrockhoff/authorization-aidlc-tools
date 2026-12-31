@@ -83,7 +83,7 @@ diffs in `tests/golden/`.
 ## Architecture Overview
 
 `src/authztools/`: `ir` (from Cedar's JSON AST), `lint`, `verify` (SymCC
-invariants), `translate/{lakeformation,agentcore,google,keto}`, `report`
+invariants), `translate/{lakeformation,lakehouse,agentcore,google,keto}`, `report`
 (audit report), `cli`. `toolchain` is the **only** module that runs
 `cedar`, `cvc5`, `dogwood`, `keto` or `cosign`. It checks versions at startup, returns
 typed results, and fails closed: unrecognised output is `error`, never a

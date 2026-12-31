@@ -1,0 +1,203 @@
+"""`lakehouse.yaml`: how a Cedar policy maps onto a terraform-aws-lakehouse
+tenant's `attribute_mappings` (authztools-ngl.4, ADR-0004).
+
+The lakehouse module owns the Lake Formation vocabulary: platform labels
+`domain`, `sensitivity` and one yes/no label per regulation. `labels`
+binds each to a Cedar resource attribute, with the same rules as the
+`tags` of a `lakeformation` target. `session_tags` binds each session tag
+to a principal attribute: its tag key, its trusted source, the label it
+drives, and how IdP tag values encode Cedar values.
+
+The configuration is checked by building the equivalent `lakeformation`
+configuration (users in a shared role) and loading it against the schema,
+so both targets refuse the same things.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Any, cast
+
+import yaml
+
+from authztools.translate.lakeformation.config import Config, LakeFormationError, Tag
+from authztools.translate.lakeformation.config import load_config as load_lf_config
+
+METHODS = ("native_grant", "attribute_role")
+DRIVABLE = ("domain", "sensitivity")  # regulation-driven mappings: not yet (only static regulations)
+
+
+class LakehouseError(LakeFormationError):
+    """The configuration or source cannot be translated; nothing is emitted."""
+
+
+def _o(v: object) -> dict[str, Any]:
+    return cast("dict[str, Any]", v) if isinstance(v, dict) else {}
+
+
+def _strs(v: object) -> list[str]:
+    return [str(x) for x in cast("list[object]", v)] if isinstance(v, list) else []
+
+
+@dataclass(frozen=True)
+class SessionTag:
+    """One session tag: `attribute` (Cedar) is asserted as tag `key` by `source`."""
+
+    attribute: str
+    key: str
+    source: str
+    drives: str  # domain | sensitivity
+    values: Mapping[str, object]  # IdP tag value -> Cedar JSON value
+    optional: bool  # the Cedar attribute is optional
+
+    def literal(self, tag_value: str) -> str:
+        """The Cedar literal for an IdP tag value."""
+        v = self.values[tag_value]
+        if isinstance(v, bool):
+            return "true" if v else "false"
+        e = _o(_o(v).get("__entity"))
+        return f"{e['type']}::{json.dumps(e['id'])}" if e else json.dumps(v)
+
+
+@dataclass(frozen=True)
+class LakehouseConfig:
+    tenant: str
+    method: str
+    zones: tuple[str, ...] | None  # None: the tenant's zones
+    actions: tuple[str, ...]  # source actions the module's read-only grant stands for
+    variable: str  # tfvars variable the generated file sets
+    labels: Mapping[str, str]  # lakehouse label (domain, sensitivity, regulation:<r>) -> LF tag key
+    session: Mapping[str, SessionTag]  # principal attribute -> its session tag
+    lf: Config  # the equivalent lakeformation configuration
+
+    def tag(self, label: str) -> Tag:
+        key = self.labels[label]
+        return next(t for t in self.lf.tags if t.key == key)
+
+    def label_of(self, key: str) -> str:
+        return next(lb for lb, k in self.labels.items() if k == key)
+
+    @property
+    def regulations(self) -> dict[str, str]:
+        """Regulation name -> LF tag key."""
+        return {lb.split(":", 1)[1]: k for lb, k in self.labels.items() if lb.startswith("regulation:")}
+
+
+def _label_key(label: str) -> str:
+    return label.replace(":", "_")
+
+
+def lakeformation_text(d: dict[str, Any]) -> str:
+    """The equivalent `lakeformation.yaml` (users in a shared role, no row filter)."""
+    actions = _strs(d.get("actions")) or ["read", "describe"]
+    lf: dict[str, Any] = {
+        "catalog_id": "",
+        "principal_type": str(d.get("principal_type", "User")),
+        "role_type": d.get("role_type"),
+        "role_arn": str(d.get("role_arn", "role/{id}")),
+        "permissions": {a: [f"LAKEHOUSE_READ_{a}"] for a in actions},
+        "tags": {_label_key(str(k)): v for k, v in _o(d.get("labels")).items()},
+        "session_tags": {
+            str(k): {"source": _o(v).get("source")} for k, v in _o(d.get("session_tags")).items()
+        },
+    }
+    for k in ("entity_types", "links"):
+        if k in d:
+            lf[k] = d[k]
+    return yaml.safe_dump(lf, sort_keys=False)
+
+
+def _session_tag(attr: str, spec: dict[str, Any], schema: Mapping[str, Any], cfg: Config) -> SessionTag:
+    body = _o(schema[""])
+    ets = _o(body.get("entityTypes"))
+    shape = _o(_o(_o(ets.get(cfg.principal_type)).get("shape")).get("attributes"))
+    a = _o(shape.get(attr))
+    tname = str(a.get("name", a.get("type")))
+    key = str(spec.get("key") or "")
+    if not key or key.lower().startswith(("aws:", "lakehouse:")):
+        raise LakehouseError(f"session_tags.{attr}: `key` (the session tag key) is required and not reserved")
+    drives = str(spec.get("drives"))
+    if drives not in DRIVABLE:
+        raise LakehouseError(f"session_tags.{attr}: `drives` must be one of {DRIVABLE}")
+    raw = _o(spec.get("values"))
+    ids = _strs(_o(ets.get(tname)).get("enum"))
+    values: dict[str, object] = {}
+    if ids:
+        for tv, cv in (raw or {i: i for i in ids}).items():
+            if str(cv) not in ids:
+                raise LakehouseError(f"session_tags.{attr}.values.{tv}: {cv!r} is not one of {tname} {ids}")
+            values[str(tv)] = {"__entity": {"type": tname, "id": str(cv)}}
+    elif tname == "String":
+        if not raw:
+            raise LakehouseError(f"session_tags.{attr}: a String attribute needs `values` (tag -> string)")
+        values = {str(tv): str(cv) for tv, cv in raw.items()}
+    else:  # Long ranks and sets need an encoding (authztools-ngl.6)
+        raise LakehouseError(
+            f"session_tags.{attr}: {cfg.principal_type}.{attr} has type {tname}; a session tag encodes "
+            "an enum or a String (set and rank encodings: authztools-ngl.6)"
+        )
+    if any(not tv for tv in values):
+        raise LakehouseError(f"session_tags.{attr}: tag values must not be empty")
+    return SessionTag(attr, key, cfg.session_tags[attr], drives, values, not a.get("required", True))
+
+
+def load_config(text: str, schema: Mapping[str, Any]) -> LakehouseConfig:
+    d = _o(yaml.safe_load(text))
+    tenant = str(d.get("tenant") or "")
+    if not tenant:
+        raise LakehouseError("`tenant` (the lakehouse tenant these mappings belong to) is required")
+    if d.get("role_type") is None:
+        raise LakehouseError("role_type is required: lakehouse mappings apply to users in a shared role")
+    labels_raw = _o(d.get("labels"))
+    for lb in labels_raw:
+        if lb not in ("domain", "sensitivity") and not str(lb).startswith("regulation:"):
+            raise LakehouseError(
+                f"label {lb!r}: lakehouse labels are domain, sensitivity and regulation:<name>; "
+                "tenant and zone are never driven by a policy attribute"
+            )
+    if "sensitivity" not in labels_raw:
+        raise LakehouseError("the `sensitivity` label is required: every lakehouse mapping limits it")
+    lf = load_config_lf(lakeformation_text(d), schema)
+    labels = {str(lb): _label_key(str(lb)) for lb in labels_raw}
+    kinds = {"domain": ("enum",), "sensitivity": ("enum", "rank")}
+    for lb, key in labels.items():
+        t = next(t for t in lf.tags if t.key == key)
+        want = kinds.get(lb, ("bool",))
+        if t.kind not in want:
+            raise LakehouseError(f"label {lb}: needs a {' or '.join(want)} attribute, got {t.kind}")
+    actions = tuple(lf.permissions)
+    session = {a: _session_tag(a, _o(spec), schema, lf) for a, spec in _o(d.get("session_tags")).items()}
+    drivers: dict[str, str] = {}
+    for st in session.values():
+        if st.drives not in labels:
+            raise LakehouseError(f"session_tags.{st.attribute}: drives {st.drives}, which is not in `labels`")
+        if st.drives in drivers:  # the module refuses this as an ambiguous derivation
+            raise LakehouseError(
+                f"session_tags {drivers[st.drives]} and {st.attribute} both drive {st.drives}: "
+                "the lakehouse module refuses two keys driving one label"
+            )
+        drivers[st.drives] = st.attribute
+    method = str(d.get("method", "native_grant"))
+    if method not in METHODS:
+        raise LakehouseError(f"method must be one of {METHODS}")
+    zones = d.get("zones")
+    return LakehouseConfig(
+        tenant=tenant,
+        method=method,
+        zones=None if zones is None else tuple(_strs(zones)),
+        actions=actions,
+        variable=str(d.get("variable", "abac_attribute_mappings")),
+        labels=labels,
+        session=session,
+        lf=lf,
+    )
+
+
+def load_config_lf(text: str, schema: Mapping[str, Any]) -> Config:
+    """The equivalent lakeformation configuration, loaded against the schema."""
+    try:
+        return load_lf_config(text, schema)
+    except LakeFormationError as e:
+        raise LakehouseError(str(e)) from e

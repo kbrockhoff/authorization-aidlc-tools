@@ -1,0 +1,8 @@
+# Invariants for the user-in-role fixture, as SymCC checks.
+invariants:
+  - id: I1
+    title: PII confidentiality for every session-tag value
+    checks:
+      - query: implies
+        envelope: I1_pii.cedar
+        where: {actions: [read], resources: [Column]}

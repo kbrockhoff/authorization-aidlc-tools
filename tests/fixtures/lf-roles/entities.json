@@ -1,0 +1,345 @@
+[
+  {
+    "uid": {
+      "type": "Role",
+      "id": "sales_analyst"
+    },
+    "attrs": {},
+    "parents": []
+  },
+  {
+    "uid": {
+      "type": "Role",
+      "id": "finance_analyst"
+    },
+    "attrs": {},
+    "parents": []
+  },
+  {
+    "uid": {
+      "type": "User",
+      "id": "alice"
+    },
+    "attrs": {
+      "department": {
+        "__entity": {
+          "type": "Department",
+          "id": "sales"
+        }
+      },
+      "clearance": 2,
+      "pii_access": true
+    },
+    "parents": [
+      {
+        "type": "Role",
+        "id": "sales_analyst"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "User",
+      "id": "bob"
+    },
+    "attrs": {
+      "department": {
+        "__entity": {
+          "type": "Department",
+          "id": "sales"
+        }
+      },
+      "clearance": 0,
+      "pii_access": false
+    },
+    "parents": [
+      {
+        "type": "Role",
+        "id": "sales_analyst"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "User",
+      "id": "carol"
+    },
+    "attrs": {
+      "department": {
+        "__entity": {
+          "type": "Department",
+          "id": "finance"
+        }
+      },
+      "clearance": 1,
+      "pii_access": false
+    },
+    "parents": [
+      {
+        "type": "Role",
+        "id": "finance_analyst"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Database",
+      "id": "sales"
+    },
+    "attrs": {
+      "domain": {
+        "__entity": {
+          "type": "Domain",
+          "id": "sales"
+        }
+      }
+    },
+    "parents": []
+  },
+  {
+    "uid": {
+      "type": "Database",
+      "id": "finance"
+    },
+    "attrs": {
+      "domain": {
+        "__entity": {
+          "type": "Domain",
+          "id": "finance"
+        }
+      }
+    },
+    "parents": []
+  },
+  {
+    "uid": {
+      "type": "Table",
+      "id": "sales.orders"
+    },
+    "attrs": {
+      "database": {
+        "__entity": {
+          "type": "Database",
+          "id": "sales"
+        }
+      },
+      "classification": 0
+    },
+    "parents": [
+      {
+        "type": "Database",
+        "id": "sales"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Column",
+      "id": "sales.orders.id"
+    },
+    "attrs": {
+      "table": {
+        "__entity": {
+          "type": "Table",
+          "id": "sales.orders"
+        }
+      },
+      "pii": false
+    },
+    "parents": [
+      {
+        "type": "Table",
+        "id": "sales.orders"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Column",
+      "id": "sales.orders.total"
+    },
+    "attrs": {
+      "table": {
+        "__entity": {
+          "type": "Table",
+          "id": "sales.orders"
+        }
+      },
+      "pii": false
+    },
+    "parents": [
+      {
+        "type": "Table",
+        "id": "sales.orders"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Table",
+      "id": "sales.customers"
+    },
+    "attrs": {
+      "database": {
+        "__entity": {
+          "type": "Database",
+          "id": "sales"
+        }
+      },
+      "classification": 2
+    },
+    "parents": [
+      {
+        "type": "Database",
+        "id": "sales"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Column",
+      "id": "sales.customers.id"
+    },
+    "attrs": {
+      "table": {
+        "__entity": {
+          "type": "Table",
+          "id": "sales.customers"
+        }
+      },
+      "pii": false
+    },
+    "parents": [
+      {
+        "type": "Table",
+        "id": "sales.customers"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Column",
+      "id": "sales.customers.email"
+    },
+    "attrs": {
+      "table": {
+        "__entity": {
+          "type": "Table",
+          "id": "sales.customers"
+        }
+      },
+      "pii": true
+    },
+    "parents": [
+      {
+        "type": "Table",
+        "id": "sales.customers"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Table",
+      "id": "finance.ledger"
+    },
+    "attrs": {
+      "database": {
+        "__entity": {
+          "type": "Database",
+          "id": "finance"
+        }
+      },
+      "classification": 1
+    },
+    "parents": [
+      {
+        "type": "Database",
+        "id": "finance"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Column",
+      "id": "finance.ledger.id"
+    },
+    "attrs": {
+      "table": {
+        "__entity": {
+          "type": "Table",
+          "id": "finance.ledger"
+        }
+      },
+      "pii": false
+    },
+    "parents": [
+      {
+        "type": "Table",
+        "id": "finance.ledger"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Column",
+      "id": "finance.ledger.amount"
+    },
+    "attrs": {
+      "table": {
+        "__entity": {
+          "type": "Table",
+          "id": "finance.ledger"
+        }
+      },
+      "pii": false
+    },
+    "parents": [
+      {
+        "type": "Table",
+        "id": "finance.ledger"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Table",
+      "id": "finance.budget"
+    },
+    "attrs": {
+      "database": {
+        "__entity": {
+          "type": "Database",
+          "id": "finance"
+        }
+      },
+      "classification": 2
+    },
+    "parents": [
+      {
+        "type": "Database",
+        "id": "finance"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Column",
+      "id": "finance.budget.id"
+    },
+    "attrs": {
+      "table": {
+        "__entity": {
+          "type": "Table",
+          "id": "finance.budget"
+        }
+      },
+      "pii": false
+    },
+    "parents": [
+      {
+        "type": "Table",
+        "id": "finance.budget"
+      }
+    ]
+  }
+]

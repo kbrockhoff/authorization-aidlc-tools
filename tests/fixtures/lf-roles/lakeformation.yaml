@@ -1,0 +1,22 @@
+# Users in a shared role (authztools-ngl.2): grants go to roles; user
+# attributes are session tags, proved for every value.
+catalog_id: "111122223333"
+principal_type: User
+role_type: Role
+role_arn: "arn:aws:iam::111122223333:role/{id}"   # Role id -> IAM role
+session_tags:                # User attribute -> the trusted source that asserts it (ngl.3)
+  department: {source: "saml:https://idp.example.com/metadata"}
+  clearance: {source: "saml:https://idp.example.com/metadata"}
+  pii_access: {source: "saml:https://idp.example.com/metadata"}
+permissions:
+  read: [SELECT]
+  describe: [DESCRIBE]
+tags:
+  domain: {level: database, attribute: domain}
+  classification:
+    level: table
+    attribute: classification
+    values: {public: 0, internal: 1, confidential: 2}
+  pii: {level: column, attribute: pii, default: false}
+admins:
+  - arn:aws:iam::111122223333:role/policy_deployer

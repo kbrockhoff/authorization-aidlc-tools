@@ -259,6 +259,30 @@ admins:
 - **Never destroy the data lake settings.** Deleting them removes every
   admin. The emitted Terraform uses `prevent_destroy` and the
   CloudFormation uses `DeletionPolicy: Retain`.
+- **Users in a shared role.** When many people assume one IAM role and
+  their attributes arrive as IdP session tags, declare the role as an
+  entity type (`entity User in [Role]`) and add:
+
+  ```yaml
+  role_type: Role                                   # role_arn's {id} is now the Role id
+  session_tags:                                     # every User attribute a data rule reads
+    department: {source: "saml:https://idp.example.com/metadata"}
+    clearance: {source: "saml:https://idp.example.com/metadata"}
+  ```
+
+  - The snapshot lists the roles; users appear only as fixtures.
+  - Access is granted to a role only where it holds for every session-tag
+    value; access that depends on a tag is reported as a gap and not
+    granted.
+  - Each tag's `source` is the IdP that asserts it. The role's trust
+    policy must let only that IdP set those keys (`sts:TagSession`). A
+    user who can set their own tag chooses their own access. Lint L8
+    fails on a rule that reads an undeclared tag.
+- **Lakehouse accounts.** If `terraform-aws-lakehouse` manages the
+  account, do not deploy this target there: the module owns every Lake
+  Formation resource
+  ([ADR-0004](../adr/0004-lakehouse-policy-authority.md)). Use a
+  `lakehouse-abac` target instead (§5.5).
 
 ### 5.2 Amazon Bedrock AgentCore Policy (`kind: agentcore`)
 
@@ -347,6 +371,31 @@ finding:
 --config targets/keto.yml` runs the same checks on their own. It needs
 the source, because the required read depth comes from the translation. The tool owns every tuple. Applications must not write tuples:
 drift reports them as excess grants.
+
+### 5.5 terraform-aws-lakehouse tenant (`kind: lakehouse-abac`)
+
+For accounts managed by `terraform-aws-lakehouse`. The target writes no
+Lake Formation resources: it generates the tenant's `attribute_mappings`
+as `tenants/<tenant>.abac.auto.tfvars.json`
+([ADR-0004](../adr/0004-lakehouse-policy-authority.md)). Start from
+[`tests/fixtures/lakehouse/lakehouse.yaml`](../../tests/fixtures/lakehouse/lakehouse.yaml).
+
+- `labels` binds the lakehouse labels (`domain`, `sensitivity`,
+  `regulation:<name>`) to resource attributes. `sensitivity` is required.
+  Tenant and zone are never policy attributes.
+- `session_tags` gives, per user attribute, the tag key, the IdP that
+  asserts it (`source`, also the mapping's `trusted_tag_sources`), the
+  label it drives, and how IdP values encode Cedar values.
+- Write rules as single-attribute conditions where you can: a rule that
+  needs two session tags at once (department **and** level) is reported
+  and not granted until `authztools-ngl.5`.
+- The report lists the tfvars file as an attested subject. In the
+  lakehouse deployment pipeline, verify it before `terraform plan`
+  (`attestation verify --subject tenants/<tenant>.abac.auto.tfvars.json`)
+  and never edit it by hand.
+- The module must accept the generated variable (default
+  `abac_attribute_mappings`, set `variable` to change it) and merge it
+  into the tenant's mappings.
 
 ## 6. Continuous integration
 
@@ -565,7 +614,9 @@ access) fails open.
 - **New table or column:** add it to the snapshot with every ranked
   attribute (`L4` fails on a missing one). Its LF-Tags are generated.
 - **New principal:** add it to the snapshot. Lake Formation also needs
-  its IAM role (`role_arn` pattern). Google role-class mode needs it in
+  its IAM role (`role_arn` pattern). With `role_type`, add the role to
+  the snapshot instead; a new user needs nothing unless you want them as
+  a fixture. Google role-class mode needs it in
   a `members` list.
 - **New agent tool:** add the action to the schema, and to the tool
   group if it belongs to one. Then write the rule that permits it.
@@ -578,7 +629,7 @@ access) fails open.
 
 | Output | Meaning | What to do |
 |---|---|---|
-| `L1`…`L7` lint error | the rule is unsafe or outside what can be proved | fix the located rule; the README lists each code |
+| `L1`…`L8` lint error | the rule is unsafe or outside what can be proved | fix the located rule; the README lists each code |
 | invariant `refuted` | a real request breaks the property | `authztools explain --bundle out/audit --counterexample <id>` replays it; fix the rule or, if the access is intended, the envelope |
 | invariant `unknown` / `timeout` | not proved | treated as a failure; simplify the rule or split the invariant |
 | target soundness failed | the generated config would allow something the policy denies | report it as a bug in `authztools`; do not deploy |

@@ -293,6 +293,15 @@ live-state commands like Keto's. Each must:
 
 ### 7.1 `authz-lakeformation.yml`
 
+This workflow is for accounts without `terraform-aws-lakehouse`. In a
+lakehouse account the module and its reconciler are the only writers of
+Lake Formation resources
+([ADR-0004](../adr/0004-lakehouse-policy-authority.md)). There, the
+`lakehouse-abac` target generates the module's
+`tenants/<tenant>.abac.auto.tfvars.json`. The lakehouse deployment
+pipeline verifies it as an attested subject before `terraform plan`
+(`authztools-ngl.11`).
+
 Extra inputs: `iac` (`terraform` or `cloudformation`), `aws-region`,
 `terraform-backend-config` (path; Terraform only), `stack-name`
 (CloudFormation only). Secrets: `plan-role-arn`; environment secret

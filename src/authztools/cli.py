@@ -262,10 +262,11 @@ def _rank(spec: str) -> tuple[str, tuple[int, int]]:
 
 
 def _lint_cedar(args: argparse.Namespace) -> int:
-    from authztools.lint.cedar import LintConfig, lint  # noqa: PLC0415
+    from authztools.lint.cedar import LintConfig, lint, session_tags  # noqa: PLC0415
 
     tc = Toolchain.discover()
-    cfg = LintConfig(ranks=dict(args.rank or []), tool_group=args.tool_group)
+    session = session_tags(args.lakeformation_config.read_text()) if args.lakeformation_config else None
+    cfg = LintConfig(ranks=dict(args.rank or []), tool_group=args.tool_group, session=session)
     errors = 0
     for loc in lint(tc, args.schema, args.policies, args.entities, cfg):
         f = loc.finding
@@ -352,6 +353,47 @@ def _translate_lakeformation(args: argparse.Namespace) -> int:
             f"  completeness over the snapshot: {c.get('requests')} requests, "
             f"{len(c.get('source_allows_lf_denies', []))} gaps, "
             f"{len(c.get('lf_allows_source_denies', []))} LF allows the source denies"
+        )
+        if t.i6.value != "proved":
+            return EXIT_UNSOUND
+    return 0
+
+
+def _translate_lakehouse(args: argparse.Namespace) -> int:
+    from authztools.translate.lakeformation.config import LakeFormationError  # noqa: PLC0415
+    from authztools.translate.lakehouse.translator import tfvars_path, translate  # noqa: PLC0415
+
+    tc = Toolchain.discover()
+    try:
+        t = translate(
+            tc, args.schema, args.policies, args.entities, args.config.read_text(), prove=not args.no_proof
+        )
+    except LakeFormationError as e:  # LakehouseError included
+        print(f"authztools: lakehouse translation refused: {e}", file=sys.stderr)
+        return EXIT_REFUSED
+    t.write(args.out)
+    out = tfvars_path(t.config.tenant)
+    print(f"wrote {args.out}: {len(t.mappings)} attribute mappings for tenant {t.config.tenant}")
+    if t.i6 is not None and t.i6.value == "proved":
+        print(
+            f"  give {out} to the terraform-aws-lakehouse deployment (it writes no Lake Formation resources)"
+        )
+    else:
+        print(f"  no {out}: it is written only for proved mappings")
+    for r in t.report:
+        if r["status"] != "translated":
+            print(f"  {r['status']} {r['rule']}: {r['via']}")
+    for g in t.gaps:
+        print(f"  completeness gap (fail closed): {g}")
+    if t.i6 is not None:
+        print(f"  I6 (lakehouse model + bindings => source): {t.i6.value}")
+        for f in t.i6_failing:
+            print(f"    {f}")
+        c = t.completeness or {}
+        print(
+            f"  completeness over the snapshot: {c.get('requests')} requests, "
+            f"{len(c.get('source_allows_lf_denies', []))} gaps, "
+            f"{len(c.get('lf_allows_source_denies', []))} mappings allow what the source denies"
         )
         if t.i6.value != "proved":
             return EXIT_UNSOUND
@@ -669,6 +711,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     lf.add_argument("--no-proof", action="store_true", help="skip the I6 proof and the completeness check")
     lf.set_defaults(func=_translate_lakeformation)
+    _add_lakehouse_parser(trs)
     ag = trs.add_parser("agentcore", help="Amazon Bedrock AgentCore Policy (restricted Cedar)")
     ag.add_argument("--schema", type=Path, required=True)
     ag.add_argument("--policies", type=Path, required=True)
@@ -794,7 +837,9 @@ def _add_report_parsers(sub: Any) -> None:
     cf.add_argument("--config", type=Path, required=True, help="authztools.yaml")
     cf.add_argument("--target", help="also print this target as `target`; exit 2 if it does not exist")
     cf.add_argument(
-        "--kind", choices=["agentcore", "google", "keto", "lakeformation"], help="require this kind"
+        "--kind",
+        choices=["agentcore", "google", "keto", "lakeformation", "lakehouse-abac"],
+        help="require this kind",
     )
     cf.set_defaults(func=_config)
 
@@ -836,6 +881,22 @@ def _add_report_parsers(sub: Any) -> None:
     av.set_defaults(func=_verify_attestation)
 
 
+def _add_lakehouse_parser(trs: Any) -> None:
+    lh = trs.add_parser(
+        "lakehouse-abac",
+        help="terraform-aws-lakehouse: tenant attribute_mappings (tfvars JSON), no Lake Formation resources",
+    )
+    _add_source_args(lh)
+    lh.add_argument(
+        "--config", type=Path, required=True, help="lakehouse.yaml: tenant, labels, session tags, method"
+    )
+    lh.add_argument(
+        "--out", type=Path, required=True, help="directory for lakehouse-plan.json, the tfvars and the model"
+    )
+    lh.add_argument("--no-proof", action="store_true", help="skip the I6 proof and the completeness check")
+    lh.set_defaults(func=_translate_lakehouse)
+
+
 def _add_lint_parsers(sub: Any) -> None:
     li = sub.add_parser("lint", help="lint policy sources")
     lis = li.add_subparsers(dest="lint_target", required=True)
@@ -849,6 +910,11 @@ def _add_lint_parsers(sub: Any) -> None:
         "--rank", type=_rank, action="append", metavar="ATTR=LOW..HIGH", help="a rank attribute (repeatable)"
     )
     lc.add_argument("--tool-group", help="the action group whose members are agent tools")
+    lc.add_argument(
+        "--lakeformation-config",
+        type=Path,
+        help="Lake Formation target config: with role_type, check session-tag provenance (L8)",
+    )
     lc.set_defaults(func=_lint_cedar)
     ld = lis.add_parser("dogwood", help="the restricted Dogwood temporal profile (.dw)")
     ld.add_argument("files", type=Path, nargs="+")

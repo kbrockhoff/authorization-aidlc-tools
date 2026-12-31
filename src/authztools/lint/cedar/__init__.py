@@ -10,7 +10,14 @@ from pathlib import Path
 from typing import Any, cast
 
 from authztools.lint.cedar.locate import first_line_containing, policy_spans
-from authztools.lint.cedar.rules import Finding, LintConfig, SchemaView, lint_entities, lint_policies
+from authztools.lint.cedar.rules import (
+    Finding,
+    LintConfig,
+    SchemaView,
+    SessionTags,
+    lint_entities,
+    lint_policies,
+)
 from authztools.toolchain import Toolchain
 from authztools.toolchain.errors import InputRejectedError
 
@@ -60,4 +67,12 @@ def lint(
     return out
 
 
-__all__ = ["Finding", "LintConfig", "Located", "lint"]
+def session_tags(lakeformation_config: str) -> SessionTags | None:
+    """L8 input from a Lake Formation target config (None: no users in a role)."""
+    from authztools.translate.lakeformation.config import session_declaration  # noqa: PLC0415
+
+    d = session_declaration(lakeformation_config)
+    return None if d is None else SessionTags(principal_type=d[0], resource_types=d[1], sources=d[2])
+
+
+__all__ = ["Finding", "LintConfig", "Located", "SessionTags", "lint", "session_tags"]

@@ -72,6 +72,8 @@ policy (*.cedar, *.dw) ──► lint ──► verify (SymCC proofs, counterexa
 | Google Agent Gateway translator: UAP plan, `accept` and `role-class` modes (`authztools translate google`) | **Working** | `src/authztools/translate/google/` |
 | Google preflight and drift, read-only (`authztools google preflight`, `authztools google drift`) | **Working** (recorded API shapes; no dry-run check yet) | `src/authztools/translate/google/live.py` |
 | Lake Formation translator: LF-Tags, tag-expression grants, data cells filters, I6 proof (`authztools translate lakeformation`) | **Working** | `src/authztools/translate/lakeformation/` |
+| Lake Formation: users in a shared IAM role, with session-tag attributes proved for every value (`role_type`) | **Working** (unconditioned grants only) | `src/authztools/translate/lakeformation/` |
+| Lakehouse accounts (`terraform-aws-lakehouse`): the tenant's `attribute_mappings` as tfvars JSON, proved against the module's semantics (`authztools translate lakehouse-abac`, [ADR-0004](docs/adr/0004-lakehouse-policy-authority.md)) | **Working** (single-attribute mappings) | `src/authztools/translate/lakehouse/` |
 
 Work is tracked with [beads](https://github.com/gastownhall/beads):
 `bd ready` lists what is available.
@@ -289,10 +291,12 @@ located findings:
 | L4 | error | entity data: a `--rank` attribute is missing (untagged resource, hole 8a.5) or out of range |
 | L6 | error | outside the analyzable fragment: templates, the empty set literal `[]` |
 | L7 | warning | a wildcard `like` over a principal attribute that widens access (hole 8b.4) |
+| L8 | error | with `--lakeformation-config` in user-in-role mode: a data rule reads a principal attribute that is not a session tag declared with its trusted source (hole 8a.10) |
 
 `authztools report` runs the same lint. Configure it in `authztools.yaml`
 under `lint: {ranks: {classification: [0, 2]}, tool_group: crm}`; the tool
-group defaults to the AgentCore target's. The findings go into the report
+group defaults to the AgentCore target's, and L8 takes its session tags
+from the Lake Formation target. The findings go into the report
 and SARIF, and back the `T-RANK` and `T-OPENSET` assumptions. The command
 exits 1 if there is any error.
 
@@ -489,6 +493,109 @@ Each tag-policy grant waits for every tag assignment, column overrides
 included, and SELECT and DESCRIBE on the same expression are one resource.
 `role_arn` must contain `{id}`: two source principals may not share an IAM
 role. Two source actions may not map to the same LF permission.
+
+**Users in a shared role** (`role_type`). Often many people assume one IAM
+role, say a data analyst role per namespace, and their own attributes
+(`department`, `clearance`) arrive as IdP session tags
+([example](tests/fixtures/lf-roles/)):
+
+```yaml
+principal_type: User
+role_type: Role                                   # entity User in [Role]
+role_arn: "arn:aws:iam::111122223333:role/{id}"   # {id} is the Role id
+session_tags:                                     # attribute -> its trusted source
+  department: {source: "saml:https://idp.example.com/metadata"}
+  clearance: {source: "saml:https://idp.example.com/metadata"}
+```
+
+- Grants go to roles. The snapshot lists roles and catalog resources;
+  users are only fixtures for the completeness check.
+- A tag point is granted to a role only if the source allows it for a
+  member of the role with **every** attribute value. Cedar's partial
+  evaluation decides this with the member's attributes unknown.
+- Access that depends on a session tag is not granted (fail closed) and is
+  reported as a completeness gap: an unconditioned grant would reach every
+  user of the role. For conditioned access in a lakehouse account, use
+  the `lakehouse-abac` target below.
+- The bindings pin no user attributes, so I6 holds for every session-tag
+  value. They also assume that an IAM session is in exactly one role.
+- Every session tag needs a `source`. The report lists the assumption that
+  session tags come only from that IdP (`T-LF-SESSION`), and lint L8 fails
+  on a data rule that reads an undeclared tag.
+- `User` must be a member of the role type only, and roles may not nest.
+
+**Lakehouse accounts.** Do not deploy this output to an account managed by
+`terraform-aws-lakehouse`: the module and its reconciler are the only
+writers of Lake Formation resources there
+([ADR-0004](docs/adr/0004-lakehouse-policy-authority.md)). Use
+`translate lakehouse-abac` there.
+
+The command exits 1 if I6 is not proved, and 2 if the translation is
+refused.
+
+### Translate data rules to a lakehouse tenant
+
+In an account managed by `terraform-aws-lakehouse`, the module and its
+reconciler write every Lake Formation resource
+([ADR-0004](docs/adr/0004-lakehouse-policy-authority.md)).
+`authztools translate lakehouse-abac` writes none. It compiles the policy
+into the tenant's `attribute_mappings` (lakehouse feature 004), as a
+generated tfvars file ([example](tests/fixtures/lakehouse/)):
+
+```bash
+uv run authztools translate lakehouse-abac --schema schema.cedarschema \
+  --policies policies.cedar --entities entities.json \
+  --config lakehouse.yaml --out lakehouse/
+```
+
+```yaml
+tenant: sales
+principal_type: User
+role_type: Role                                   # entity User in [Role]
+role_arn: "arn:aws:iam::111122223333:role/{id}"   # eligible principals
+method: native_grant                              # or attribute_role
+zones: [consumption]
+actions: [read, describe]                         # what the module's read-only grant stands for
+labels:                                           # lakehouse label -> Cedar resource attribute
+  domain: {level: database, attribute: domain}
+  sensitivity: {level: table, attribute: classification, values: {public: 0, internal: 1, confidential: 2}}
+  "regulation:pii": {level: column, attribute: pii, default: false}
+session_tags:                                     # Cedar attribute -> its session tag
+  department:
+    key: Department
+    source: "arn:aws:iam::111122223333:saml-provider/corp-idp"
+    drives: domain
+    values: {Sales: sales, Finance: finance}      # IdP value -> Cedar value
+```
+
+- For each eligible role, session tag and tag value, the policies are
+  specialised to that value. Cedar's partial evaluation then decides every
+  point of the label lattice, with the user's other attributes unknown. A
+  point is mapped only if the source allows it for every value of the
+  other attributes, and for every action in `actions` (the module grants
+  SELECT and DESCRIBE together).
+- Per tag value, the allowed points are packed into mappings. The driven
+  label varies with the tag value; `sensitivity_values`, `domains` and
+  `regulations` are the mapping's static dimensions. Roles with identical
+  mappings share one mapping.
+- **I6**: the mappings, re-expressed as Cedar with the module's semantics
+  (`lakehouse_model.cedar`), plus the bindings, are proved by SymCC to
+  imply the source, for every session-tag value.
+- Fail closed and reported: rules that combine two session tags
+  (`authztools-ngl.5`), writes (mappings are read-only), points a mapping
+  cannot select (only data under a regulation), and access that holds for
+  one mapped action but not the other.
+- A session tag encodes an enum or a `String` attribute. Long ranks and
+  sets need an encoding (`authztools-ngl.6`). Two session tags may not
+  drive the same label; the module refuses that as ambiguous.
+- `tenants/<tenant>.abac.auto.tfvars.json` sets
+  `abac_attribute_mappings = {<tenant> = {...}}` (`variable` in the
+  config). It is written only for proved mappings, and `authztools report`
+  lists it as an attested subject. The lakehouse module must accept this
+  variable and merge it into the tenant's `attribute_mappings`; do not edit
+  the file by hand.
+- The module renders the reconciler's `desired.json` from the mappings, so
+  this target does not write it.
 
 The command exits 1 if I6 is not proved, and 2 if the translation is
 refused.
@@ -703,7 +810,8 @@ reflects only this run's evidence; the tool never claims a control is
 met. `effective_access: false` skips the principal × resource × action
 table, which costs one Cedar call per request.
 
-Targets have a `kind` of `agentcore`, `google` or `lakeformation`. A
+Targets have a `kind` of `agentcore`, `google`, `keto`, `lakeformation` or
+`lakehouse-abac`. A
 `lakeformation` target may name an `account_state` file. Each
 IAMAllowedPrincipals grant or S3 bypass listed there becomes an error
 finding (hole class 8a.1 or 8a.3) and joins the I6 proof. A refuted proof
@@ -872,7 +980,7 @@ one, or when its default differs from the package version.
 | Path | What |
 |---|---|
 | [`intent.md`](intent.md) | problem, goals, hole classes, success criteria, open questions |
-| [`docs/adr/`](docs/adr/) | decisions: Cedar as source language, target gaps and ownership, Python implementation |
+| [`docs/adr/`](docs/adr/) | decisions: Cedar as source language, target gaps and ownership, Python implementation, policy authority in lakehouse accounts |
 | [`docs/research/`](docs/research/) | desk research on candidate languages and on each target platform |
 | [`docs/design/`](docs/design/) | audit report design and JSON schema; [shared GitHub Actions workflows](docs/design/shared-workflows.md) spec and [plan](docs/design/shared-workflows-plan.md) |
 | [`docs/guide/`](docs/guide/) | [setting up a policy repository](docs/guide/policy-repository.md): layout, config, CI, maintenance |

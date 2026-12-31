@@ -18,6 +18,10 @@ configuration instead of being hard-coded.
   set literal `[]` (SymCC cannot type it; use `.isEmpty()`).
 - L7 (warning): a wildcard `like` over a principal attribute where it
   widens access. Claims can over-match (hole 8b.4).
+- L8 (error): session-tag provenance (authztools-ngl.3). With users in a
+  shared role (Lake Formation `role_type`), a data-plane policy reads a
+  principal attribute that is not declared as a session tag with its
+  trusted source. Such a tag could come from the user (hole 8a.10).
 
 Duplicate `@id` values need no rule: Cedar rejects them (L0).
 
@@ -49,12 +53,25 @@ class Finding:
 
 
 @dataclass(frozen=True)
+class SessionTags:
+    """Users in a shared role: principal attributes that arrive as session tags.
+    `sources`: attribute -> its trusted source. `resource_types`: the catalog
+    entity types whose access those attributes may drive."""
+
+    principal_type: str
+    resource_types: frozenset[str]
+    sources: Mapping[str, str]
+
+
+@dataclass(frozen=True)
 class LintConfig:
     """`ranks`: attribute name -> inclusive (low, high). `tool_group`: the
-    action group whose members are agent tools (None: no tool plane)."""
+    action group whose members are agent tools (None: no tool plane).
+    `session`: session-tag declarations (None: principals are not users in a role)."""
 
     ranks: Mapping[str, tuple[int, int]] = field(default_factory=dict[str, tuple[int, int]])
     tool_group: str | None = None
+    session: SessionTags | None = None
 
 
 def _o(v: object) -> dict[str, Any]:
@@ -234,7 +251,41 @@ def lint_policies(est: Mapping[str, Any], schema: SchemaView, cfg: LintConfig) -
         if rule.effect == "permit":
             out.extend(_open_set(rule, subject, pid, schema, tools, tool_resources))
         out.extend(_like(rule, subject, pid))
+        if cfg.session is not None:
+            out.extend(_session_provenance(rule, raw, subject, pid, cfg.session))
     return out
+
+
+def _principal_attrs(cond: object) -> set[str]:
+    """Attributes read directly off `principal` (`principal.a`, `principal has a`)."""
+    out: set[str] = set()
+    for d in _walk(cond):
+        for op in (".", "has"):
+            e = _o(d.get(op))
+            if _o(e.get("left")).get("Var") == "principal" and "attr" in e:
+                out.add(str(e["attr"]))
+    return out
+
+
+def _session_provenance(
+    rule: Rule, raw: dict[str, Any], subject: str, pid: str, st: SessionTags
+) -> Iterator[Finding]:
+    if not (
+        _resource_may_be(rule.principal, {st.principal_type})
+        and _resource_may_be(rule.resource, set(st.resource_types))
+    ):
+        return
+    for attr in sorted(_principal_attrs(raw.get("conditions")) - set(st.sources)):
+        yield Finding(
+            "L8",
+            "error",
+            subject,
+            f"reads principal.{attr}, which is not a declared session tag. Users in a shared role "
+            "carry no other attributes, and a tag without a trusted source may come from the user: "
+            f"declare `{attr}: {{source: <IdP>}}` in session_tags",
+            key=pid,
+            hole_class="8a.10",
+        )
 
 
 def _tools(schema: SchemaView, cfg: LintConfig, out: list[Finding]) -> set[tuple[str, str]]:

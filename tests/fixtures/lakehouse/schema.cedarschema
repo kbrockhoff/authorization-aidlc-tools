@@ -1,0 +1,15 @@
+// A terraform-aws-lakehouse tenant (authztools-ngl.4). Users assume an
+// analyst role; department and level are IdP session tags.
+entity Domain enum ["sales", "finance", "marketing"];
+entity Department enum ["sales", "finance", "marketing", "hr"];
+
+entity Role;
+entity User in [Role] = { department: Department, level: String };
+
+entity Database = { domain: Domain };
+entity Table in [Database] = { database: Database, classification: Long };
+entity Column in [Table] = { table: Table, pii: Bool };
+
+action read appliesTo { principal: User, resource: [Table, Column] };
+action describe appliesTo { principal: User, resource: [Table, Column] };
+action write appliesTo { principal: User, resource: [Table] };

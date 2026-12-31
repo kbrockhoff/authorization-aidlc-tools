@@ -1,0 +1,8 @@
+# Invariants for the lakehouse fixture, as SymCC checks.
+invariants:
+  - id: PII-INV
+    title: No PII column is ever read, for every session-tag value
+    checks:
+      - query: implies
+        envelope: I_pii.cedar
+        where: {actions: [read], resources: [Column]}

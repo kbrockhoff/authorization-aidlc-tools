@@ -319,7 +319,7 @@ encoder.
 | Source policy concept | Lake Formation / IAM realization |
 |---|---|
 | Resource attribute (e.g. `classification`, `domain`, `region`) | LF-Tag key and allowed values, assigned to database/table/column |
-| Subject attribute / role | IAM role (principal); IAM principal tags where ABAC grants are used |
+| Subject attribute / role | IAM role (principal); IAM principal tags where ABAC grants are used. Users who share a role (`User in Role`) carry their attributes as IdP session tags; grants go to the role |
 | Action (`read`, `describe`, `write`, `alter`, `drop`) | LF permissions (`SELECT`, `DESCRIBE`, `INSERT`, `DELETE`, `ALTER`, `DROP`, …) |
 | Permit rule over attribute conjunction/disjunction | LF-Tag expression grant (AND across keys, OR within a key's values) |
 | Row/column predicate | Data cells filter |
@@ -404,6 +404,11 @@ At minimum, beyond the logic checks on the source policy.
 8. Principals able to change tag assignments or LF-Tag values, and so
    escalate their own access.
 9. Grants that exist in the account but not in the generated plan (drift).
+10. Principal attributes from session tags that the user can set or
+    influence (a role trust policy that allows `sts:TagSession` for keys
+    the IdP does not assert), or attributes with no declared trusted
+    source. A user who sets their own `department` or `employee_id`
+    chooses their own access.
 
 ### 8b. AgentCore Policy / Gateway
 
@@ -688,9 +693,22 @@ and diffs), so CI systems and AI agents can act on the results.
 1. ~~**Source language**~~ **Resolved:** Cedar (ADR-0001). Whether to add
    more front ends to the IR is deferred.
 2. **IaC output:** Terraform, CloudFormation/CDK, or both for the MVP?
-3. **Lake Formation ABAC scope:** Use only LF-Tag expression grants to
-   roles, or also principal-attribute (IAM tag) based grants? This depends
-   on regional and feature availability.
+3. **Lake Formation ABAC scope:** *Partly resolved.* Use only LF-Tag
+   expression grants to roles, or also principal-attribute (IAM tag)
+   based grants? This depends on regional and feature availability.
+   - Principals are users in a shared role, with attributes from IdP
+     session tags (`role_type`, `authztools-ngl.2`). The direct
+     translator grants a role only what holds for every tag value, and
+     reports the rest as fail-closed gaps.
+   - In `terraform-aws-lakehouse` accounts, `authztools` owns the policy
+     and the module enforces it, with conditioned (`native_grant`) or
+     attribute-role grants
+     ([ADR-0004](docs/adr/0004-lakehouse-policy-authority.md)). The
+     `lakehouse-abac` target generates the tenant's attribute mappings,
+     one session attribute per mapping; rules combining attributes are
+     `authztools-ngl.5`.
+   - Still open: per-user row filters by a principal tag (lakehouse
+     sandbox S8), and conditioned grants from the direct translator.
 4. **Verification engine:** *Partly resolved by ADR-0001.* Policy-level
    properties, and target soundness where the target can be expressed
    in Cedar (Lake Formation model, AgentCore), use Cedar SymCC with
