@@ -519,6 +519,11 @@ session_tags:                                     # attribute -> its trusted sou
   reported as a completeness gap: an unconditioned grant would reach every
   user of the role. For conditioned access in a lakehouse account, use
   the `lakehouse-abac` target below.
+- Row filters work the same way, per role and table
+  ([example](tests/fixtures/lf-roles-rows/)): a row rule on the role
+  (US analysts see only US rows) becomes a data cells filter for that
+  role, while a row rule on a session tag (a partner's own `regions`)
+  cannot be a static filter, so the table is not granted to the role.
 - The bindings pin no user attributes, so I6 holds for every session-tag
   value. They also assume that an IAM session is in exactly one role.
 - Every session tag needs a `source`. The report lists the assumption that

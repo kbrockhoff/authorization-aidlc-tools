@@ -1,0 +1,9 @@
+# `authztools report` configuration for the row-filter fixture (authztools-ngl.12).
+schema: schema.cedarschema
+policies: policies.cedar
+entities: entities.json
+invariants: invariants.yaml
+targets:
+  aws-lf: {kind: lakeformation, config: lakeformation.yaml}
+lint:
+  ranks: {classification: [0, 1]}

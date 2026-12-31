@@ -1,0 +1,8 @@
+# Invariants for the row-filter fixture, as SymCC checks.
+invariants:
+  - id: I_US_ROWS
+    title: US analysts never read rows of other regions
+    checks:
+      - query: implies
+        envelope: I_us_rows.cedar
+        where: {actions: [read], resources: [Row]}

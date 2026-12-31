@@ -1,0 +1,391 @@
+[
+ {
+  "uid": {
+   "type": "Role",
+   "id": "us_analyst"
+  },
+  "attrs": {},
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Role",
+   "id": "global_analyst"
+  },
+  "attrs": {},
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Role",
+   "id": "partner"
+  },
+  "attrs": {},
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "User",
+   "id": "alice"
+  },
+  "attrs": {
+   "regions": [
+    {
+     "__entity": {
+      "type": "Region",
+      "id": "US"
+     }
+    }
+   ]
+  },
+  "parents": [
+   {
+    "type": "Role",
+    "id": "us_analyst"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "User",
+   "id": "dan"
+  },
+  "attrs": {
+   "regions": [
+    {
+     "__entity": {
+      "type": "Region",
+      "id": "US"
+     }
+    }
+   ]
+  },
+  "parents": [
+   {
+    "type": "Role",
+    "id": "us_analyst"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "User",
+   "id": "bob"
+  },
+  "attrs": {
+   "regions": [
+    {
+     "__entity": {
+      "type": "Region",
+      "id": "US"
+     }
+    },
+    {
+     "__entity": {
+      "type": "Region",
+      "id": "EU"
+     }
+    }
+   ]
+  },
+  "parents": [
+   {
+    "type": "Role",
+    "id": "global_analyst"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "User",
+   "id": "carol"
+  },
+  "attrs": {
+   "regions": [
+    {
+     "__entity": {
+      "type": "Region",
+      "id": "EU"
+     }
+    }
+   ]
+  },
+  "parents": [
+   {
+    "type": "Role",
+    "id": "partner"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Database",
+   "id": "sales"
+  },
+  "attrs": {
+   "domain": {
+    "__entity": {
+     "type": "Domain",
+     "id": "sales"
+    }
+   }
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Table",
+   "id": "sales.orders"
+  },
+  "attrs": {
+   "database": {
+    "__entity": {
+     "type": "Database",
+     "id": "sales"
+    }
+   },
+   "classification": 0,
+   "row_region_column": "region"
+  },
+  "parents": [
+   {
+    "type": "Database",
+    "id": "sales"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Column",
+   "id": "sales.orders.order_id"
+  },
+  "attrs": {
+   "table": {
+    "__entity": {
+     "type": "Table",
+     "id": "sales.orders"
+    }
+   }
+  },
+  "parents": [
+   {
+    "type": "Table",
+    "id": "sales.orders"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Column",
+   "id": "sales.orders.region"
+  },
+  "attrs": {
+   "table": {
+    "__entity": {
+     "type": "Table",
+     "id": "sales.orders"
+    }
+   }
+  },
+  "parents": [
+   {
+    "type": "Table",
+    "id": "sales.orders"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Column",
+   "id": "sales.orders.amount"
+  },
+  "attrs": {
+   "table": {
+    "__entity": {
+     "type": "Table",
+     "id": "sales.orders"
+    }
+   }
+  },
+  "parents": [
+   {
+    "type": "Table",
+    "id": "sales.orders"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Row",
+   "id": "sales.orders#US"
+  },
+  "attrs": {
+   "table": {
+    "__entity": {
+     "type": "Table",
+     "id": "sales.orders"
+    }
+   },
+   "region": {
+    "__entity": {
+     "type": "Region",
+     "id": "US"
+    }
+   }
+  },
+  "parents": [
+   {
+    "type": "Table",
+    "id": "sales.orders"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Row",
+   "id": "sales.orders#EU"
+  },
+  "attrs": {
+   "table": {
+    "__entity": {
+     "type": "Table",
+     "id": "sales.orders"
+    }
+   },
+   "region": {
+    "__entity": {
+     "type": "Region",
+     "id": "EU"
+    }
+   }
+  },
+  "parents": [
+   {
+    "type": "Table",
+    "id": "sales.orders"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Table",
+   "id": "sales.products"
+  },
+  "attrs": {
+   "database": {
+    "__entity": {
+     "type": "Database",
+     "id": "sales"
+    }
+   },
+   "classification": 0
+  },
+  "parents": [
+   {
+    "type": "Database",
+    "id": "sales"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Column",
+   "id": "sales.products.sku"
+  },
+  "attrs": {
+   "table": {
+    "__entity": {
+     "type": "Table",
+     "id": "sales.products"
+    }
+   }
+  },
+  "parents": [
+   {
+    "type": "Table",
+    "id": "sales.products"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Column",
+   "id": "sales.products.name"
+  },
+  "attrs": {
+   "table": {
+    "__entity": {
+     "type": "Table",
+     "id": "sales.products"
+    }
+   }
+  },
+  "parents": [
+   {
+    "type": "Table",
+    "id": "sales.products"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Table",
+   "id": "sales.ledger"
+  },
+  "attrs": {
+   "database": {
+    "__entity": {
+     "type": "Database",
+     "id": "sales"
+    }
+   },
+   "classification": 1
+  },
+  "parents": [
+   {
+    "type": "Database",
+    "id": "sales"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Column",
+   "id": "sales.ledger.entry"
+  },
+  "attrs": {
+   "table": {
+    "__entity": {
+     "type": "Table",
+     "id": "sales.ledger"
+    }
+   }
+  },
+  "parents": [
+   {
+    "type": "Table",
+    "id": "sales.ledger"
+   }
+  ]
+ },
+ {
+  "uid": {
+   "type": "Column",
+   "id": "sales.ledger.total"
+  },
+  "attrs": {
+   "table": {
+    "__entity": {
+     "type": "Table",
+     "id": "sales.ledger"
+    }
+   }
+  },
+  "parents": [
+   {
+    "type": "Table",
+    "id": "sales.ledger"
+   }
+  ]
+ }
+]
