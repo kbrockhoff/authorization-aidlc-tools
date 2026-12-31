@@ -440,6 +440,12 @@ as `tenants/<tenant>.abac.auto.tfvars.json`
   whenever the tenant definition changes. `describe_action` names the
   source action that DESCRIBE stands for (default `describe`), so
   metadata personas are proved for it alone.
+- Set `desired:` to the `desired.json` the module renders into the
+  reconciler package (`native_grant`). The report checks it carries
+  exactly the proved mappings and attests it; the lakehouse pipeline
+  verifies it before packaging the reconciler. The report also proves the
+  reconciler's grant algorithm against the model (`RECON.<target>`,
+  [design](../design/lakehouse-reconciler-proof.md)).
 - The nightly drift check runs `authztools lakehouse drift` on
   `ListPermissions` output for the tenant's resources: the reconciler's
   marked grants are owned, the account state's principals are declared,

@@ -96,7 +96,8 @@ Option 2.
   - I6 for `lakehouse-abac` models the module's grant semantics (tenant
     term, zones, sensitivity, regulation, domain).
   - The reconciler's algorithm is proved once, as a tag-expression
-    grant with a principal-tag condition (`authztools-ngl.10`).
+    grant with a principal-tag condition (`authztools-ngl.10`,
+    [design](../design/lakehouse-reconciler-proof.md)).
   - Module persona grants and reconciler-owned grants join the account
     state, and drift treats them as owned (`authztools-ngl.9`).
 - **Principals are users in a role** (`authztools-ngl.2`). The IAM role

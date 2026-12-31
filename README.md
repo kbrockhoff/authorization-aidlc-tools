@@ -641,7 +641,14 @@ session_tags:                                     # Cedar attribute -> its sessi
   AND a mapping's `require_session_tags` into its grant condition; do not
   edit the file by hand.
 - The module renders the reconciler's `desired.json` from the mappings, so
-  this target does not write it.
+  this target does not write it. Under `native_grant` the reconciler makes
+  the grants at run time, so the translation also runs authztools'
+  reference of its grant algorithm on every combination of label values
+  and checks it allows nothing the model denies (`reconciler-proof.json`,
+  report property `RECON.<target>`). `authztools lakehouse check-desired`
+  checks a rendered `desired.json` carries exactly the proved mappings, and
+  `desired:` on the report target attests it
+  ([design](docs/design/lakehouse-reconciler-proof.md)).
 - **Other grants in the account** ([example](tests/fixtures/lakehouse-account/)).
   Lake Formation adds every grant together, so static personas, row
   filters and mappings made outside this policy must be proved too.
@@ -1055,7 +1062,7 @@ one, or when its default differs from the package version.
 | [`intent.md`](intent.md) | problem, goals, hole classes, success criteria, open questions |
 | [`docs/adr/`](docs/adr/) | decisions: Cedar as source language, target gaps and ownership, Python implementation, policy authority in lakehouse accounts |
 | [`docs/research/`](docs/research/) | desk research on candidate languages and on each target platform |
-| [`docs/design/`](docs/design/) | audit report design and JSON schema; [shared GitHub Actions workflows](docs/design/shared-workflows.md) spec and [plan](docs/design/shared-workflows-plan.md); [what `lakehouse-abac` cannot translate](docs/design/lakehouse-untranslatable.md) |
+| [`docs/design/`](docs/design/) | audit report design and JSON schema; [shared GitHub Actions workflows](docs/design/shared-workflows.md) spec and [plan](docs/design/shared-workflows-plan.md); [what `lakehouse-abac` cannot translate](docs/design/lakehouse-untranslatable.md); [proving the lakehouse reconciler](docs/design/lakehouse-reconciler-proof.md) |
 | [`docs/guide/`](docs/guide/) | [setting up a policy repository](docs/guide/policy-repository.md): layout, config, CI, maintenance |
 | [`spikes/`](spikes/) | reproducible evidence: language bake-off, Dogwood, ReBAC/Keto, AgentCore probe |
 | `src/authztools/` | the tool |

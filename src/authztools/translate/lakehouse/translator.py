@@ -84,10 +84,12 @@ from authztools.translate.lakehouse.config import (
     lakeformation_text,
     load_config,
 )
+from authztools.translate.lakehouse.reconciler import ReconcilerProof, desired_from_plan, prove_reconciler
 from authztools.verify.counterexample import CounterexampleError, Minimised, Replay, minimise
 
 MODEL_AND_BINDINGS = "lakehouse_model+bindings.cedar"  # the left-hand side of the I6 implication
 ENVELOPE = "lakehouse_tenant_envelope.cedar"  # the right-hand side of the tenant-isolation implication
+RECONCILER = "reconciler-proof.json"  # the reconciler's algorithm against the model (ngl.10)
 ACCOUNT_MODEL = "lakehouse_account_model.cedar"  # the account state's grants (part of the model)
 FORMAT = "authztools/lakehouse-abac-plan/1"
 
@@ -142,6 +144,7 @@ class LakehousePlan:
     account: LakehouseAccount | None = None  # grants outside the plan, in the I6 model (ngl.9)
     external: str = ""  # their Cedar permits
     external_refuted: list[str] = field(default_factory=list[str])  # refuted without a proof
+    reconciler: ReconcilerProof | None = None  # its grant algorithm over the label lattice (ngl.10)
 
     def tfvars(self) -> dict[str, Any]:
         c = self.config
@@ -202,6 +205,7 @@ class LakehousePlan:
             "account_state": None
             if self.account is None
             else {"grants": len(self.account.grants(c)), "refuted": self.external_refuted},
+            "reconciler": None if self.reconciler is None else self.reconciler.to_json(),
             "tenant_isolation": None
             if self.tenant is None
             else {"status": self.tenant.value, "failing": self.tenant_failing},
@@ -245,7 +249,10 @@ class LakehousePlan:
             (out / ENVELOPE).write_text(self.envelope)
         f = out / tfvars_path(self.config.tenant)
         f.unlink(missing_ok=True)  # never leave stale deployable output behind
-        if self.i6 is not ProofStatus.PROVED or self.tenant not in (None, ProofStatus.PROVED):
+        if self.reconciler is not None:
+            (out / RECONCILER).write_text(json.dumps(self.reconciler.to_json(), indent=2) + "\n")
+        recon_ok = self.reconciler is None or self.reconciler.status is ProofStatus.PROVED
+        if self.i6 is not ProofStatus.PROVED or self.tenant not in (None, ProofStatus.PROVED) or not recon_ok:
             if f.parent.is_dir() and not any(f.parent.iterdir()):
                 f.parent.rmdir()
             return
@@ -1261,6 +1268,11 @@ def translate(
         if prove:
             prove_i6(tc, plan, src, schema, policies, work)
             prove_tenant(tc, plan, src, schema, work)
+            if lh.method == "native_grant" and plan.mappings:
+                plan.reconciler = prove_reconciler(
+                    tc, lh, src, desired_from_plan(plan.to_json()), render_model(plan, src),
+                    (lat.keys, lat.col_keys, lat.points, lat.columns, lat.entities),
+                )  # fmt: skip
             plan.completeness = check_completeness(tc, plan, src, policies, entities, work)
     return plan
 

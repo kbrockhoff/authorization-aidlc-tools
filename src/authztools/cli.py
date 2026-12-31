@@ -9,7 +9,7 @@ import sys
 from collections.abc import Sequence
 from dataclasses import asdict, replace
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from authztools import __version__
 from authztools.toolchain import CORE, Toolchain, ToolchainError, ToolNotFoundError
@@ -402,7 +402,16 @@ def _translate_lakehouse(args: argparse.Namespace) -> int:
             print(f"  never cross-tenant (model + bindings => tenant {t.config.tenant!r}): {t.tenant.value}")
             for f in t.tenant_failing:
                 print(f"    {f}")
-        if t.i6.value != "proved" or (t.tenant is not None and t.tenant.value != "proved"):
+        if t.reconciler is not None:
+            rp = t.reconciler
+            print(
+                f"  reconciler algorithm (every label combination => model): {rp.status.value}, "
+                f"{rp.requests} requests over {rp.tables} label combinations, {len(rp.narrower)} fail closed"
+            )
+            for f in rp.mismatches[:10]:
+                print(f"    {f}")
+        recon_bad = t.reconciler is not None and t.reconciler.status.value != "proved"
+        if t.i6.value != "proved" or (t.tenant is not None and t.tenant.value != "proved") or recon_bad:
             return EXIT_UNSOUND
     return 0
 
@@ -945,6 +954,56 @@ def _add_lakehouse_tools(sub: Any) -> None:
     dr.add_argument("--account-state", type=Path, help="the account state the plan was proved with")
     dr.add_argument("--json", type=Path, help="write the drift as JSON")
     dr.set_defaults(func=_lakehouse_drift)
+    de = lks.add_parser("desired", help="write the mappings the reconciler's desired.json must carry")
+    de.add_argument("--plan", type=Path, required=True, help="lakehouse-plan.json (or its directory)")
+    de.add_argument("--account-state", type=Path, help="its native mappings are carried too")
+    de.add_argument("--out", type=Path, required=True)
+    de.set_defaults(func=_lakehouse_desired)
+    cd = lks.add_parser(
+        "check-desired", help="check a module-rendered desired.json against the proved mappings"
+    )
+    cd.add_argument("--plan", type=Path, required=True, help="lakehouse-plan.json (or its directory)")
+    cd.add_argument("--desired", type=Path, required=True)
+    cd.add_argument("--account-state", type=Path)
+    cd.set_defaults(func=_lakehouse_check_desired)
+
+
+def _lakehouse_desired(args: argparse.Namespace) -> int:
+    from authztools.translate.lakehouse.reconciler import desired_from_plan  # noqa: PLC0415
+
+    plan = json.loads(_plan_file(args.plan).read_text())
+    acct = _load_yaml_doc(args.account_state)
+    doc = desired_from_plan(plan, acct)
+    args.out.write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n")
+    print(f"wrote {args.out}: {len(doc['mappings'])} native_grant mappings for tenant {doc['tenant']}")
+    return 0
+
+
+def _lakehouse_check_desired(args: argparse.Namespace) -> int:
+    from authztools.translate.lakehouse.reconciler import check_desired  # noqa: PLC0415
+
+    try:
+        problems = check_desired(
+            json.loads(args.desired.read_text()),
+            json.loads(_plan_file(args.plan).read_text()),
+            _load_yaml_doc(args.account_state),
+        )
+    except (OSError, json.JSONDecodeError) as e:
+        print(f"authztools: check-desired refused: {e}", file=sys.stderr)
+        return EXIT_REFUSED
+    for pr in problems:
+        print(f"  {pr}")
+    print("desired.json matches the proved mappings" if not problems else f"{len(problems)} problems")
+    return 0 if not problems else EXIT_UNSOUND
+
+
+def _load_yaml_doc(p: Path | None) -> dict[str, Any] | None:
+    if p is None:
+        return None
+    import yaml  # noqa: PLC0415
+
+    doc: object = yaml.safe_load(p.read_text())
+    return cast("dict[str, Any]", doc) if isinstance(doc, dict) else None
 
 
 def _lakehouse_account_state(args: argparse.Namespace) -> int:

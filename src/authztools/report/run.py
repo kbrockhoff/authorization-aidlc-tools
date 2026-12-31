@@ -65,12 +65,15 @@ from authztools.translate.lakeformation.translator import (
     AccountState,
     LakeFormationPlan,
     session_tag_assumption,
+    uid,
 )
 from authztools.translate.lakeformation.translator import translate as translate_lakeformation
 from authztools.translate.lakehouse.account import load_account as load_lh_account
 from authztools.translate.lakehouse.config import LakehouseError
+from authztools.translate.lakehouse.reconciler import ReconcilerProof, check_desired
 from authztools.translate.lakehouse.translator import ENVELOPE as LH_ENVELOPE
 from authztools.translate.lakehouse.translator import MODEL_AND_BINDINGS as LH_MODEL_AND_BINDINGS
+from authztools.translate.lakehouse.translator import RECONCILER as LH_RECONCILER
 from authztools.translate.lakehouse.translator import LakehousePlan, tfvars_path
 from authztools.translate.lakehouse.translator import translate as translate_lakehouse
 from authztools.verify import bounded, evidence, unbounded
@@ -95,6 +98,7 @@ class TargetSpec:
     required_assurance: str = "proof"
     account_state: Path | None = None  # lakeformation: account facts outside the plan
     accept: tuple[str, ...] = ()  # keto: deployment findings accepted (KETO_ACCEPTABLE only)
+    desired: Path | None = None  # lakehouse-abac: the module-rendered desired.json (ngl.10)
 
 
 @dataclass(frozen=True)
@@ -146,6 +150,8 @@ def load_config(path: Path) -> ReportConfig:
             raise ReportError(
                 f"target {tid}: account_state applies to lakeformation and lakehouse-abac targets only"
             )
+        if "desired" in spec and kind != "lakehouse-abac":
+            raise ReportError(f"target {tid}: desired applies to lakehouse-abac targets only")
         accept = tuple(str(x) for x in cast("list[object]", spec.get("accept") or []))
         if accept and kind != "keto":
             raise ReportError(f"target {tid}: accept applies to keto targets only")
@@ -163,6 +169,7 @@ def load_config(path: Path) -> ReportConfig:
                 str(spec.get("required_assurance", "proof")),
                 acct,
                 accept,
+                base / str(spec["desired"]) if spec.get("desired") else None,
             )
         )
     if sum(t.kind == "keto" for t in targets) > 1:
@@ -1167,6 +1174,83 @@ def _tenant_property(b: ReportBuilder, t: TargetSpec, lh: LakehousePlan, plan_di
     )
 
 
+def _reconciler_property(
+    b: ReportBuilder, t: TargetSpec, lh: LakehousePlan, plan_dir: Path, rp: ReconcilerProof
+) -> None:
+    """RECON.<t>: the reconciler's grant algorithm, run on every label combination,
+    allows no more than the lakehouse model (ngl.10); desired.json checked and attested."""
+    pid = f"RECON.{t.id}"
+    b.add_proof_artifact(f"pa-{t.id}-reconciler", "replay-trace", plan_dir / LH_RECONCILER, pid)
+    problems: list[str] = []
+    if t.desired is not None:
+        acct = lh.account.data if lh.account is not None else None
+        problems = check_desired(json.loads(t.desired.read_text()), lh.to_json(), acct)
+        # an attested subject inside the bundle: the reconciler package carries it
+        copy = plan_dir / "desired.json"
+        copy.write_bytes(t.desired.read_bytes())
+        b.add_input(copy, "target-plan", target=t.id, derived_from=[plan_dir / "lakehouse-plan.json"])
+        for pr in problems:
+            b.add_finding("lakehouse/desired-mismatch", "error", pr, target=t.id)
+    result = RESULT[rp.status]
+    cxs = [
+        {
+            "id": f"cx-{pid}-{n}",
+            "kind": "target-exceeds-source",
+            "target": t.id,
+            "request": {
+                "principal": uid(lh.config.lf.principal_type, u),
+                "action": uid("Action", a),
+                "resource": uid(rt, rid),
+            },
+            "expected": "deny",
+            "actual": "allow",
+            "reproduce": f"authztools translate lakehouse-abac --config {t.config} ... "
+            f"(plans/{t.id}/{LH_RECONCILER} lists the request)",
+            "artifact": f"pa-{t.id}-reconciler",
+        }
+        for n, (u, a, rt, rid) in enumerate(rp.wider[:20], start=1)
+    ]
+    b.add_property(
+        pid,
+        "The lakehouse reconciler's grants allow no more than the lakehouse model",
+        "translation-soundness",
+        result,
+        "exhaustive",
+        "exhaustive",  # the domain is finite by construction: the label vocabulary and the tag values
+        [f"T-LH-RECON.{t.id}"],
+        [
+            {
+                "method": "enumeration",
+                "engine": "authztools reconciler reference + cedar-policy-cli",
+                "total": rp.requests,
+                "passed": rp.requests - len(rp.mismatches),
+                "artifacts": [f"pa-{t.id}-reconciler"],
+            }
+        ],
+        target=t.id,
+        counterexamples=cxs or None,
+        domain={
+            "description": "eligible roles x declared session-tag values x mapped actions x every "
+            f"combination of label values ({rp.tables} synthetic tables)",
+            "size": rp.requests,
+            "finite_by": str(t.config),
+        },
+        statement="For every table the reconciler could see (every label combination), every eligible "
+        "role and session-tag value: the reconciler's named grants allow => the lakehouse model allows. "
+        f"{len(rp.narrower)} requests the model allows get no reconciler grant (fail closed)."
+        + (f" Failing: {'; '.join(rp.mismatches[:5])}" if rp.mismatches else "")
+        + (f" desired.json: {'; '.join(problems)}" if problems else ""),
+    )
+    b.add_assumption(
+        f"T-LH-RECON.{t.id}", "platform-model",
+        "the reconciler implements the 004 grant algorithm as authztools' reference does (desired_grants), "
+        "and Lake Formation evaluates its principal-tag conditions as Cedar string equality",
+        "unvalidated", target=t.id,
+        method="the reconciler's unit tests and the 004 equivalence harness against the reference; "
+        "sandbox S1",
+    )  # fmt: skip
+
+
 def _lakehouse(
     b: ReportBuilder, t: TargetSpec, lh: LakehousePlan, cfg: ReportConfig, out: Path, rules: list[Any]
 ) -> None:
@@ -1228,6 +1312,8 @@ def _lakehouse(
     )
     if lh.envelope:
         _tenant_property(b, t, lh, plan_dir)
+    if lh.reconciler is not None:
+        _reconciler_property(b, t, lh, plan_dir, lh.reconciler)
     tb = {x["text"]: x for x in lh.trust_base()}
     texts = list(tb)
     b.add_assumption(
