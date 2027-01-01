@@ -184,7 +184,7 @@ and no `Domains` value.
 
 | Refused | Why |
 |---|---|
-| **One tag key per set member** (`encoding: per_member`, e.g. `Domain_sales=true`) | Several keys would drive one label for the same roles, and 004 FR-004 refuses that as an ambiguous derivation. Use closed tag values that each stand for a whole set (`SalesMarketing: [sales, marketing]`). Follow-up: `authztools-ngl.14` |
+| **One tag key per set member** (`encoding: per_member`, e.g. `Domain_sales=true`) | Several keys would drive one label for the same roles, and 004 FR-004 refuses that as an ambiguous derivation; the released FR-004 (v0.6.0) names this case and keeps refusing it. Use closed tag values that each stand for a whole set (`SalesMarketing: [sales, marketing]`). `authztools-ngl.14` was closed as won't-do |
 | **Session tags on Records, decimals, IP addresses, or Sets of other types** | Tags are single strings with no faithful encoding for these. Lint **L9** also fails a rule that reads one |
 | **A `Long` tag without `values`** | A rank needs explicit values unless it drives sensitivity, where the sensitivity names map to their ranks |
 | **Two tags driving one label** | The module refuses it (FR-004) |
@@ -207,8 +207,8 @@ and no `Domains` value.
 | Lakehouse sandbox S8 plus a row-filter extension | Regional rows (P4) for single-region sessions, e.g. US analysts reading US rows | terraform-aws-lakehouse |
 | Regulation-driven mappings | PII columns for `pii_access` holders (P3) | Both repos |
 | Separate SELECT and DESCRIBE mappings | The 57 read/describe gaps | terraform-aws-lakehouse |
-| `authztools-ngl.14` per-member keys, if FR-004 is relaxed | Set membership as one key per member | Both repos |
 
-The module also needs two changes before *any* of this output can be
-deployed: it must accept the generated `abac_attribute_mappings` variable,
-and it must AND `require_session_tags` into its grant condition (D4).
+The two module changes this output needed in order to deploy shipped in
+terraform-aws-lakehouse v0.6.0: it accepts the generated
+`abac_attribute_mappings` variable, and it ANDs `require_session_tags`
+into its grant condition (D4).

@@ -627,9 +627,9 @@ session_tags:                                     # Cedar attribute -> its sessi
   closure comes from the policy (`clearance` internal reads public and
   internal). A set uses closed tag values that each stand for a whole set.
   One key per set member is refused: the module rejects several keys
-  driving one label (004 FR-004). Two session tags may not drive the same
-  label either. Lint L9 fails a data rule that reads a session tag with no
-  encoding.
+  driving one label (004 FR-004, released in v0.6.0). Two session tags
+  may not drive the same label either. Lint L9 fails a data rule that
+  reads a session tag with no encoding.
 - **Tenant and zone** ([example](tests/fixtures/lakehouse-tenants/)):
   `labels` may bind `tenant` and `zone` to enum resource attributes. The
   translator maps only the tenant's own data in its `zones` (another

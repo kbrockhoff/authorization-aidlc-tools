@@ -37,7 +37,7 @@ In 004:
 
 The integration analysis
 (`terraform-aws-lakehouse` `specs/004-abac-session-tags/authztools-integration.md`,
-commit 2725aa4) lists the conflicts. D1 (who writes Lake Formation
+commit 2725aa4; released in terraform-aws-lakehouse v0.6.0) lists the conflicts. D1 (who writes Lake Formation
 resources), D2 (where the mappings are written) and D12 (the f78 items)
 need a decision before either side builds anything.
 
