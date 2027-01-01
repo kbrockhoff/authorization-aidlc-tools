@@ -362,7 +362,7 @@ def _translate_lakeformation(args: argparse.Namespace) -> int:
 def _translate_lakehouse(args: argparse.Namespace) -> int:
     from authztools.translate.lakeformation.config import LakeFormationError  # noqa: PLC0415
     from authztools.translate.lakehouse.account import load_account  # noqa: PLC0415
-    from authztools.translate.lakehouse.translator import tfvars_path, translate  # noqa: PLC0415
+    from authztools.translate.lakehouse.translator import proof_gates, tfvars_path, translate  # noqa: PLC0415
 
     tc = Toolchain.discover()
     try:
@@ -377,12 +377,13 @@ def _translate_lakehouse(args: argparse.Namespace) -> int:
     t.write(args.out)
     out = tfvars_path(t.config.tenant)
     print(f"wrote {args.out}: {len(t.mappings)} attribute mappings for tenant {t.config.tenant}")
-    if t.i6 is not None and t.i6.value == "proved":
+    if t.deployable():
         print(
             f"  give {out} to the terraform-aws-lakehouse deployment (it writes no Lake Formation resources)"
         )
     else:
-        print(f"  no {out}: it is written only for proved mappings")
+        why = "; ".join(proof_gates(t.to_json()))
+        print(f"  no {out}: it is written only when every proof passes ({why})")
     for r in t.report:
         if r["status"] != "translated":
             print(f"  {r['status']} {r['rule']}: {r['via']}")

@@ -17,7 +17,7 @@
       ],
       "PermissionsWithGrantOption": [],
       "Condition": {
-        "Expression": "aws:PrincipalTag/Department IN ('Sales') && \"lakehouse-abac:sales\" == \"lakehouse-abac:sales\""
+        "Expression": "context.iam.principalTags.hasTag(\"Level\") && [\"Junior\", \"Senior\"].contains(context.iam.principalTags.getTag(\"Level\")) && \"lakehouse-abac:sales\" == \"lakehouse-abac:sales\""
       }
     },
     {
@@ -37,7 +37,7 @@
       ],
       "PermissionsWithGrantOption": [],
       "Condition": {
-        "Expression": "aws:PrincipalTag/Department IN ('Sales') && aws:PrincipalTag/Level IN ('Senior') && \"lakehouse-abac:sales\" == \"lakehouse-abac:sales\""
+        "Expression": "context.iam.principalTags.hasTag(\"Department\") && [\"Sales\"].contains(context.iam.principalTags.getTag(\"Department\")) && \"lakehouse-abac:sales\" == \"lakehouse-abac:sales\""
       }
     },
     {

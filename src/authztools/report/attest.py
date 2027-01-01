@@ -77,7 +77,9 @@ def check_deployed(
     for f, named in deployed:
         name = named
         if name is None:
-            suffix = f.as_posix().lstrip("./")
+            suffix = f.as_posix()
+            while suffix.startswith("./"):  # only `./` segments: `.sales.abac...` keeps its dot
+                suffix = suffix[2:]
             found = [n for n in digests if n == suffix or n.endswith("/" + suffix)]
             if len(found) != 1:
                 problems.append(

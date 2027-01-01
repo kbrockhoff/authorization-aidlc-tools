@@ -556,8 +556,11 @@ def _any_value(t: Mapping[str, Any], src: Source, hi: bool) -> tuple[bool, objec
     extn = {"decimal": ("0.0", "1000000.0"), "ipaddr": ("0.0.0.0", "255.255.255.255")}  # noqa: S104 - a sample
     if name in extn:
         return True, {"__extn": {"fn": name, "arg": extn[name][hi]}}
+    common = _o(_o(src.schema[""].get("commonTypes")).get(name))
+    if common and name not in ets:  # a named common type: sample its definition
+        return _any_value({**common, "required": t.get("required", True)}, src, hi)
     if name not in ets:
-        return False, None  # an extension or common type: not sampled here
+        return False, None  # an unknown extension type: not sampled here
     ids = _strs(_o(ets[name]).get("enum"))
     return True, ref(name, (ids[-1] if hi else ids[0]) if ids else f"{SYN}.any")
 
@@ -1027,8 +1030,8 @@ def _pins(src: Source, etype: str, attrs: Mapping[str, Any], path: str) -> list[
 def render_bindings(src: Source) -> str:
     """Binding assumptions (trust base): the named roles and catalog
     resources have exactly the snapshot's attributes. Forbids on the LF side.
-    With role_type, users are not pinned (every session-tag value), and an
-    IAM session is in exactly one role."""
+    With role_type, users are not pinned (every session-tag value), named roles
+    are, and an IAM session is in exactly one role."""
     cfg = src.cfg
     out = [
         "// GENERATED: binding assumptions (trust base). Named roles and catalog resources",
@@ -1040,6 +1043,14 @@ def render_bindings(src: Source) -> str:
         for r1, r2 in itertools.combinations(src.principals, 2):
             both = f"principal in {uid(cfg.role_type, r1)} && principal in {uid(cfg.role_type, r2)}"
             out.append(f"forbid (principal, action, resource)\n  when {{ {both} }};")
+    if cfg.role_type is not None:  # named roles keep the snapshot's attributes; their users do not
+        for e in src.entities:
+            if e["uid"]["type"] != cfg.role_type or str(e["uid"]["id"]) not in src.principals:
+                continue
+            r = uid(cfg.role_type, str(e["uid"]["id"]))
+            pins = _pins(src, cfg.role_type, _o(e.get("attrs")), r)
+            if pins:
+                out.append(f"forbid (principal, action, resource)\n  unless {{ {' && '.join(pins)} }};")
     for e in src.entities:
         if cfg.role_type is not None or e["uid"]["type"] != cfg.principal_type:
             continue

@@ -13,6 +13,7 @@ from authztools.toolchain import ProofStatus, Toolchain
 from authztools.translate.lakehouse.account import from_module, load_account
 from authztools.translate.lakehouse.config import LakehouseError
 from authztools.translate.lakehouse.drift import drift, load_permissions, marker
+from authztools.translate.lakehouse.reconciler import condition
 from authztools.translate.lakehouse.translator import LakehousePlan, translate
 from golden_cases import REPO
 
@@ -85,6 +86,24 @@ def test_declared_grants_within_the_source_are_proved(toolchain: Toolchain) -> N
 
 
 @pytest.mark.toolchain
+def test_external_grants_without_zones_reach_every_zone(toolchain: Toolchain) -> None:
+    """PR #18 review: the generated mappings' `zones: [consumption]` is not the account's zone
+    scope; an external grant that omits zones is modelled with every zone of the tenant."""
+    from authztools.translate.lakehouse.config import load_config  # noqa: PLC0415
+
+    lh = load_config(
+        (F / "lakehouse.yaml").read_text(), toolchain.cedar.translate_schema(F / "schema.cedarschema")
+    )
+    assert lh.zones == ("consumption",)
+    grants = {g.name: dict(g.labels) for g in load_account(_account()).grants(lh)}
+    assert "zone" not in grants["readers.everyone_public"]
+    assert "zone" not in grants["attribute_mappings.hand_made_public.Sales"]
+    raw = _account(readers={"raw_only": {"principal_arn": f"{ARN}analyst", "sensitivity_values": ["public"],
+                                         "zones": ["raw"]}})  # fmt: skip
+    assert dict(load_account(raw).grants(lh)[0].labels)["zone"] == ("raw",)  # explicit zones are kept
+
+
+@pytest.mark.toolchain
 def test_exceeding_external_grant_is_refuted(toolchain: Toolchain) -> None:
     wide = {
         "everyone_internal": {"principal_arn": f"{ARN}analyst", "sensitivity_values": ["public", "internal"]}
@@ -143,7 +162,7 @@ def test_drift_kinds() -> None:
             g["Condition"] = {"Expression": cond}
         return g
 
-    junior = "aws:PrincipalTag/Level IN ('Junior') && "
+    junior = condition("sales", [("Level", ("Junior",))]).removesuffix(marker("sales"))
     extra = [
         grant(f"{ARN}intern", ["SELECT"], junior + marker("sales")),  # no mapping makes it eligible
         grant(f"{ARN}analyst", ["SELECT"], junior + marker("finance")),  # another tenant's reconciler
@@ -160,9 +179,30 @@ def test_drift_kinds() -> None:
         ("declared-missing", False),
     }
     assert not r.passed
-    # without an account state, the persona's grant is foreign too
+    # without an account state, the persona's grant is foreign too, and the hand-made mapping's
+    # marked grant is no mapping's the plan knows
     r2 = drift(perms, _plan(), None)
-    assert [i.kind for i in r2.items].count("foreign-grant") == 2 and r2.owned == 2
+    assert [i.kind for i in r2.items].count("foreign-grant") == 2 and r2.owned == 1
+    assert [i.kind for i in r2.items].count("owned-exceeds") == 1
+
+
+def test_drift_checks_what_a_grant_allows() -> None:
+    """A marker and an eligible principal are not enough (PR #18 review): the permissions and the
+    condition must be the reconciler's, and declared principals hold no more than declared."""
+    perms = load_permissions(json.loads((A / "permissions.json").read_text()))
+    owned, eu = perms[0], perms[1]
+    acct = load_account(_account())
+    wide = owned | {"Permissions": ["ALL"], "PermissionsWithGrantOption": ["ALL"]}
+    bare = eu | {"Condition": {"Expression": marker("sales")}}  # no session-tag restriction
+    other = owned | {"Condition": {"Expression": condition("sales", [("Level", ("Intern",))])}}
+    extra = owned | {"Condition": {"Expression": condition("sales", [("Level", ("Junior",)), ("X", ("y",))])}}
+    for g in (wide, bare, other, extra):
+        r = drift([g], _plan(), acct)
+        assert [i.kind for i in r.items if i.fails_open] == ["owned-exceeds"], g
+    unmarked_eu = {k: v for k, v in eu.items() if k != "Condition"}  # analyst_eu: only a mapping's
+    reader_all = {k: v for k, v in owned.items() if k != "Condition"} | {"Permissions": ["ALL"]}
+    r = drift([unmarked_eu, reader_all], _plan(), acct)
+    assert {i.kind for i in r.items if i.fails_open} == {"undeclared-grant", "declared-exceeds"}
 
 
 def test_drift_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

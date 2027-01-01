@@ -334,8 +334,11 @@ def check_desired(
     desired: Mapping[str, Any], plan: Mapping[str, Any], account: Mapping[str, Any] | None
 ) -> list[str]:
     """Problems with a module-rendered desired.json: tenant and native mappings must be
-    exactly the proved ones (the plan's and the account state's)."""
-    problems: list[str] = []
+    exactly the proved ones (the plan's and the account state's), and the plan's proofs
+    must have passed."""
+    from authztools.translate.lakehouse.translator import proof_gates  # noqa: PLC0415 - import cycle
+
+    problems = [f"the plan is not proved: {g}" for g in proof_gates(plan)]
     tenant = plan.get("tenant")
     if desired.get("tenant") != tenant:
         problems.append(f"desired.json is for tenant {desired.get('tenant')!r}, the plan for {tenant!r}")

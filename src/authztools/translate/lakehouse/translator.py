@@ -47,7 +47,7 @@ import itertools
 import json
 import os
 import tempfile
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -237,6 +237,10 @@ class LakehousePlan:
             {"kind": "data-binding", "text": session_tag_assumption(c.lf)},
         ]
 
+    def deployable(self) -> bool:
+        """Every output proof gate passed: I6, tenant isolation and the reconciler proof."""
+        return proof_gates(self.to_json()) == []
+
     def write(self, out: Path) -> None:
         out.mkdir(parents=True, exist_ok=True)
         (out / "lakehouse-plan.json").write_text(json.dumps(self.to_json(), indent=2) + "\n")
@@ -251,13 +255,25 @@ class LakehousePlan:
         f.unlink(missing_ok=True)  # never leave stale deployable output behind
         if self.reconciler is not None:
             (out / RECONCILER).write_text(json.dumps(self.reconciler.to_json(), indent=2) + "\n")
-        recon_ok = self.reconciler is None or self.reconciler.status is ProofStatus.PROVED
-        if self.i6 is not ProofStatus.PROVED or self.tenant not in (None, ProofStatus.PROVED) or not recon_ok:
+        if not self.deployable():
             if f.parent.is_dir() and not any(f.parent.iterdir()):
                 f.parent.rmdir()
             return
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(json.dumps(self.tfvars(), indent=2) + "\n")
+
+
+def proof_gates(plan: Mapping[str, Any]) -> list[str]:
+    """Why a lakehouse-plan.json may not be deployed: the proofs that did not pass."""
+    out: list[str] = []
+    i6 = cast("dict[str, Any] | None", plan.get("I6"))
+    if i6 is None or i6.get("status") != ProofStatus.PROVED.value:
+        out.append(f"I6 is {'not run' if i6 is None else i6.get('status')}")
+    for key, what in (("tenant_isolation", "tenant isolation"), ("reconciler", "the reconciler proof")):
+        r = cast("dict[str, Any] | None", plan.get(key))
+        if r is not None and r.get("status") != ProofStatus.PROVED.value:
+            out.append(f"{what} is {r.get('status')}")
+    return out
 
 
 MODULE_MODEL = (
@@ -322,8 +338,18 @@ def _int(v: object) -> bool:
     return isinstance(v, int) and not isinstance(v, bool)
 
 
+def _canon(v: object) -> object:
+    """A hashable form of a literal with Cedar equality: sets ignore order and
+    duplicates, and booleans stay distinct from integers."""
+    if isinstance(v, list):
+        return ("set", frozenset(_canon(x) for x in cast("list[object]", v)))
+    if isinstance(v, dict):
+        return ("rec", json.dumps(v, sort_keys=True))
+    return (type(v).__name__, v)
+
+
 def _same(a: object, b: object) -> bool:
-    return type(a) is type(b) and a == b
+    return _canon(a) == _canon(b)
 
 
 def _eval(n: object) -> object:
@@ -666,8 +692,11 @@ def _policy_file(ctx: _Ctx, est: dict[str, Any], rtype: str, rid: str) -> Path:
         policies = specialise_resource(est, src, "column", lat.keys + lat.col_keys, pv + cv)
     text = json.dumps(policies, sort_keys=True)  # equal policy sets share results
     f = ctx.workdir / f"lakehouse_policies_{hashlib.sha256(text.encode()).hexdigest()[:24]}.json"
-    if not f.exists():
-        f.write_text(text)
+    if not f.exists():  # publish complete files only: other workers may share this name
+        fd, tmp = tempfile.mkstemp(dir=ctx.workdir, prefix=f.stem, suffix=".tmp")
+        with os.fdopen(fd, "w") as fh:
+            fh.write(text)
+        Path(tmp).replace(f)
     return f
 
 

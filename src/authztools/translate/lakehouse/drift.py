@@ -4,15 +4,24 @@ Input is what `ListPermissions` returns (`PrincipalResourcePermissions`), listed
 tenant's resources as the reconciler lists them (004 plan R5). Each grant is one of:
 
 - **owned**: its condition carries the reconciler's ownership marker for this tenant,
-  `"lakehouse-abac:<tenant>" == "lakehouse-abac:<tenant>"`, and its principal is
-  eligible for a `native_grant` mapping (the plan's, or the account state's). Not drift.
+  `"lakehouse-abac:<tenant>" == "lakehouse-abac:<tenant>"`, its principal is
+  eligible for a `native_grant` mapping (the plan's, or the account state's), its
+  permissions are SELECT or DESCRIBE without grant option, and its condition is the
+  reconciler's for one of that principal's mappings (the driving tag with some of the
+  mapping's values, then its `require_session_tags`). Not drift.
+- **owned-exceeds** (fails open): marked and eligible, but with other permissions, a
+  grant option, or a condition no mapping of the principal produces.
 - **owned-unexpected** (fails open): marked for this tenant, but no mapping makes its
   principal eligible; the reconciler revokes it on its next run.
 - **other-tenant-marker** (fails open): marked by another tenant's reconciler, on this
   tenant's resources.
-- **declared**: unmarked, to a principal the account state lists (a persona, an
-  external mapping's principal or a platform principal). Not drift: I6 proves the
-  personas and mappings.
+- **declared**: unmarked, to a persona or a platform principal the account state
+  lists. Not drift: I6 proves the personas. A reader may hold only SELECT and DESCRIBE,
+  a metadata reader only DESCRIBE, neither with grant option; more is
+  **declared-exceeds** (fails open).
+- **undeclared-grant** (fails open): unmarked, to a principal the account state lists
+  only as eligible for an attribute mapping. Its grants come from a reconciler and are
+  marked; an unmarked one is outside every declaration.
 - **iam-allowed-principals** (fails open): the IAM-only default is back (hole 8a.1).
 - **foreign-grant** (fails open): anything else. Lake Formation adds it to every other
   grant, and I6 has not seen it. Add it to the account state (and prove it) or revoke it.
@@ -25,6 +34,7 @@ proof, authztools-ngl.10).
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
@@ -95,6 +105,69 @@ def eligible(plan: Mapping[str, Any], account: LakehouseAccount | None) -> set[s
     }
 
 
+READ_ONLY = {"reader": {"SELECT", "DESCRIBE"}, "metadata_reader": {"DESCRIBE"}}
+OWNED_PERMISSIONS = {"SELECT", "DESCRIBE"}
+
+
+def _native(plan: Mapping[str, Any], account: LakehouseAccount | None) -> list[dict[str, Any]]:
+    maps = [_o(m) for m in cast("list[object]", plan.get("mappings") or [])]
+    if account is not None:
+        maps += [_o(m) for m in _o(account.data.get("attribute_mappings")).values()]
+    return [m for m in maps if m.get("method", plan.get("method")) == "native_grant"]
+
+
+def _session(expr: str, tenant: str) -> list[tuple[str, tuple[str, ...]]] | None:
+    """The (tag key, values) parts of a condition of exactly the reconciler's form, or None."""
+    from authztools.translate.lakehouse.reconciler import TAGS, condition  # noqa: PLC0415 - import cycle
+
+    q = r'"(?:[^"\\]|\\.)*"'
+    part = re.compile(
+        re.escape(TAGS)
+        + rf"\.hasTag\(({q})\) && (\[(?:{q}(?:, )?)*\])\.contains\("
+        + re.escape(TAGS)
+        + r"\.getTag\(\1\)\)"
+    )
+    try:
+        session = [
+            (str(json.loads(m.group(1))), tuple(str(v) for v in json.loads(m.group(2))))
+            for m in part.finditer(expr)
+        ]
+    except json.JSONDecodeError:
+        return None
+    return session if session and condition(tenant, session) == expr else None
+
+
+def _mapping_condition(session: Sequence[tuple[str, tuple[str, ...]]], m: Mapping[str, Any]) -> bool:
+    """Could the reconciler write this session condition for mapping m?"""
+    (key, vals), rest = session[0], list(session[1:])
+    require = [(str(k), tuple(map(str, v))) for k, v in sorted(_o(m.get("require_session_tags")).items())]
+    return (
+        key == m.get("session_tag_key")
+        and bool(vals)
+        and set(vals) <= set(_o(m.get("values")))
+        and rest == require
+    )
+
+
+def _owned_problems(
+    expr: str,
+    tenant: str,
+    perms: Sequence[str],
+    grant_option: bool,
+    principal: str,
+    native: Sequence[Mapping[str, Any]],
+) -> str:
+    """Why a marked grant to an eligible principal is not one the reconciler writes ("" if it is)."""
+    why: list[str] = []
+    if not set(perms) <= OWNED_PERMISSIONS or grant_option:
+        why.append("the reconciler grants only SELECT and DESCRIBE, without grant option")
+    session = _session(expr, tenant)
+    mine = [m for m in native if principal in cast("list[object]", m.get("eligible_principals") or [])]
+    if session is None or not any(_mapping_condition(session, m) for m in mine):
+        why.append("the condition is not the reconciler's for any mapping of this principal")
+    return "; ".join(why)
+
+
 def drift(
     permissions: Sequence[Mapping[str, Any]], plan: Mapping[str, Any], account: LakehouseAccount | None
 ) -> DriftResult:
@@ -107,8 +180,10 @@ def drift(
         not_checked=[
             "missing reconciler grants (worked out from live table tags at run time; authztools-ngl.10)",
             "write grants of declared personas (writes are outside the lakehouse model)",
+            "the tables and columns of owned and declared grants (needs the live table tags)",
         ]
     )
+    native = _native(plan, account)
     if account is None:
         out.not_checked.append(
             "personas and external mappings (no account state: every unmarked grant is foreign)"
@@ -124,9 +199,14 @@ def drift(
         if expr:
             detail["condition"] = expr
         tenants = set(MARKER.findall(expr))
+        grant_option = bool(e.get("PermissionsWithGrantOption"))
         if tenant in tenants:
             if principal in ok:
-                out.owned += 1
+                why = _owned_problems(expr, tenant, perms, grant_option, principal, native)
+                if why:
+                    out.items.append(DriftItem("owned-exceeds", True, detail | {"why": why}))
+                else:
+                    out.owned += 1
             else:
                 out.items.append(
                     DriftItem(
@@ -142,8 +222,26 @@ def drift(
             )
         elif principal == IAM_ALLOWED:
             out.items.append(DriftItem("iam-allowed-principals", True, detail))
+        elif known.get(principal) == "attribute-mapping":
+            out.items.append(
+                DriftItem(
+                    "undeclared-grant",
+                    True,
+                    detail | {"why": "unmarked, to a principal declared only as eligible for a mapping"},
+                )
+            )
         elif principal in known:
-            out.declared += 1
+            bound = READ_ONLY.get(known[principal])
+            if bound is not None and (not set(perms) <= bound or grant_option):
+                out.items.append(
+                    DriftItem(
+                        "declared-exceeds",
+                        True,
+                        detail | {"persona": known[principal], "allowed": sorted(bound)},
+                    )
+                )
+            else:
+                out.declared += 1
             seen.add(principal)
         else:
             out.items.append(DriftItem("foreign-grant", True, detail))

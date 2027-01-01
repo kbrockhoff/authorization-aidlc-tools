@@ -28,6 +28,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import shutil
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, cast
@@ -35,7 +36,7 @@ from typing import Any, cast
 import yaml
 
 from authztools.ir.policy import read_policies
-from authztools.lint.cedar import LintConfig, session_tags
+from authztools.lint.cedar import LintConfig, SessionTags, session_tags
 from authztools.lint.cedar import lint as lint_cedar
 from authztools.report import attest, render
 from authztools.report.attest import Signing
@@ -124,6 +125,8 @@ class ReportConfig:
     compliance: Path | None = None
     temporal: TemporalSpec | None = None
     lint: LintConfig = field(default_factory=LintConfig)
+    # session-tag declarations of the other Lake Formation / lakehouse targets (lint runs once per target)
+    lint_sessions: tuple[SessionTags, ...] = ()
     signing: Signing = field(default_factory=Signing)
     extra: dict[str, Any] = field(default_factory=dict[str, Any])
 
@@ -186,6 +189,7 @@ def load_config(path: Path) -> ReportConfig:
         acknowledged=frozenset(str(x) for x in cast("list[object]", d.get("acknowledged", []))),
         compliance=(base / str(d["compliance"])) if d.get("compliance") else None,
         lint=_lint_config(path, cast("dict[str, Any]", d.get("lint") or {}), targets),
+        lint_sessions=_sessions(targets)[1:],
         signing=_signing(base, cast("dict[str, Any]", d.get("signing") or {})),
         temporal=_temporal_spec(base, cast("dict[str, Any] | None", d.get("temporal"))),
     )
@@ -226,15 +230,20 @@ def _lint_config(path: Path, d: dict[str, Any], targets: list[TargetSpec]) -> Li
             if t.kind == "agentcore":
                 group = cast("dict[str, Any]", yaml.safe_load(t.config.read_text()) or {}).get("tool_group")
                 break
-    session = next(
-        (
-            session_tags(t.config.read_text())
-            for t in targets
-            if t.kind in ("lakeformation", "lakehouse-abac")
-        ),
-        None,
-    )  # L8: session-tag provenance, from the (first) Lake Formation or lakehouse target
+    sessions = _sessions(targets)  # L8-L10: the first session-tag target here, the others in lint_sessions
+    session = sessions[0] if sessions else None
     return LintConfig(ranks=ranks, tool_group=None if group is None else str(group), session=session)
+
+
+def _sessions(targets: Sequence[TargetSpec]) -> tuple[SessionTags, ...]:
+    """The session-tag declarations of every Lake Formation and lakehouse target that has one."""
+    out: list[SessionTags] = []
+    for t in targets:
+        if t.kind in ("lakeformation", "lakehouse-abac"):
+            s = session_tags(t.config.read_text())
+            if s is not None and s not in out:
+                out.append(s)
+    return tuple(out)
 
 
 def _now() -> str:
@@ -282,10 +291,10 @@ def generate(
         _hygiene(tc, b, cfg)
     schema_json = tc.cedar.translate_schema(cfg.schema)
     rules = read_policies(tc.cedar.translate_policy(cfg.policies))
-    ac, gp, lf, kt, lh = _targets(tc, b, cfg, out, rules, schema_json)
+    plans = _targets(tc, b, cfg, out, rules, schema_json)
     if cfg.effective_access:
         b.effective = effective_access(
-            tc, schema_json, cfg.policies, cfg.entities, _enforced_on(cfg, ac, gp, lf, kt, lh), b.base
+            tc, schema_json, cfg.policies, cfg.entities, _enforced_on(plans), b.base
         )
     else:
         b.effective = {"basis": "not computed (effective_access: false)", "principals": []}
@@ -331,9 +340,29 @@ def _base_assumptions(b: ReportBuilder) -> None:
 def _lint(tc: Toolchain, b: ReportBuilder, cfg: ReportConfig) -> None:
     roles = {cfg.policies: "source-policy", cfg.schema: "source-schema", cfg.entities: "entity-snapshot"}
     failed: set[str] = set()
-    lakehouse = cfg.lint.session is not None and cfg.lint.session.lakehouse is not None
-    for loc in lint_cedar(tc, cfg.schema, cfg.policies, cfg.entities, cfg.lint):
+    seen: set[tuple[object, ...]] = set()
+    for lc in (cfg.lint, *(replace(cfg.lint, session=s) for s in cfg.lint_sessions)):
+        _lint_run(tc, b, cfg, lc, roles, failed, seen)
+    _lint_assumptions(b, cfg, failed)
+
+
+def _lint_run(
+    tc: Toolchain,
+    b: ReportBuilder,
+    cfg: ReportConfig,
+    lc: LintConfig,
+    roles: dict[Path, str],
+    failed: set[str],
+    seen: set[tuple[object, ...]],
+) -> None:
+    """One lint pass (one session-tag target); a finding several passes report is added once."""
+    lakehouse = lc.session is not None and lc.session.lakehouse is not None
+    for loc in lint_cedar(tc, cfg.schema, cfg.policies, cfg.entities, lc):
         f = loc.finding
+        key = (f.code, f.subject, f.message, loc.path, loc.line)
+        if key in seen:
+            continue
+        seen.add(key)
         if f.code == "L8" and lakehouse and f.subject in cfg.acknowledged:
             # the lakehouse target folds a rule over an undeclared attribute closed (untranslatable,
             # acknowledged): no grant depends on the attribute, so a user-set tag cannot widen access
@@ -348,6 +377,9 @@ def _lint(tc: Toolchain, b: ReportBuilder, cfg: ReportConfig) -> None:
             where["end_line"] = loc.end_line
         subject = f"{f.subject}: " if f.subject else ""
         b.add_finding(f.code, f.severity, subject + f.message, location=where, hole_class=f.hole_class)
+
+
+def _lint_assumptions(b: ReportBuilder, cfg: ReportConfig, failed: set[str]) -> None:
     if cfg.lint.ranks:
         attrs = ", ".join(f"{a} {lo}..{hi}" for a, (lo, hi) in sorted(cfg.lint.ranks.items()))
         b.add_assumption(
@@ -554,6 +586,17 @@ def _hygiene(tc: Toolchain, b: ReportBuilder, cfg: ReportConfig) -> None:
             )
 
 
+@dataclass
+class _Plans:
+    """Each target's translation, by target id (several targets of one kind are allowed)."""
+
+    ac: list[tuple[str, AgentCoreTranslation]] = field(default_factory=list[tuple[str, AgentCoreTranslation]])
+    gp: list[tuple[str, GooglePlan]] = field(default_factory=list[tuple[str, GooglePlan]])
+    lf: list[tuple[str, LakeFormationPlan]] = field(default_factory=list[tuple[str, LakeFormationPlan]])
+    kt: list[tuple[str, KetoTranslation]] = field(default_factory=list[tuple[str, KetoTranslation]])
+    lh: list[tuple[str, LakehousePlan]] = field(default_factory=list[tuple[str, LakehousePlan]])
+
+
 def _targets(
     tc: Toolchain,
     b: ReportBuilder,
@@ -561,19 +604,9 @@ def _targets(
     out: Path,
     rules: list[Any],
     schema_json: dict[str, Any],
-) -> tuple[
-    AgentCoreTranslation | None,
-    GooglePlan | None,
-    LakeFormationPlan | None,
-    KetoTranslation | None,
-    LakehousePlan | None,
-]:
+) -> _Plans:
     agent_rules: set[str] = set()
-    ac: AgentCoreTranslation | None = None
-    gp: GooglePlan | None = None
-    lf: LakeFormationPlan | None = None
-    kt: KetoTranslation | None = None
-    lh: LakehousePlan | None = None
+    plans = _Plans()
     for t in cfg.targets:
         b.add_input(t.config, "platform-model", target=t.id)
         if t.kind == "lakeformation":
@@ -585,6 +618,7 @@ def _targets(
                 tc, cfg.schema, cfg.policies, cfg.entities, t.config.read_text(), account=acct
             )
             _lakeformation(b, t, lf, cfg, out, rules)
+            plans.lf.append((t.id, lf))
         elif t.kind == "lakehouse-abac":
             try:
                 account = load_lh_account(t.account_state.read_text()) if t.account_state else None
@@ -594,61 +628,57 @@ def _targets(
             except LakehouseError as e:
                 raise ReportError(f"target {t.id}: lakehouse translation refused: {e}") from e
             _lakehouse(b, t, lh, cfg, out, rules)
+            plans.lh.append((t.id, lh))
         elif t.kind == "agentcore":
             ac = translate_agentcore(tc, cfg.schema, cfg.policies, t.config.read_text())
             _agentcore(b, t, ac, cfg, out, rules, schema_json)
             agent_rules |= set(ac.agent_tools)
+            plans.ac.append((t.id, ac))
         elif t.kind == "keto":
             try:
                 kt = translate_keto(tc, cfg.schema, cfg.policies, cfg.entities)
             except KetoTranslationError as e:
                 raise ReportError(f"target {t.id}: Keto translation refused: {e}") from e
             _keto(b, t, kt, cfg, out, rules)
+            plans.kt.append((t.id, kt))
         else:
             gp = translate_google(tc, cfg.schema, cfg.policies, cfg.entities, t.config.read_text())
             _google(b, t, gp, cfg, out, rules)
             agent_rules |= {e["rule"] for e in gp.report}
+            plans.gp.append((t.id, gp))
     b.add_source_rules(rules, cfg.policies, agent_rules)
-    return ac, gp, lf, kt, lh
+    return plans
 
 
-def _enforced_on(
-    cfg: ReportConfig,
-    ac: AgentCoreTranslation | None,
-    gp: GooglePlan | None,
-    lf: LakeFormationPlan | None,
-    kt: KetoTranslation | None = None,
-    lh: LakehousePlan | None = None,
-) -> Any:
-    """Which targets would allow a principal's granted actions."""
-    keto = KetoEvaluator(kt) if kt is not None else None
+def _enforced_on(plans: _Plans) -> Any:
+    """Which targets would allow a principal's granted actions (each target by its own plan)."""
+    ketos = [(tid, kt, KetoEvaluator(kt)) for tid, kt in plans.kt]
 
     def on(principal: str, resource: str, rtype: str, actions: list[str]) -> list[str]:
         out: list[str] = []
-        if keto is not None and kt is not None:
-            ptype, pid = principal.split("::", 1)
-            rid = str(json.loads(resource.split("::", 1)[1]))
+        ptype, praw = principal.split("::", 1)
+        if ketos or plans.lf or plans.lh:  # catalog and relation targets: uids with JSON ids
+            pid, rid = (json.loads(u.split("::", 1)[1]) for u in (principal, resource))
+        else:
+            pid = rid = None
+        for tid, kt, keto in ketos:
             if ptype == kt.encoding.principal_type and any(
-                keto.allows(str(json.loads(pid)), a, rtype, rid) for a in actions
+                keto.allows(str(pid), a, rtype, str(rid)) for a in actions
             ):
-                out.append(next(t.id for t in cfg.targets if t.kind == "keto"))
-        if lf is not None:
-            pid, rid = (json.loads(u.split("::", 1)[1]) for u in (principal, resource))
-            if any((pid, a, rtype, rid) in lf.allowed for a in actions):
-                out.append(next(t.id for t in cfg.targets if t.kind == "lakeformation"))
-        if lh is not None:
-            pid, rid = (json.loads(u.split("::", 1)[1]) for u in (principal, resource))
-            if any((pid, a, rtype, rid) in lh.allowed for a in actions):
-                out.append(next(t.id for t in cfg.targets if t.kind == "lakehouse-abac"))
-        if ac is not None and any(a in r.tools for r in ac.rules if r.effect == "permit" for a in actions):
-            out.append(next(t.id for t in cfg.targets if t.kind == "agentcore"))
-        if gp is not None:
-            pid = principal.split("::", 1)[1].strip('"')
+                out.append(tid)
+        for tid, plan in [*plans.lf, *plans.lh]:
+            if any((pid, a, rtype, rid) in plan.allowed for a in actions):
+                out.append(tid)
+        for tid, ac in plans.ac:
+            if any(a in r.tools for r in ac.rules if r.effect == "permit" for a in actions):
+                out.append(tid)
+        for tid, gp in plans.gp:
+            gid = praw.strip('"')
             classes = gp.config.classes if gp.config.mode == "role-class" else ()
             route = {m: k.identity for k in classes for m in k.members}
-            ident = route.get(pid, gp.config.default_identity)
+            ident = route.get(gid, gp.config.default_identity)
             if any(uap_allows(gp, ident, a.removeprefix(gp.config.tool_prefix), set()) for a in actions):
-                out.append(next(t.id for t in cfg.targets if t.kind == "google"))
+                out.append(tid)
         return out
 
     return on
@@ -1174,6 +1204,18 @@ def _tenant_property(b: ReportBuilder, t: TargetSpec, lh: LakehousePlan, plan_di
     )
 
 
+def _desired(b: ReportBuilder, t: TargetSpec, lh: LakehousePlan, plan_dir: Path, desired: Path) -> None:
+    """desired.json checked against the proved mappings, and attested (ngl.10)."""
+    acct = lh.account.data if lh.account is not None else None
+    problems = check_desired(json.loads(desired.read_text()), lh.to_json(), acct)
+    # an attested subject inside the bundle: the reconciler package carries it
+    copy = plan_dir / "desired.json"
+    copy.write_bytes(desired.read_bytes())
+    b.add_input(copy, "target-plan", target=t.id, derived_from=[plan_dir / "lakehouse-plan.json"])
+    for pr in problems:
+        b.add_finding("lakehouse/desired-mismatch", "error", pr, target=t.id)
+
+
 def _reconciler_property(
     b: ReportBuilder, t: TargetSpec, lh: LakehousePlan, plan_dir: Path, rp: ReconcilerProof
 ) -> None:
@@ -1181,16 +1223,6 @@ def _reconciler_property(
     allows no more than the lakehouse model (ngl.10); desired.json checked and attested."""
     pid = f"RECON.{t.id}"
     b.add_proof_artifact(f"pa-{t.id}-reconciler", "replay-trace", plan_dir / LH_RECONCILER, pid)
-    problems: list[str] = []
-    if t.desired is not None:
-        acct = lh.account.data if lh.account is not None else None
-        problems = check_desired(json.loads(t.desired.read_text()), lh.to_json(), acct)
-        # an attested subject inside the bundle: the reconciler package carries it
-        copy = plan_dir / "desired.json"
-        copy.write_bytes(t.desired.read_bytes())
-        b.add_input(copy, "target-plan", target=t.id, derived_from=[plan_dir / "lakehouse-plan.json"])
-        for pr in problems:
-            b.add_finding("lakehouse/desired-mismatch", "error", pr, target=t.id)
     result = RESULT[rp.status]
     cxs = [
         {
@@ -1238,8 +1270,7 @@ def _reconciler_property(
         statement="For every table the reconciler could see (every label combination), every eligible "
         "role and session-tag value: the reconciler's named grants allow => the lakehouse model allows. "
         f"{len(rp.narrower)} requests the model allows get no reconciler grant (fail closed)."
-        + (f" Failing: {'; '.join(rp.mismatches[:5])}" if rp.mismatches else "")
-        + (f" desired.json: {'; '.join(problems)}" if problems else ""),
+        + (f" Failing: {'; '.join(rp.mismatches[:5])}" if rp.mismatches else ""),
     )
     b.add_assumption(
         f"T-LH-RECON.{t.id}", "platform-model",
@@ -1314,6 +1345,8 @@ def _lakehouse(
         _tenant_property(b, t, lh, plan_dir)
     if lh.reconciler is not None:
         _reconciler_property(b, t, lh, plan_dir, lh.reconciler)
+    if t.desired is not None:  # with or without native mappings: a stale file is still caught
+        _desired(b, t, lh, plan_dir, t.desired)
     tb = {x["text"]: x for x in lh.trust_base()}
     texts = list(tb)
     b.add_assumption(

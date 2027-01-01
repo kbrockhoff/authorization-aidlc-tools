@@ -85,6 +85,7 @@ def test_check_desired() -> None:
         "tenant": "sales",
         "method": "native_grant",
         "mappings": [{"name": "m", "source_rules": ["R"], **MAPPING}],
+        "I6": {"status": "proved"},
     }
     good = desired_from_plan(plan)
     assert good == {"tenant": "sales", "mappings": {"m": MAPPING}} and check_desired(good, plan, None) == []
@@ -99,6 +100,14 @@ def test_check_desired() -> None:
     assert any("lacks the proved mapping m" in p for p in check_desired({"tenant": "sales"}, plan, None))
     acct = {"attribute_mappings": {"extra": MAPPING}}  # proved through the account state
     assert check_desired({"tenant": "sales", "mappings": {"m": MAPPING, "extra": MAPPING}}, plan, acct) == []
+    # the plan's proofs must have passed (PR #18 review): equal mappings are not enough
+    for unproved, why in (
+        ({"I6": None}, "I6 is not run"),
+        ({"I6": {"status": "refuted"}}, "I6 is refuted"),
+        ({"tenant_isolation": {"status": "refuted"}}, "tenant isolation is refuted"),
+        ({"reconciler": {"status": "refuted"}}, "the reconciler proof is refuted"),
+    ):
+        assert check_desired(good, {**plan, **unproved}, None) == [f"the plan is not proved: {why}"]
 
 
 # --------------------------------------------------------------------------- proof

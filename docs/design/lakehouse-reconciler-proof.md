@@ -74,9 +74,12 @@ does not write that file, but checks it:
   proved `native_grant` mappings (the plan's and the account state's), in
   tfvars shape.
 - `authztools lakehouse check-desired --plan lakehouse/ --desired
-  desired.json` fails (exit 1) on another tenant, an unproved mapping, a
-  missing one, or a changed one. Other keys (databases, catalog ids, tag
-  keys) are not checked.
+  desired.json [--account-state …]` fails (exit 1) on a plan whose proofs
+  did not all pass (I6, tenant isolation, the reconciler proof), another
+  tenant, an unproved mapping, a missing one, or a changed one. Give it
+  the same account state as `desired` when the tenant has `native_grant`
+  mappings outside the plan; without it they count as unproved. Other
+  keys (databases, catalog ids, tag keys) are not checked.
 - With `desired: <path>` on a `lakehouse-abac` report target, the report
   runs the same check (a mismatch is an error finding, so the verdict
   fails) and lists the file, copied into the bundle, as an attested

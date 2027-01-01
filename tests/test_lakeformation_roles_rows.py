@@ -93,3 +93,42 @@ def test_report(toolchain: Toolchain, tmp_path: Path) -> None:
     props = {p["id"]: p["result"] for p in r["properties"]}
     assert props["I_US_ROWS"] == "holds" and props["I6.aws-lf"] == "holds"
     assert r["verdict"]["status"] == "pass", r["verdict"]
+
+
+@pytest.mark.toolchain
+def test_role_attributes_are_pinned_and_common_types_sampled(toolchain: Toolchain, tmp_path: Path) -> None:
+    """PR #18 review: a rule on a named role's attribute is proved with the snapshot value
+    (the bindings pin it), and a user attribute of a named common type does not stop sampling."""
+    schema = (F / "schema.cedarschema").read_text()
+    schema = schema.replace(
+        "entity Role;", "type Profile = { team: String };\nentity Role = { enabled: Bool };"
+    )
+    schema = schema.replace("{ regions: Set<Region> }", "{ regions: Set<Region>, profile: Profile }")
+    (tmp_path / "schema.cedarschema").write_text(schema)
+    pol = (
+        (F / "policies.cedar")
+        .read_text()
+        .replace(
+            'permit (principal in Role::"global_analyst", action == Action::"read", resource);',
+            'permit (principal in Role::"global_analyst", action == Action::"read", resource)\n'
+            'when { Role::"global_analyst".enabled };',
+        )
+    )
+    (tmp_path / "policies.cedar").write_text(pol)
+    ents = json.loads((F / "entities.json").read_text())
+    for e in ents:
+        if e["uid"]["type"] == "Role":
+            e["attrs"] = {"enabled": True}
+        elif e["uid"]["type"] == "User":
+            e["attrs"]["profile"] = {"team": "a"}
+    (tmp_path / "entities.json").write_text(json.dumps(ents))
+    p = translate(
+        toolchain,
+        tmp_path / "schema.cedarschema",
+        tmp_path / "policies.cedar",
+        tmp_path / "entities.json",
+        CONFIG,
+    )
+    assert 'Role::"global_analyst".enabled == true' in p.bindings
+    assert p.i6 is ProofStatus.PROVED, p.i6_failing
+    assert any(g.principal == "global_analyst" for g in p.grants)

@@ -544,3 +544,13 @@ def test_condition_only_tags(toolchain: Toolchain) -> None:
     assert {st.drives for st in c.session.values()} == {"domain", "sensitivity", None}
     with pytest.raises(LakehouseError, match="or omitted for a condition-only tag"):
         load_config(text.replace("    key: Employment ", "    drives: zone\n    key: Employment "), schema)
+
+
+def test_folding_compares_sets_as_sets() -> None:
+    """PR #18 review: Cedar set equality ignores order and duplicates; booleans are not integers."""
+    from authztools.translate.lakehouse.translator import _same  # pyright: ignore[reportPrivateUsage]  # noqa: PLC0415
+
+    s, m = {"__entity": {"type": "D", "id": "sales"}}, {"__entity": {"type": "D", "id": "marketing"}}
+    assert _same([m, s], [s, m]) and _same([m, s, s], [s, m])
+    assert not _same([s], [s, m])
+    assert not _same(True, 1) and not _same([True], [1])

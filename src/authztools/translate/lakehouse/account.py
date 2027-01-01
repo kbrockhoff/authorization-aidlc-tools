@@ -74,12 +74,15 @@ class LakehouseAccount:
     principals: Mapping[str, str] = field(default_factory=dict[str, str])  # arn -> persona or mapping kind
 
     def grants(self, lh: LakehouseConfig) -> list[ExternalGrant]:
-        """Every persona and external mapping as grants, over-approximated where needed."""
-        zones = list(lh.zones) if lh.zones is not None else None
+        """Every persona and external mapping as grants, over-approximated where needed.
+
+        An omitted `zones` is every zone of the tenant, not the generated mappings' zones:
+        the account state does not say which zones the tenant has, and a wider external
+        grant only makes I6 harder to prove (sound)."""
         out: list[ExternalGrant] = []
 
         def iso(z: object) -> list[tuple[str, tuple[str, ...]]]:
-            zz = _strs(z, "zones") if z is not None else zones
+            zz = _strs(z, "zones") if z is not None else None
             res: list[tuple[str, tuple[str, ...]]] = [("tenant", (lh.tenant,))]
             if zz is not None:
                 res.append(("zone", tuple(zz)))

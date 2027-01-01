@@ -447,9 +447,13 @@ as `tenants/<tenant>.abac.auto.tfvars.json`
   reconciler's grant algorithm against the model (`RECON.<target>`,
   [design](../design/lakehouse-reconciler-proof.md)).
 - The nightly drift check runs `authztools lakehouse drift` on
-  `ListPermissions` output for the tenant's resources: the reconciler's
-  marked grants are owned, the account state's principals are declared,
-  and anything else fails open.
+  `ListPermissions` output for the tenant's resources. A marked grant is
+  owned only if its permissions (SELECT, DESCRIBE, no grant option) and
+  its condition are what the reconciler writes for one of the principal's
+  mappings. An unmarked grant is declared only for a persona or platform
+  principal of the account state, within the persona's permissions.
+  Anything else fails open. The tables a grant covers are not compared
+  (that needs the live table tags).
 
 #### 5.5.1 The lakehouse deployment pipeline (consumer side)
 
@@ -481,12 +485,40 @@ Hand the tfvars file over through a signed bundle, never by hand:
 
    `--deployed` finds the subject by path suffix and fails (exit 1) on a
    file that was edited, is stale, or comes from another run. Verify
-   every tenant's file the plan reads.
+   every tenant's file the plan reads (one `--deployed` per file).
+
+   Terraform does not load `tenants/*.abac.auto.tfvars.json` by itself: it
+   auto-loads `*.auto.tfvars.json` only from the root directory, and does
+   not merge one variable across files. The root module loads them, as the
+   module's README ("Generated Mappings") shows, so `terraform plan` reads
+   exactly the files verified above:
+
+   ```hcl
+   locals {
+     abac_files = fileset("${path.root}/tenants", "*.abac.auto.tfvars.json")
+     abac_attribute_mappings = merge([
+       for f in local.abac_files : jsondecode(file("${path.root}/tenants/${f}")).abac_attribute_mappings
+     ]...)
+   }
+
+   module "lakehouse" {
+     # ...
+     abac_attribute_mappings = local.abac_attribute_mappings
+   }
+   ```
+
+   A standalone tenant pipeline passes its one file to `modules/tenant`
+   with `terraform plan -var-file=tenants/<tenant>.abac.auto.tfvars.json`.
+   Do not pass one `-var-file` per tenant to the root module: a later file
+   replaces the earlier `abac_attribute_mappings` instead of merging.
 4. Under `native_grant`, once the module has rendered the reconciler's
    `desired.json`, check it too:
    `authztools lakehouse check-desired --plan authz-bundle/plans/<target>
-   --desired <rendered desired.json>` (exit 1 on an unproved, missing or
-   changed mapping).
+   --desired <rendered desired.json> [--account-state <account state>]`
+   (exit 1 on an unproved plan, or an unproved, missing or changed
+   mapping). Pass the account state the plan was proved with whenever the
+   tenant has `native_grant` mappings outside the plan (hand-written
+   `attribute_mappings`): without it they count as unproved.
 
 A key-signed bundle works the same with `--key cosign.pub` instead of the
 certificate checks.

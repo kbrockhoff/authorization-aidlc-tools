@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 from collections.abc import Sequence
 from pathlib import Path
@@ -440,3 +441,16 @@ def test_signed_lakehouse_bundle_attests_the_tfvars(
     monkeypatch.chdir(repo)
     deployed = [(Path("tenants/sales.abac.auto.tfvars.json"), None)]
     assert verify(cosign_toolchain, out, Signing(key=str(keys[1])), deployed=deployed) == []
+
+
+def test_deployed_suffix_keeps_leading_dots(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """PR #18 review: only `./` segments are dropped, so a dot-named tenant file is found."""
+    from authztools.report.attest import check_deployed  # noqa: PLC0415
+
+    f = tmp_path / ".sales.abac.auto.tfvars.json"
+    f.write_text("{}\n")
+    digest = hashlib.sha256(f.read_bytes()).hexdigest()
+    subject = [{"name": "plans/lh/tenants/.sales.abac.auto.tfvars.json", "digest": {"sha256": digest}}]
+    monkeypatch.chdir(tmp_path)
+    assert check_deployed(subject, [(Path("./.sales.abac.auto.tfvars.json"), None)]) == []
+    assert check_deployed(subject, [(Path(".sales.abac.auto.tfvars.json"), None)]) == []
