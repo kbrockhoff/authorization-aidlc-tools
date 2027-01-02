@@ -131,15 +131,15 @@ def test_effective_access_lists_the_keto_target(toolchain: Toolchain, tmp_path: 
 @pytest.mark.toolchain
 def test_enforced_on_follows_the_tuples(toolchain: Toolchain) -> None:
     """Without tuples Keto allows nothing that needs a relationship: no row may claim it."""
-    from authztools.report.run import _enforced_on  # pyright: ignore[reportPrivateUsage]  # noqa: PLC0415
+    from authztools.report.run import _enforced_on, _Plans  # pyright: ignore[reportPrivateUsage]  # noqa: PLC0415
     from authztools.translate.keto import translate  # noqa: PLC0415
 
     cfg = load_config(F / "authztools.yaml")
     kt = translate(toolchain, cfg.schema, cfg.policies, cfg.entities, prove=False)
-    on = _enforced_on(cfg, None, None, None, kt)
+    on = _enforced_on(_Plans(kt=[("app-keto", kt)]))
     assert on('User::"dave"', 'Document::"budget"', "Document", ["edit"]) == ["app-keto"]  # owner
     kt.tuples = []
-    on = _enforced_on(cfg, None, None, None, kt)
+    on = _enforced_on(_Plans(kt=[("app-keto", kt)]))
     assert on('User::"dave"', 'Document::"budget"', "Document", ["edit"]) == []
     assert on('Group::"sales"', 'Document::"budget"', "Document", ["view"]) == []  # not a principal type
 

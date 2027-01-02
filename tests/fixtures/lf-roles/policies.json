@@ -1,0 +1,536 @@
+{
+    "templates": {},
+    "staticPolicies": {
+        "PUB.table": {
+            "effect": "permit",
+            "principal": {
+                "op": "is",
+                "entity_type": "User"
+            },
+            "action": {
+                "op": "in",
+                "entities": [
+                    {
+                        "type": "Action",
+                        "id": "read"
+                    },
+                    {
+                        "type": "Action",
+                        "id": "describe"
+                    }
+                ]
+            },
+            "resource": {
+                "op": "is",
+                "entity_type": "Table"
+            },
+            "conditions": [
+                {
+                    "kind": "when",
+                    "body": {
+                        "==": {
+                            "left": {
+                                ".": {
+                                    "left": {
+                                        "Var": "resource"
+                                    },
+                                    "attr": "classification"
+                                }
+                            },
+                            "right": {
+                                "Value": 0
+                            }
+                        }
+                    }
+                }
+            ],
+            "annotations": {
+                "id": "PUB.table"
+            }
+        },
+        "PUB.column": {
+            "effect": "permit",
+            "principal": {
+                "op": "is",
+                "entity_type": "User"
+            },
+            "action": {
+                "op": "in",
+                "entities": [
+                    {
+                        "type": "Action",
+                        "id": "read"
+                    },
+                    {
+                        "type": "Action",
+                        "id": "describe"
+                    }
+                ]
+            },
+            "resource": {
+                "op": "is",
+                "entity_type": "Column"
+            },
+            "conditions": [
+                {
+                    "kind": "when",
+                    "body": {
+                        "==": {
+                            "left": {
+                                ".": {
+                                    "left": {
+                                        ".": {
+                                            "left": {
+                                                "Var": "resource"
+                                            },
+                                            "attr": "table"
+                                        }
+                                    },
+                                    "attr": "classification"
+                                }
+                            },
+                            "right": {
+                                "Value": 0
+                            }
+                        }
+                    }
+                }
+            ],
+            "annotations": {
+                "id": "PUB.column"
+            }
+        },
+        "FIN.table": {
+            "effect": "permit",
+            "principal": {
+                "op": "in",
+                "entity": {
+                    "type": "Role",
+                    "id": "finance_analyst"
+                }
+            },
+            "action": {
+                "op": "in",
+                "entities": [
+                    {
+                        "type": "Action",
+                        "id": "read"
+                    },
+                    {
+                        "type": "Action",
+                        "id": "describe"
+                    }
+                ]
+            },
+            "resource": {
+                "op": "is",
+                "entity_type": "Table"
+            },
+            "conditions": [
+                {
+                    "kind": "when",
+                    "body": {
+                        "&&": {
+                            "left": {
+                                "==": {
+                                    "left": {
+                                        ".": {
+                                            "left": {
+                                                ".": {
+                                                    "left": {
+                                                        "Var": "resource"
+                                                    },
+                                                    "attr": "database"
+                                                }
+                                            },
+                                            "attr": "domain"
+                                        }
+                                    },
+                                    "right": {
+                                        "Value": {
+                                            "__entity": {
+                                                "type": "Domain",
+                                                "id": "finance"
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            "right": {
+                                "<=": {
+                                    "left": {
+                                        ".": {
+                                            "left": {
+                                                "Var": "resource"
+                                            },
+                                            "attr": "classification"
+                                        }
+                                    },
+                                    "right": {
+                                        "Value": 1
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            ],
+            "annotations": {
+                "id": "FIN.table"
+            }
+        },
+        "FIN.column": {
+            "effect": "permit",
+            "principal": {
+                "op": "in",
+                "entity": {
+                    "type": "Role",
+                    "id": "finance_analyst"
+                }
+            },
+            "action": {
+                "op": "in",
+                "entities": [
+                    {
+                        "type": "Action",
+                        "id": "read"
+                    },
+                    {
+                        "type": "Action",
+                        "id": "describe"
+                    }
+                ]
+            },
+            "resource": {
+                "op": "is",
+                "entity_type": "Column"
+            },
+            "conditions": [
+                {
+                    "kind": "when",
+                    "body": {
+                        "&&": {
+                            "left": {
+                                "==": {
+                                    "left": {
+                                        ".": {
+                                            "left": {
+                                                ".": {
+                                                    "left": {
+                                                        ".": {
+                                                            "left": {
+                                                                "Var": "resource"
+                                                            },
+                                                            "attr": "table"
+                                                        }
+                                                    },
+                                                    "attr": "database"
+                                                }
+                                            },
+                                            "attr": "domain"
+                                        }
+                                    },
+                                    "right": {
+                                        "Value": {
+                                            "__entity": {
+                                                "type": "Domain",
+                                                "id": "finance"
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            "right": {
+                                "<=": {
+                                    "left": {
+                                        ".": {
+                                            "left": {
+                                                ".": {
+                                                    "left": {
+                                                        "Var": "resource"
+                                                    },
+                                                    "attr": "table"
+                                                }
+                                            },
+                                            "attr": "classification"
+                                        }
+                                    },
+                                    "right": {
+                                        "Value": 1
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            ],
+            "annotations": {
+                "id": "FIN.column"
+            }
+        },
+        "SALES.table": {
+            "effect": "permit",
+            "principal": {
+                "op": "in",
+                "entity": {
+                    "type": "Role",
+                    "id": "sales_analyst"
+                }
+            },
+            "action": {
+                "op": "==",
+                "entity": {
+                    "type": "Action",
+                    "id": "read"
+                }
+            },
+            "resource": {
+                "op": "is",
+                "entity_type": "Table"
+            },
+            "conditions": [
+                {
+                    "kind": "when",
+                    "body": {
+                        "&&": {
+                            "left": {
+                                "&&": {
+                                    "left": {
+                                        "==": {
+                                            "left": {
+                                                ".": {
+                                                    "left": {
+                                                        ".": {
+                                                            "left": {
+                                                                "Var": "resource"
+                                                            },
+                                                            "attr": "database"
+                                                        }
+                                                    },
+                                                    "attr": "domain"
+                                                }
+                                            },
+                                            "right": {
+                                                "Value": {
+                                                    "__entity": {
+                                                        "type": "Domain",
+                                                        "id": "sales"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    },
+                                    "right": {
+                                        "==": {
+                                            "left": {
+                                                ".": {
+                                                    "left": {
+                                                        "Var": "principal"
+                                                    },
+                                                    "attr": "department"
+                                                }
+                                            },
+                                            "right": {
+                                                "Value": {
+                                                    "__entity": {
+                                                        "type": "Department",
+                                                        "id": "sales"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            "right": {
+                                "<=": {
+                                    "left": {
+                                        ".": {
+                                            "left": {
+                                                "Var": "resource"
+                                            },
+                                            "attr": "classification"
+                                        }
+                                    },
+                                    "right": {
+                                        ".": {
+                                            "left": {
+                                                "Var": "principal"
+                                            },
+                                            "attr": "clearance"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            ],
+            "annotations": {
+                "id": "SALES.table"
+            }
+        },
+        "SALES.column": {
+            "effect": "permit",
+            "principal": {
+                "op": "in",
+                "entity": {
+                    "type": "Role",
+                    "id": "sales_analyst"
+                }
+            },
+            "action": {
+                "op": "==",
+                "entity": {
+                    "type": "Action",
+                    "id": "read"
+                }
+            },
+            "resource": {
+                "op": "is",
+                "entity_type": "Column"
+            },
+            "conditions": [
+                {
+                    "kind": "when",
+                    "body": {
+                        "&&": {
+                            "left": {
+                                "&&": {
+                                    "left": {
+                                        "==": {
+                                            "left": {
+                                                ".": {
+                                                    "left": {
+                                                        ".": {
+                                                            "left": {
+                                                                ".": {
+                                                                    "left": {
+                                                                        "Var": "resource"
+                                                                    },
+                                                                    "attr": "table"
+                                                                }
+                                                            },
+                                                            "attr": "database"
+                                                        }
+                                                    },
+                                                    "attr": "domain"
+                                                }
+                                            },
+                                            "right": {
+                                                "Value": {
+                                                    "__entity": {
+                                                        "type": "Domain",
+                                                        "id": "sales"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    },
+                                    "right": {
+                                        "==": {
+                                            "left": {
+                                                ".": {
+                                                    "left": {
+                                                        "Var": "principal"
+                                                    },
+                                                    "attr": "department"
+                                                }
+                                            },
+                                            "right": {
+                                                "Value": {
+                                                    "__entity": {
+                                                        "type": "Department",
+                                                        "id": "sales"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            "right": {
+                                "<=": {
+                                    "left": {
+                                        ".": {
+                                            "left": {
+                                                ".": {
+                                                    "left": {
+                                                        "Var": "resource"
+                                                    },
+                                                    "attr": "table"
+                                                }
+                                            },
+                                            "attr": "classification"
+                                        }
+                                    },
+                                    "right": {
+                                        ".": {
+                                            "left": {
+                                                "Var": "principal"
+                                            },
+                                            "attr": "clearance"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            ],
+            "annotations": {
+                "id": "SALES.column"
+            }
+        },
+        "PII": {
+            "effect": "forbid",
+            "principal": {
+                "op": "All"
+            },
+            "action": {
+                "op": "==",
+                "entity": {
+                    "type": "Action",
+                    "id": "read"
+                }
+            },
+            "resource": {
+                "op": "is",
+                "entity_type": "Column"
+            },
+            "conditions": [
+                {
+                    "kind": "when",
+                    "body": {
+                        "&&": {
+                            "left": {
+                                ".": {
+                                    "left": {
+                                        "Var": "resource"
+                                    },
+                                    "attr": "pii"
+                                }
+                            },
+                            "right": {
+                                "!": {
+                                    "arg": {
+                                        ".": {
+                                            "left": {
+                                                "Var": "principal"
+                                            },
+                                            "attr": "pii_access"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            ],
+            "annotations": {
+                "id": "PII"
+            }
+        }
+    },
+    "templateLinks": []
+}

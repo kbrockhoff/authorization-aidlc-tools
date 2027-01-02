@@ -9,6 +9,8 @@
         "tests/fixtures/reference/schema.cedarschema",
         "-p",
         "tests/fixtures/reference/policies.cedar",
+        "--policy-format",
+        "cedar",
         "--entities",
         "tests/fixtures/reference/entities.json",
         "--principal-type",

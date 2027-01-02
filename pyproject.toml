@@ -59,7 +59,7 @@ include = ["/src/authztools", "/tests", "/tools/install-toolchain", "/tools/fetc
 line-length = 110
 target-version = "py313"
 src = ["src", "tests"]
-extend-exclude = ["spikes", "docs/design/examples"]
+extend-exclude = ["spikes", "docs/design/examples", "tests/fixtures/lakehouse-reconciler"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "PL", "PTH", "S"]
@@ -79,6 +79,7 @@ ignore = [
 
 [tool.pyright]
 include = ["src", "tests"]
+exclude = ["tests/fixtures/lakehouse-reconciler"]  # vendored terraform-aws-lakehouse code
 pythonVersion = "3.13"
 typeCheckingMode = "strict"
 reportMissingTypeStubs = false

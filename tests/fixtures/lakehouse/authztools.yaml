@@ -1,0 +1,10 @@
+# `authztools report` configuration for the lakehouse fixture (authztools-ngl.4).
+schema: schema.cedarschema
+policies: policies.cedar
+entities: entities.json
+invariants: invariants.yaml
+targets:
+  lakehouse: {kind: lakehouse-abac, config: lakehouse.yaml}
+acknowledged: [WRITE]   # writes are not lakehouse attribute mappings (read-only)
+lint:
+  ranks: {classification: [0, 2]}

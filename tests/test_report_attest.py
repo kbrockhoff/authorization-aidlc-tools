@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 from collections.abc import Sequence
 from pathlib import Path
@@ -360,3 +361,96 @@ def test_keyless_ci_bundle_verifies_with_caller_repository_and_ref(cosign_toolch
     ):
         problems = verify(cosign_toolchain, KEYLESS, wrong)
         assert len(problems) == 1 and problems[0].startswith("signature:"), problems
+
+
+# --------------------------------------------------------------------------- deployed files (ngl.11)
+
+
+def test_deployed_files_must_equal_an_attested_subject(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import shutil  # noqa: PLC0415
+
+    b = tmp_path / "bundle"
+    shutil.copytree(KEYLESS, b)
+    repo = tmp_path / "repo"  # the consumer's checkout: its own copy of the plan, outside the bundle
+    (repo / "terraform").mkdir(parents=True)
+    deployed = repo / "terraform" / "main.tf.json"
+    shutil.copy(b / "plans/aws-lf/terraform/main.tf.json", deployed)
+    monkeypatch.chdir(repo)
+    tc, s = _passing_tc(), Signing(key="k.pub")
+    rel = Path("terraform/main.tf.json")
+    assert verify(tc, b, s, deployed=[(rel, None)]) == []  # found by path suffix
+    assert verify(tc, b, s, deployed=[(rel, "plans/aws-lf/terraform/main.tf.json")]) == []
+    assert (
+        "no attested subject ends with 'other.json'"
+        in verify(tc, b, s, deployed=[(Path("other.json"), None)])[0]
+    )
+    assert "not an attested subject" in verify(tc, b, s, deployed=[(rel, "plans/x.json")])[0]
+    deployed.write_text(deployed.read_text() + " ")  # edited after the report
+    assert verify(tc, b, s, deployed=[(rel, None)]) == [
+        "terraform/main.tf.json: differs from the attested plans/aws-lf/terraform/main.tf.json "
+        "(edited, stale or from another run)"
+    ]
+    deployed.unlink()
+    assert "the deployed file is missing" in verify(tc, b, s, deployed=[(rel, None)])[0]
+
+
+def test_cli_deployed_flag(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import shutil  # noqa: PLC0415
+
+    from authztools import cli  # noqa: PLC0415
+
+    b = tmp_path / "bundle"
+    shutil.copytree(KEYLESS, b)
+    (tmp_path / "main.tf.json").write_text("{}")
+    monkeypatch.setattr(cli.Toolchain, "discover", staticmethod(lambda *a, **k: _passing_tc()))  # pyright: ignore[reportUnknownLambdaType]
+    monkeypatch.chdir(tmp_path)
+    argv = ["attestation", "verify", "--bundle", str(b), "--key", "k.pub", "--deployed", "main.tf.json"]
+    assert main(argv) == EXIT_UNSOUND
+    assert "differs from the attested plans/aws-lf/terraform/main.tf.json" in capsys.readouterr().out
+
+
+@pytest.mark.toolchain
+def test_signed_lakehouse_bundle_attests_the_tfvars(
+    cosign_toolchain: Toolchain, keys: tuple[Path, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import shutil  # noqa: PLC0415
+
+    from authztools.toolchain.cosign import decode_statement  # noqa: PLC0415
+
+    lh = REPO / "tests" / "fixtures" / "lakehouse"
+    cfg = lh / f".tmp-attest-{tmp_path.name}.yaml"
+    cfg.write_text((lh / "authztools.yaml").read_text() + f"signing: {{key: {keys[0]}}}\n")
+    out = tmp_path / "out"
+    try:
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setenv("COSIGN_PASSWORD", "")
+            generate(cosign_toolchain, load_config(cfg), out, profile="release")
+    finally:
+        cfg.unlink()
+    st = decode_statement(json.loads((out / ATTESTATION).read_text()))
+    tfvars = "plans/lakehouse/tenants/sales.abac.auto.tfvars.json"
+    assert tfvars in {x["name"] for x in st["subject"]}
+    # the lakehouse pipeline: its own copy, verified before terraform plan
+    repo = tmp_path / "lakehouse-repo"
+    (repo / "tenants").mkdir(parents=True)
+    shutil.copy(out / tfvars, repo / "tenants" / "sales.abac.auto.tfvars.json")
+    monkeypatch.chdir(repo)
+    deployed = [(Path("tenants/sales.abac.auto.tfvars.json"), None)]
+    assert verify(cosign_toolchain, out, Signing(key=str(keys[1])), deployed=deployed) == []
+
+
+def test_deployed_suffix_keeps_leading_dots(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """PR #18 review: only `./` segments are dropped, so a dot-named tenant file is found."""
+    from authztools.report.attest import check_deployed  # noqa: PLC0415
+
+    f = tmp_path / ".sales.abac.auto.tfvars.json"
+    f.write_text("{}\n")
+    digest = hashlib.sha256(f.read_bytes()).hexdigest()
+    subject = [{"name": "plans/lh/tenants/.sales.abac.auto.tfvars.json", "digest": {"sha256": digest}}]
+    monkeypatch.chdir(tmp_path)
+    assert check_deployed(subject, [(Path("./.sales.abac.auto.tfvars.json"), None)]) == []
+    assert check_deployed(subject, [(Path(".sales.abac.auto.tfvars.json"), None)]) == []

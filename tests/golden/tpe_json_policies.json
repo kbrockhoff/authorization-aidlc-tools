@@ -1,0 +1,42 @@
+{
+  "case": "tpe_json_policies",
+  "calls": [
+    {
+      "argv": [
+        "<cedar>",
+        "tpe",
+        "-s",
+        "tests/fixtures/lf-roles/schema.cedarschema",
+        "-p",
+        "tests/fixtures/lf-roles/policies.json",
+        "--policy-format",
+        "json",
+        "--entities",
+        "tests/fixtures/lf-roles/entities.json",
+        "--principal-type",
+        "User",
+        "-a",
+        "Action::\"read\"",
+        "--resource-type",
+        "Table",
+        "-c",
+        "<tmp>/context.json",
+        "-f",
+        "json",
+        "--principal-eid",
+        "alice",
+        "--resource-eid",
+        "sales.orders"
+      ],
+      "returncode": 0,
+      "stdout": "\nALLOW\n",
+      "stderr": "",
+      "timed_out": false
+    }
+  ],
+  "result": {
+    "decision": "allow",
+    "residuals": [],
+    "diagnostics": []
+  }
+}

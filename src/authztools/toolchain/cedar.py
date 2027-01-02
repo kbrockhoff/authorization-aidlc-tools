@@ -543,7 +543,11 @@ class CedarCli:
         principal_eid: str | None = None,
         resource_eid: str | None = None,
         context: Mapping[str, Any] | None = None,
+        policy_format: str = "cedar",
     ) -> TpeResult:
+        """`policy_format`: `cedar` text, or `json` (Cedar's JSON policy set format)."""
+        if policy_format not in ("cedar", "json"):
+            raise ValueError(f"policy_format must be cedar or json, not {policy_format!r}")
         with _context_file(context) as ctx:
             args = [
                 "tpe",
@@ -552,6 +556,8 @@ class CedarCli:
                 *_schema_format(schema),
                 "-p",
                 str(policies),
+                "--policy-format",
+                policy_format,
                 "--entities",
                 str(entities),
                 "--principal-type",

@@ -1,0 +1,13 @@
+// Session-tag encodings for the lakehouse target (authztools-ngl.6): a set
+// of domains and a numeric clearance rank, as in the reference policy.
+entity Domain enum ["sales", "finance", "marketing"];
+
+entity Role;
+entity User in [Role] = { domains: Set<Domain>, clearance: Long, region?: { code: String } };
+
+entity Database = { domain: Domain };
+entity Table in [Database] = { database: Database, classification: Long };
+entity Column in [Table] = { table: Table, pii: Bool };
+
+action read appliesTo { principal: User, resource: [Table, Column] };
+action describe appliesTo { principal: User, resource: [Table, Column] };

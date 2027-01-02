@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import jsonschema
 import pytest
+import yaml
 
 from authztools.cli import EXIT_REFUSED, EXIT_UNSOUND, main
 from authztools.report.build import compliance_status, load_mapping, load_schema
@@ -323,3 +324,43 @@ def test_cli(
         assert "keyless signing needs a CI OIDC identity" in capsys.readouterr().err
     finally:
         cfg.unlink()
+
+
+def test_enforced_on_keeps_each_plan_with_its_target() -> None:
+    """PR #18 review: two lakehouse targets each answer for their own plan."""
+    from types import SimpleNamespace  # noqa: PLC0415
+
+    from authztools.report.run import _enforced_on, _Plans  # pyright: ignore[reportPrivateUsage]  # noqa: PLC0415
+
+    sales = SimpleNamespace(allowed={("alice", "read", "Table", "sales.orders")})
+    finance = SimpleNamespace(allowed={("alice", "read", "Table", "finance.ledger")})
+    on = _enforced_on(_Plans(lh=[("sales", cast("Any", sales)), ("finance", cast("Any", finance))]))
+    assert on('User::"alice"', 'Table::"finance.ledger"', "Table", ["read"]) == ["finance"]
+    assert on('User::"alice"', 'Table::"sales.orders"', "Table", ["read"]) == ["sales"]
+
+
+def test_session_tag_lint_covers_every_target(tmp_path: Path) -> None:
+    """PR #18 review: a first Lake Formation target without role_type does not hide a later
+    session-tag target from lint."""
+    lf = REPO / "tests" / "fixtures" / "reference" / "lakeformation.yaml"
+    roles = REPO / "tests" / "fixtures" / "lf-roles" / "lakeformation.yaml"
+    rows = REPO / "tests" / "fixtures" / "lf-roles-rows" / "lakeformation.yaml"
+    cfg = tmp_path / "authztools.yaml"
+    cfg.write_text(
+        yaml.safe_dump(
+            {
+                "schema": "s",
+                "policies": "p",
+                "entities": "e",
+                "invariants": "i",
+                "targets": {
+                    "plain": {"kind": "lakeformation", "config": str(lf)},
+                    "roles": {"kind": "lakeformation", "config": str(roles)},
+                    "rows": {"kind": "lakeformation", "config": str(rows)},
+                },
+            }
+        )
+    )
+    c = load_config(cfg)
+    assert c.lint.session is not None and set(c.lint.session.sources) >= {"department", "clearance"}
+    assert [set(s.sources) for s in c.lint_sessions] == [{"regions"}]

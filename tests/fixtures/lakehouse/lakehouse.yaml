@@ -1,0 +1,26 @@
+# terraform-aws-lakehouse tenant mappings generated from the policy (authztools-ngl.4).
+tenant: sales
+principal_type: User
+role_type: Role                                   # entity User in [Role]
+role_arn: "arn:aws:iam::111122223333:role/{id}"   # Role id -> eligible principal ARN
+method: native_grant                              # or attribute_role
+zones: [consumption]                              # omit for the tenant's zones
+actions: [read, describe]                         # what the module's read-only grant stands for
+labels:                                           # lakehouse label -> Cedar resource attribute
+  domain: {level: database, attribute: domain}
+  sensitivity:
+    level: table
+    attribute: classification
+    values: {public: 0, internal: 1, confidential: 2}
+  "regulation:pii": {level: column, attribute: pii, default: false}
+session_tags:                                     # Cedar attribute -> its session tag
+  department:
+    key: Department
+    source: "arn:aws:iam::111122223333:saml-provider/corp-idp"
+    drives: domain
+    values: {Sales: sales, Finance: finance, Marketing: marketing, HR: hr}   # IdP value -> Cedar value
+  level:
+    key: Level
+    source: "arn:aws:iam::111122223333:saml-provider/corp-idp"
+    drives: sensitivity
+    values: {Senior: senior, Junior: junior}

@@ -293,6 +293,25 @@ live-state commands like Keto's. Each must:
 
 ### 7.1 `authz-lakeformation.yml`
 
+This workflow is for accounts without `terraform-aws-lakehouse`. In a
+lakehouse account the module and its reconciler are the only writers of
+Lake Formation resources
+([ADR-0004](../adr/0004-lakehouse-policy-authority.md)). There, the
+`lakehouse-abac` target generates the module's
+`tenants/<tenant>.abac.auto.tfvars.json`. The lakehouse deployment
+pipeline verifies its committed copy against the signed bundle before
+`terraform plan`, with `authztools attestation verify --deployed
+tenants/<tenant>.abac.auto.tfvars.json` (by digest of the attested subject
+`plans/<target>/tenants/<tenant>.abac.auto.tfvars.json`; consumer steps in
+[the guide](../guide/policy-repository.md), §5.5.1, `authztools-ngl.11`), and the reconciler's `desired.json` (checked
+against the proved mappings, `desired:` on the target) before packaging
+the reconciler (`authztools-ngl.10`). The nightly drift check for a lakehouse tenant is
+`authztools lakehouse drift`: grants carrying the reconciler's ownership
+marker are owned, the account state's personas are declared, and any
+other grant fails open (`authztools-ngl.9`). The account state, generated
+from the module's `tenants` input and `attribute_mappings` output, is
+part of the I6 model.
+
 Extra inputs: `iac` (`terraform` or `cloudformation`), `aws-region`,
 `terraform-backend-config` (path; Terraform only), `stack-name`
 (CloudFormation only). Secrets: `plan-role-arn`; environment secret

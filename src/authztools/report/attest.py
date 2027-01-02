@@ -64,6 +64,39 @@ def subjects(report: dict[str, Any], out: Path) -> list[str]:
     return [REPORT, *plans]
 
 
+def check_deployed(
+    subject: Sequence[dict[str, Any]], deployed: Sequence[tuple[Path, str | None]]
+) -> list[str]:
+    """Each deployed file must have the digest of an attested subject.
+
+    The subject is named, or found by path suffix: `tenants/sales.abac.auto.tfvars.json`
+    matches `plans/lakehouse/tenants/sales.abac.auto.tfvars.json`. A suffix matching no
+    subject, or several, is a problem; so is a different digest."""
+    digests = {str(s.get("name")): str(dict(s.get("digest", {})).get("sha256")) for s in subject}
+    problems: list[str] = []
+    for f, named in deployed:
+        name = named
+        if name is None:
+            suffix = f.as_posix()
+            while suffix.startswith("./"):  # only `./` segments: `.sales.abac...` keeps its dot
+                suffix = suffix[2:]
+            found = [n for n in digests if n == suffix or n.endswith("/" + suffix)]
+            if len(found) != 1:
+                problems.append(
+                    f"{f}: {'no' if not found else 'more than one'} attested subject ends with {suffix!r}"
+                    + (f" ({', '.join(found)})" if found else "; name it as PATH=SUBJECT")
+                )
+                continue
+            name = found[0]
+        if name not in digests:
+            problems.append(f"{f}: {name} is not an attested subject")
+        elif not f.is_file():
+            problems.append(f"{f}: the deployed file is missing")
+        elif _sha256(f) != digests[name]:
+            problems.append(f"{f}: differs from the attested {name} (edited, stale or from another run)")
+    return problems
+
+
 def _inside(out: Path, rel: str) -> Path:
     p = (out / rel).resolve()
     if not p.is_relative_to(out.resolve()):
@@ -109,12 +142,19 @@ def sign(tc: Toolchain, report: dict[str, Any], out: Path, signing: Signing) -> 
     return path
 
 
-def verify(tc: Toolchain, out: Path, signing: Signing, require: Sequence[Path] = ()) -> list[str]:
+def verify(
+    tc: Toolchain, out: Path, signing: Signing, require: Sequence[Path] = (),
+    deployed: Sequence[tuple[Path, str | None]] = (),
+) -> list[str]:  # fmt: skip
     """Problems found (empty: the attestation verifies and matches every file).
 
     `require`: files that must be attested subjects, such as the plan an apply
     job is about to deploy. Each must lie inside the bundle (relative paths are
-    taken relative to it); its digest is checked with every other subject."""
+    taken relative to it); its digest is checked with every other subject.
+
+    `deployed`: files outside the bundle, as a consumer pipeline deploys them
+    (such as a lakehouse repository's `tenants/<t>.abac.auto.tfvars.json`), each
+    with the subject it must equal; see `check_deployed`."""
     path = out / ATTESTATION
     if not path.is_file():
         return [f"{ATTESTATION} is missing"]
@@ -155,6 +195,7 @@ def verify(tc: Toolchain, out: Path, signing: Signing, require: Sequence[Path] =
             problems.append(f"{name}: missing from the bundle")
         elif _sha256(f) != want:
             problems.append(f"{name}: sha256 differs from the attestation")
+    problems += check_deployed(cast("list[dict[str, Any]]", st.get("subject", [])), deployed)
     report: Any = json.loads((out / REPORT).read_text()) if (out / REPORT).is_file() else None
     if st.get("predicate") != report:
         problems.append("the attested predicate differs from report.json")

@@ -38,6 +38,7 @@ SYM = Path("tests/fixtures/symcc")
 SCHEMA = REF / "schema.cedarschema"
 POLICIES = REF / "policies.cedar"
 ENTITIES = REF / "entities.json"
+ROLES = Path("tests/fixtures/lf-roles")  # policies.json: Cedar's JSON form of policies.cedar
 
 READ_COLUMN = ("User", 'Action::"read"', "Column")
 READ_TABLE = ("User", 'Action::"read"', "Table")
@@ -211,6 +212,17 @@ CASES: dict[str, Case] = {
         "Table",
         principal_eid="sales_analyst_us",
         resource_eid="sales.orders",
+    ),
+    "tpe_json_policies": lambda tc: tc.cedar.tpe(
+        ROLES / "schema.cedarschema",
+        ROLES / "policies.json",
+        ROLES / "entities.json",
+        "User",
+        'Action::"read"',
+        "Table",
+        principal_eid="alice",
+        resource_eid="sales.orders",
+        policy_format="json",
     ),
     "tpe_deny": lambda tc: tc.cedar.tpe(
         SCHEMA,

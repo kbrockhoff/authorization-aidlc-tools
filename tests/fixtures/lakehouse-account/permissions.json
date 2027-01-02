@@ -1,0 +1,83 @@
+{
+  "PrincipalResourcePermissions": [
+    {
+      "Principal": {
+        "DataLakePrincipalIdentifier": "111122223333:IAMPrincipals"
+      },
+      "Resource": {
+        "Table": {
+          "CatalogId": "111122223333:s3tablescatalog/sales-consumption",
+          "DatabaseName": "sales",
+          "Name": "orders"
+        }
+      },
+      "Permissions": [
+        "SELECT"
+      ],
+      "PermissionsWithGrantOption": [],
+      "Condition": {
+        "Expression": "context.iam.principalTags.hasTag(\"lakehouse:abac-eligible:sales\") && [\"true\"].contains(context.iam.principalTags.getTag(\"lakehouse:abac-eligible:sales\")) && context.iam.principalTags.hasTag(\"Level\") && [\"Junior\", \"Senior\"].contains(context.iam.principalTags.getTag(\"Level\")) && \"lakehouse-abac:sales\" == \"lakehouse-abac:sales\""
+      }
+    },
+    {
+      "Principal": {
+        "DataLakePrincipalIdentifier": "111122223333:IAMPrincipals"
+      },
+      "Resource": {
+        "Table": {
+          "CatalogId": "111122223333:s3tablescatalog/sales-consumption",
+          "DatabaseName": "sales",
+          "Name": "orders"
+        }
+      },
+      "Permissions": [
+        "SELECT"
+      ],
+      "PermissionsWithGrantOption": [],
+      "Condition": {
+        "Expression": "context.iam.principalTags.hasTag(\"lakehouse:abac-eligible:sales\") && [\"true\"].contains(context.iam.principalTags.getTag(\"lakehouse:abac-eligible:sales\")) && context.iam.principalTags.hasTag(\"Department\") && [\"Sales\"].contains(context.iam.principalTags.getTag(\"Department\")) && \"lakehouse-abac:sales\" == \"lakehouse-abac:sales\""
+      }
+    },
+    {
+      "Principal": {
+        "DataLakePrincipalIdentifier": "arn:aws:iam::111122223333:role/analyst"
+      },
+      "Resource": {
+        "LFTagPolicy": {
+          "CatalogId": "111122223333",
+          "ResourceType": "TABLE",
+          "Expression": [
+            {
+              "TagKey": "sensitivity",
+              "TagValues": [
+                "public"
+              ]
+            }
+          ]
+        }
+      },
+      "Permissions": [
+        "SELECT",
+        "DESCRIBE"
+      ],
+      "PermissionsWithGrantOption": []
+    },
+    {
+      "Principal": {
+        "DataLakePrincipalIdentifier": "arn:aws:iam::111122223333:role/lakehouse-sales-abac-reconciler"
+      },
+      "Resource": {
+        "Database": {
+          "CatalogId": "111122223333:s3tablescatalog/sales-consumption",
+          "Name": "sales"
+        }
+      },
+      "Permissions": [
+        "DESCRIBE"
+      ],
+      "PermissionsWithGrantOption": [
+        "DESCRIBE"
+      ]
+    }
+  ]
+}

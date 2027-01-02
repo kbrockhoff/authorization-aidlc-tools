@@ -9,7 +9,7 @@ import sys
 from collections.abc import Sequence
 from dataclasses import asdict, replace
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from authztools import __version__
 from authztools.toolchain import CORE, Toolchain, ToolchainError, ToolNotFoundError
@@ -262,10 +262,11 @@ def _rank(spec: str) -> tuple[str, tuple[int, int]]:
 
 
 def _lint_cedar(args: argparse.Namespace) -> int:
-    from authztools.lint.cedar import LintConfig, lint  # noqa: PLC0415
+    from authztools.lint.cedar import LintConfig, lint, session_tags  # noqa: PLC0415
 
     tc = Toolchain.discover()
-    cfg = LintConfig(ranks=dict(args.rank or []), tool_group=args.tool_group)
+    session = session_tags(args.lakeformation_config.read_text()) if args.lakeformation_config else None
+    cfg = LintConfig(ranks=dict(args.rank or []), tool_group=args.tool_group, session=session)
     errors = 0
     for loc in lint(tc, args.schema, args.policies, args.entities, cfg):
         f = loc.finding
@@ -354,6 +355,64 @@ def _translate_lakeformation(args: argparse.Namespace) -> int:
             f"{len(c.get('lf_allows_source_denies', []))} LF allows the source denies"
         )
         if t.i6.value != "proved":
+            return EXIT_UNSOUND
+    return 0
+
+
+def _translate_lakehouse(args: argparse.Namespace) -> int:
+    from authztools.translate.lakeformation.config import LakeFormationError  # noqa: PLC0415
+    from authztools.translate.lakehouse.account import load_account  # noqa: PLC0415
+    from authztools.translate.lakehouse.translator import proof_gates, tfvars_path, translate  # noqa: PLC0415
+
+    tc = Toolchain.discover()
+    try:
+        account = load_account(args.account_state.read_text()) if args.account_state else None
+        t = translate(
+            tc, args.schema, args.policies, args.entities, args.config.read_text(), prove=not args.no_proof,
+            account=account,
+        )  # fmt: skip
+    except LakeFormationError as e:  # LakehouseError included
+        print(f"authztools: lakehouse translation refused: {e}", file=sys.stderr)
+        return EXIT_REFUSED
+    t.write(args.out)
+    out = tfvars_path(t.config.tenant)
+    print(f"wrote {args.out}: {len(t.mappings)} attribute mappings for tenant {t.config.tenant}")
+    if t.deployable():
+        print(
+            f"  give {out} to the terraform-aws-lakehouse deployment (it writes no Lake Formation resources)"
+        )
+    else:
+        why = "; ".join(proof_gates(t.to_json()))
+        print(f"  no {out}: it is written only when every proof passes ({why})")
+    for r in t.report:
+        if r["status"] != "translated":
+            print(f"  {r['status']} {r['rule']}: {r['via']}")
+    for g in t.gaps:
+        print(f"  completeness gap (fail closed): {g}")
+    if t.i6 is not None:
+        print(f"  I6 (lakehouse model + bindings => source): {t.i6.value}")
+        for f in t.i6_failing:
+            print(f"    {f}")
+        c = t.completeness or {}
+        print(
+            f"  completeness over the snapshot: {c.get('requests')} requests, "
+            f"{len(c.get('source_allows_lf_denies', []))} gaps, "
+            f"{len(c.get('lf_allows_source_denies', []))} mappings allow what the source denies"
+        )
+        if t.tenant is not None:
+            print(f"  never cross-tenant (model + bindings => tenant {t.config.tenant!r}): {t.tenant.value}")
+            for f in t.tenant_failing:
+                print(f"    {f}")
+        if t.reconciler is not None:
+            rp = t.reconciler
+            print(
+                f"  reconciler algorithm (every label combination => model): {rp.status.value}, "
+                f"{rp.requests} requests over {rp.tables} label combinations, {len(rp.narrower)} fail closed"
+            )
+            for f in rp.mismatches[:10]:
+                print(f"    {f}")
+        recon_bad = t.reconciler is not None and t.reconciler.status.value != "proved"
+        if t.i6.value != "proved" or (t.tenant is not None and t.tenant.value != "proved") or recon_bad:
             return EXIT_UNSOUND
     return 0
 
@@ -516,7 +575,11 @@ def _verify_attestation(args: argparse.Namespace) -> int:
         args.key, args.certificate_identity, args.certificate_oidc_issuer, args.certificate_identity_regexp,
         args.certificate_github_workflow_repository, args.certificate_github_workflow_ref,
     )  # fmt: skip
-    problems = verify(Toolchain.discover(["cosign"]), args.bundle, signing, args.subject)
+    deployed: list[tuple[Path, str | None]] = []
+    for d in args.deployed:
+        path, _, name = d.partition("=")
+        deployed.append((Path(path), name or None))
+    problems = verify(Toolchain.discover(["cosign"]), args.bundle, signing, args.subject, deployed)
     for p in problems:
         print(f"  FAIL {p}")
     print("attestation verified: signature, every subject digest, and the predicate" if not problems
@@ -669,6 +732,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     lf.add_argument("--no-proof", action="store_true", help="skip the I6 proof and the completeness check")
     lf.set_defaults(func=_translate_lakeformation)
+    _add_lakehouse_parser(trs)
     ag = trs.add_parser("agentcore", help="Amazon Bedrock AgentCore Policy (restricted Cedar)")
     ag.add_argument("--schema", type=Path, required=True)
     ag.add_argument("--policies", type=Path, required=True)
@@ -696,6 +760,7 @@ def build_parser() -> argparse.ArgumentParser:
     ex.add_argument("--counterexample", required=True, metavar="ID")
     ex.set_defaults(func=_explain)
     _add_keto_parsers(sub)
+    _add_lakehouse_tools(sub)
     return p
 
 
@@ -794,7 +859,9 @@ def _add_report_parsers(sub: Any) -> None:
     cf.add_argument("--config", type=Path, required=True, help="authztools.yaml")
     cf.add_argument("--target", help="also print this target as `target`; exit 2 if it does not exist")
     cf.add_argument(
-        "--kind", choices=["agentcore", "google", "keto", "lakeformation"], help="require this kind"
+        "--kind",
+        choices=["agentcore", "google", "keto", "lakeformation", "lakehouse-abac"],
+        help="require this kind",
     )
     cf.set_defaults(func=_config)
 
@@ -833,7 +900,179 @@ def _add_report_parsers(sub: Any) -> None:
         metavar="PATH",
         help="a file that must be an attested subject (relative to the bundle; repeatable)",
     )
+    av.add_argument(
+        "--deployed",
+        action="append",
+        default=[],
+        metavar="PATH[=SUBJECT]",
+        help="a file outside the bundle, as it is about to be deployed, that must equal an attested "
+        "subject: named, or found by path suffix (tenants/sales.abac.auto.tfvars.json); repeatable",
+    )
     av.set_defaults(func=_verify_attestation)
+
+
+def _add_lakehouse_parser(trs: Any) -> None:
+    lh = trs.add_parser(
+        "lakehouse-abac",
+        help="terraform-aws-lakehouse: tenant attribute_mappings (tfvars JSON), no Lake Formation resources",
+    )
+    _add_source_args(lh)
+    lh.add_argument(
+        "--config", type=Path, required=True, help="lakehouse.yaml: tenant, labels, session tags, method"
+    )
+    lh.add_argument(
+        "--out", type=Path, required=True, help="directory for lakehouse-plan.json, the tfvars and the model"
+    )
+    lh.add_argument("--no-proof", action="store_true", help="skip the I6 proof and the completeness check")
+    lh.add_argument(
+        "--account-state",
+        type=Path,
+        help="grants outside the plan (personas, row filters, other mappings), proved with the mappings",
+    )
+    lh.set_defaults(func=_translate_lakehouse)
+
+
+def _add_lakehouse_tools(sub: Any) -> None:
+    lk = sub.add_parser("lakehouse", help="terraform-aws-lakehouse accounts: account state and drift")
+    lks = lk.add_subparsers(dest="lakehouse_command", required=True)
+    st = lks.add_parser(
+        "account-state", help="write the account state from the module's tenants input and outputs"
+    )
+    st.add_argument("--tenant", required=True)
+    st.add_argument(
+        "--tenants", type=Path, required=True, help="JSON: the module's `tenants` value or a tfvars file"
+    )
+    st.add_argument(
+        "--attribute-mappings",
+        type=Path,
+        help="JSON: the module's attribute_mappings output (`terraform output -json` works)",
+    )
+    st.add_argument(
+        "--plan", type=Path, help="lakehouse-plan.json: its mappings, deployed unchanged, are left out"
+    )
+    st.add_argument(
+        "--platform-principal", action="append", default=[], metavar="ARN",
+        help="a principal whose grants are the platform's own (reconciler, data access, admins); repeatable",
+    )  # fmt: skip
+    st.add_argument("--out", type=Path, required=True)
+    st.set_defaults(func=_lakehouse_account_state)
+    dr = lks.add_parser(
+        "drift", help="classify live Lake Formation grants against the plan and account state"
+    )
+    dr.add_argument("--plan", type=Path, required=True, help="lakehouse-plan.json (or its directory)")
+    dr.add_argument(
+        "--permissions", type=Path, required=True,
+        help="JSON: `aws lakeformation list-permissions` output, listed by the tenant's resources",
+    )  # fmt: skip
+    dr.add_argument("--account-state", type=Path, help="the account state the plan was proved with")
+    dr.add_argument("--json", type=Path, help="write the drift as JSON")
+    dr.set_defaults(func=_lakehouse_drift)
+    de = lks.add_parser("desired", help="write the mappings the reconciler's desired.json must carry")
+    de.add_argument("--plan", type=Path, required=True, help="lakehouse-plan.json (or its directory)")
+    de.add_argument("--account-state", type=Path, help="its native mappings are carried too")
+    de.add_argument("--out", type=Path, required=True)
+    de.set_defaults(func=_lakehouse_desired)
+    cd = lks.add_parser(
+        "check-desired", help="check a module-rendered desired.json against the proved mappings"
+    )
+    cd.add_argument("--plan", type=Path, required=True, help="lakehouse-plan.json (or its directory)")
+    cd.add_argument("--desired", type=Path, required=True)
+    cd.add_argument("--account-state", type=Path)
+    cd.set_defaults(func=_lakehouse_check_desired)
+
+
+def _lakehouse_desired(args: argparse.Namespace) -> int:
+    from authztools.translate.lakehouse.reconciler import desired_from_plan  # noqa: PLC0415
+
+    plan = json.loads(_plan_file(args.plan).read_text())
+    acct = _load_yaml_doc(args.account_state)
+    doc = desired_from_plan(plan, acct)
+    args.out.write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n")
+    print(f"wrote {args.out}: {len(doc['mappings'])} native_grant mappings for tenant {doc['tenant']}")
+    return 0
+
+
+def _lakehouse_check_desired(args: argparse.Namespace) -> int:
+    from authztools.translate.lakehouse.reconciler import check_desired  # noqa: PLC0415
+
+    try:
+        problems = check_desired(
+            json.loads(args.desired.read_text()),
+            json.loads(_plan_file(args.plan).read_text()),
+            _load_yaml_doc(args.account_state),
+        )
+    except (OSError, json.JSONDecodeError) as e:
+        print(f"authztools: check-desired refused: {e}", file=sys.stderr)
+        return EXIT_REFUSED
+    for pr in problems:
+        print(f"  {pr}")
+    print("desired.json matches the proved mappings" if not problems else f"{len(problems)} problems")
+    return 0 if not problems else EXIT_UNSOUND
+
+
+def _load_yaml_doc(p: Path | None) -> dict[str, Any] | None:
+    if p is None:
+        return None
+    import yaml  # noqa: PLC0415
+
+    doc: object = yaml.safe_load(p.read_text())
+    return cast("dict[str, Any]", doc) if isinstance(doc, dict) else None
+
+
+def _lakehouse_account_state(args: argparse.Namespace) -> int:
+    from authztools.translate.lakehouse.account import dump, from_module  # noqa: PLC0415
+    from authztools.translate.lakehouse.config import LakehouseError  # noqa: PLC0415
+
+    try:
+        generated = None
+        if args.plan:
+            plan = json.loads(_plan_file(args.plan).read_text())
+            generated = {m["name"]: m for m in plan.get("mappings", [])}
+        doc = from_module(
+            args.tenant,
+            json.loads(args.tenants.read_text()),
+            json.loads(args.attribute_mappings.read_text()) if args.attribute_mappings else None,
+            generated,
+            args.platform_principal,
+        )
+    except (LakehouseError, OSError, json.JSONDecodeError) as e:
+        print(f"authztools: lakehouse account state refused: {e}", file=sys.stderr)
+        return EXIT_REFUSED
+    args.out.write_text(dump(doc))
+    n = sum(len(doc.get(k) or []) for k in doc if k not in ("format", "tenant"))
+    print(f"wrote {args.out}: {n} grants outside the plan for tenant {args.tenant}")
+    return 0
+
+
+def _plan_file(p: Path) -> Path:
+    return p / "lakehouse-plan.json" if p.is_dir() else p
+
+
+def _lakehouse_drift(args: argparse.Namespace) -> int:
+    from authztools.translate.lakehouse.account import load_account  # noqa: PLC0415
+    from authztools.translate.lakehouse.config import LakehouseError  # noqa: PLC0415
+    from authztools.translate.lakehouse.drift import drift, load_permissions  # noqa: PLC0415
+
+    try:
+        plan = json.loads(_plan_file(args.plan).read_text())
+        account = load_account(args.account_state.read_text()) if args.account_state else None
+        r = drift(load_permissions(json.loads(args.permissions.read_text())), plan, account)
+    except (LakehouseError, OSError, json.JSONDecodeError) as e:
+        print(f"authztools: lakehouse drift refused: {e}", file=sys.stderr)
+        return EXIT_REFUSED
+    failing = [i for i in r.items if i.fails_open]
+    print(
+        f"Lakehouse drift for tenant {plan.get('tenant')}: {r.owned} reconciler grants owned, "
+        f"{r.declared} declared, {len(r.items)} differences, {len(failing)} fail open"
+    )
+    for i in r.items:
+        tag = "FAIL-OPEN" if i.fails_open else "drift"
+        print(f"  {tag} {i.kind}: {i.detail.get('principal')} {i.detail.get('permissions', '')}")
+    for n in r.not_checked:
+        print(f"  not checked: {n}")
+    if args.json:
+        args.json.write_text(json.dumps(r.to_json(), indent=2) + "\n")
+    return 0 if r.passed else EXIT_UNSOUND
 
 
 def _add_lint_parsers(sub: Any) -> None:
@@ -849,6 +1088,11 @@ def _add_lint_parsers(sub: Any) -> None:
         "--rank", type=_rank, action="append", metavar="ATTR=LOW..HIGH", help="a rank attribute (repeatable)"
     )
     lc.add_argument("--tool-group", help="the action group whose members are agent tools")
+    lc.add_argument(
+        "--lakeformation-config",
+        type=Path,
+        help="Lake Formation target config: with role_type, check session-tag provenance (L8)",
+    )
     lc.set_defaults(func=_lint_cedar)
     ld = lis.add_parser("dogwood", help="the restricted Dogwood temporal profile (.dw)")
     ld.add_argument("files", type=Path, nargs="+")

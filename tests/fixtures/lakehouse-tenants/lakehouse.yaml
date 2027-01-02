@@ -1,0 +1,21 @@
+# Tenant and zone isolation (authztools-ngl.7).
+tenant: acme
+principal_type: User
+role_type: Role
+role_arn: "arn:aws:iam::111122223333:role/{id}"
+method: native_grant
+zones: [consumption]
+actions: [read, describe]
+labels:
+  tenant: {level: database, attribute: tenant}      # the lakehouse tenant key: never a session tag
+  zone: {level: database, attribute: zone}
+  domain: {level: database, attribute: domain}
+  sensitivity:
+    level: table
+    attribute: classification
+    values: {public: 0, internal: 1}
+session_tags:
+  department:
+    key: Department
+    source: "arn:aws:iam::111122223333:saml-provider/corp-idp"
+    drives: domain

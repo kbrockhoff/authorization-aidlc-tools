@@ -7,12 +7,20 @@ therefore be an LF-Tag (a finite lattice), a catalog link
 (`Table.database`, `Column.table`, `Row.table`), or the row-filter
 attribute. Anything else is refused here, before translation, because
 LF could not express a decision that depends on it.
+
+Principals are either one IAM role per source principal (`role_arn`
+with `{id}` = the principal id), or, with `role_type`, users who assume
+a shared IAM role (authztools-ngl.2): `User in Role::"<id>"`, with
+`{id}` = the role id. In that mode the user's attributes are session
+tags, each declared in `session_tags` with the trusted source that
+asserts it (authztools-ngl.3), and the proof holds for every value.
 """
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, cast
 
 import yaml
@@ -72,9 +80,23 @@ class Config:
     row_value_type: str | None
     row_column: str | None  # Table attribute naming the filtered column
     admins: tuple[str, ...]
+    role_type: str | None = None  # user-in-role: grant subjects are ids of this type (ngl.2)
+    # principal attribute -> the trusted source that asserts it as a session tag (ngl.3)
+    session_tags: Mapping[str, str] = field(default_factory=dict[str, str])
 
     def arn(self, principal: str) -> str:
         return self.role_arn.replace("{id}", principal)
+
+    @property
+    def subject_type(self) -> str:
+        """Entity type of grant subjects: the role type, or the principal type."""
+        return self.role_type or self.principal_type
+
+    def scope(self, subject: str) -> str:
+        """Cedar principal scope matching every request of a grant subject."""
+        if self.role_type is not None:
+            return f"principal in {self.role_type}::{json.dumps(subject)}"
+        return f"principal == {self.principal_type}::{json.dumps(subject)}"
 
     def level_of(self, etype: str) -> str | None:
         return next((lv for lv, t in self.types.items() if t == etype), None)
@@ -171,9 +193,72 @@ def _tag(key: str, spec: dict[str, Any], body: dict[str, Any], types: dict[str, 
 
 def _role_arn(d: dict[str, Any]) -> str:
     arn = str(d.get("role_arn", "role/{id}"))
-    if "{id}" not in arn:  # a constant would give every source principal the same IAM role
-        raise LakeFormationError("role_arn must contain {id}: each source principal needs its own IAM role")
+    if "{id}" not in arn:  # a constant would give every grant subject the same IAM role
+        raise LakeFormationError(
+            "role_arn must contain {id}: each source principal (or, with role_type, each role) "
+            "needs its own IAM role"
+        )
     return arn
+
+
+def _member_of(body: dict[str, Any], etype: str) -> set[str]:
+    return set(_strs(_o(_o(body.get("entityTypes")).get(etype)).get("memberOfTypes")))
+
+
+def _session(
+    d: dict[str, Any], body: dict[str, Any], principal_type: str
+) -> tuple[str | None, dict[str, str]]:
+    """`role_type` and `session_tags` (user-in-role principals, ngl.2/ngl.3)."""
+    raw_tags = cast("object", d.get("session_tags"))
+    if d.get("role_type") is None:
+        if raw_tags is not None:
+            raise LakeFormationError("session_tags needs role_type: only users in a shared role carry them")
+        return None, {}
+    role = str(d["role_type"])
+    known = set(_o(body.get("entityTypes")))
+    if role not in known or principal_type not in known:
+        raise LakeFormationError(
+            f"role_type {role} and principal_type {principal_type} must be in the schema"
+        )
+    if _member_of(body, role):  # role nesting would make `principal in Role` reach other roles' grants
+        raise LakeFormationError(f"role_type {role} must not be a member of other entity types")
+    if _member_of(body, principal_type) != {role}:  # an IAM session is exactly one role
+        raise LakeFormationError(
+            f"with role_type, {principal_type} must be a member of {role} only "
+            f"(`entity {principal_type} in [{role}]`)"
+        )
+    if raw_tags is not None and not isinstance(raw_tags, dict):
+        raise LakeFormationError("session_tags must map principal attributes to {source: ...}")
+    attrs = _attrs(body, principal_type)
+    tags: dict[str, str] = {}
+    for k, v in _o(cast("object", raw_tags)).items():
+        if str(k) not in attrs:
+            raise LakeFormationError(f"session_tags.{k}: {principal_type} has no attribute {k!r}")
+        src: object = _o(v).get("source")
+        if not isinstance(src, str) or not src.strip():
+            raise LakeFormationError(
+                f"session_tags.{k}: `source` is required: the trusted issuer (the IdP) that asserts "
+                "the tag. A tag the user can set themself lets them choose their own access"
+            )
+        tags[str(k)] = src.strip()
+    return role, tags
+
+
+def session_declaration(text: str) -> tuple[str, frozenset[str], dict[str, str]] | None:
+    """For lint L8, without the schema: (principal type, catalog entity types,
+    attribute -> trusted source) when principals are users in a role. An entry
+    without a source is left out, so reading it is an undeclared tag."""
+    d = _o(yaml.safe_load(text))
+    if d.get("role_type") is None:
+        return None
+    types = {"database": "Database", "table": "Table", "column": "Column", "row": "Row"}
+    types |= {str(k): str(v) for k, v in _o(d.get("entity_types")).items()}
+    sources = {str(k): str(_o(v).get("source") or "").strip() for k, v in _o(d.get("session_tags")).items()}
+    return (
+        str(d.get("principal_type", "User")),
+        frozenset(types.values()),
+        {k: v for k, v in sources.items() if v},
+    )
 
 
 def load_config(text: str, schema: Mapping[str, Any]) -> Config:
@@ -242,6 +327,7 @@ def load_config(text: str, schema: Mapping[str, Any]) -> Config:
             raise LakeFormationError(
                 f"row_filter.column must be an optional String attribute of {types['table']}"
             )
+    role_type, session_tags = _session(d, body, str(d.get("principal_type", "User")))
     cfg = Config(
         catalog_id=str(d.get("catalog_id", "")),
         principal_type=str(d.get("principal_type", "User")),
@@ -255,6 +341,8 @@ def load_config(text: str, schema: Mapping[str, Any]) -> Config:
         row_value_type=row_type,
         row_column=row_column,
         admins=tuple(_strs(d.get("admins"))),
+        role_type=role_type,
+        session_tags=session_tags,
     )
     _check_coverage(cfg, body)
     return cfg

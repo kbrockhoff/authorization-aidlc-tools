@@ -1,0 +1,22 @@
+# Row filters with users in a shared role (authztools-ngl.12): a data cells
+# filter per role and regional table, decided for every session-tag value.
+catalog_id: "111122223333"
+principal_type: User
+role_type: Role
+role_arn: "arn:aws:iam::111122223333:role/{id}"   # Role id -> IAM role
+session_tags:
+  regions: {source: "saml:https://idp.example.com/metadata"}
+permissions:
+  read: [SELECT]
+tags:
+  domain: {level: database, attribute: domain}
+  classification:
+    level: table
+    attribute: classification
+    values: {public: 0, internal: 1}
+  row_filtered: {level: table, has: row_region_column}
+row_filter:                  # data cells filters for region-restricted reads
+  attribute: region          # Row attribute (finite enum)
+  column: row_region_column  # Table attribute naming the filtered column
+admins:
+  - arn:aws:iam::111122223333:role/policy_deployer

@@ -1,0 +1,14 @@
+// Row filters with users in a shared IAM role (authztools-ngl.12).
+entity Region enum ["US", "EU"];
+entity Domain enum ["sales"];
+
+entity Role;
+entity User in [Role] = { regions: Set<Region> };   // a session tag
+
+entity Database = { domain: Domain };
+entity Table in [Database] = { database: Database, classification: Long, row_region_column?: String };
+entity Column in [Table] = { table: Table };
+// A row slice: all rows of `table` whose region column equals `region`.
+entity Row in [Table] = { table: Table, region: Region };
+
+action read appliesTo { principal: User, resource: [Table, Column, Row] };

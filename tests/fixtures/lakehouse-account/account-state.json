@@ -1,0 +1,40 @@
+{
+  "attribute_mappings": {
+    "hand_made_public": {
+      "eligible_principals": [
+        "arn:aws:iam::111122223333:role/analyst_eu"
+      ],
+      "label": "domain",
+      "method": "native_grant",
+      "regulations": [],
+      "sensitivity_values": [
+        "public"
+      ],
+      "session_tag_key": "Department",
+      "trusted_tag_sources": [
+        "arn:aws:iam::111122223333:saml-provider/corp-idp"
+      ],
+      "values": {
+        "Finance": [
+          "finance"
+        ],
+        "Sales": [
+          "sales"
+        ]
+      }
+    }
+  },
+  "format": "authztools/lakehouse-account-state/1",
+  "platform_principals": [
+    "arn:aws:iam::111122223333:role/lakehouse-sales-abac-reconciler"
+  ],
+  "readers": {
+    "everyone_public": {
+      "principal_arn": "arn:aws:iam::111122223333:role/analyst",
+      "sensitivity_values": [
+        "public"
+      ]
+    }
+  },
+  "tenant": "sales"
+}

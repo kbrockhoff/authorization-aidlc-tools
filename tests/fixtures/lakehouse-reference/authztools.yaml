@@ -1,0 +1,10 @@
+# `authztools report` configuration for the lakehouse-reference fixture.
+schema: schema.cedarschema
+policies: policies.cedar
+entities: entities.json
+invariants: invariants.yaml
+targets:
+  lakehouse: {kind: lakehouse-abac, config: lakehouse.yaml}
+acknowledged: [P3, P4, P5]   # pii gate, row filter, write
+lint:
+  ranks: {classification: [0, 2], clearance: [0, 2]}

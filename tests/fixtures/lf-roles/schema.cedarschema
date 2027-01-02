@@ -1,0 +1,18 @@
+// Users in a shared IAM role (authztools-ngl.2). Role ids are IAM roles;
+// User attributes are IdP session tags.
+entity Domain enum ["sales", "finance"];
+entity Department enum ["sales", "finance", "marketing"];
+
+entity Role;
+entity User in [Role] = {
+  department: Department,
+  clearance: Long,
+  pii_access: Bool,
+};
+
+entity Database = { domain: Domain };
+entity Table in [Database] = { database: Database, classification: Long };
+entity Column in [Table] = { table: Table, pii: Bool };
+
+action read appliesTo { principal: User, resource: [Table, Column] };
+action describe appliesTo { principal: User, resource: [Table, Column] };

@@ -1,0 +1,9 @@
+# `authztools report` configuration for the user-in-role fixture (authztools-ngl.2).
+schema: schema.cedarschema
+policies: policies.cedar
+entities: entities.json
+invariants: invariants.yaml
+targets:
+  aws-lf: {kind: lakeformation, config: lakeformation.yaml}
+lint:
+  ranks: {classification: [0, 2], clearance: [0, 2]}

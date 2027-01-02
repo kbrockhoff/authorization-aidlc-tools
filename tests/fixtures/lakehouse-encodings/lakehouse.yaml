@@ -1,0 +1,27 @@
+# Session-tag encodings (authztools-ngl.6).
+tenant: sales
+principal_type: User
+role_type: Role
+role_arn: "arn:aws:iam::111122223333:role/{id}"
+method: native_grant
+actions: [read, describe]
+labels:
+  domain: {level: database, attribute: domain}
+  sensitivity:
+    level: table
+    attribute: classification
+    values: {public: 0, internal: 1, confidential: 2}
+  "regulation:pii": {level: column, attribute: pii, default: false}
+session_tags:
+  domains:                      # Set<Domain>: closed tag values, each a whole set
+    key: Domains
+    source: "arn:aws:iam::111122223333:saml-provider/corp-idp"
+    drives: domain
+    values:
+      Sales: [sales]
+      SalesMarketing: [sales, marketing]
+      All: [sales, finance, marketing]
+  clearance:                    # Long rank: tag values are the sensitivity names (default)
+    key: Clearance
+    source: "arn:aws:iam::111122223333:saml-provider/corp-idp"
+    drives: sensitivity

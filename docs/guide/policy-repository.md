@@ -259,6 +259,30 @@ admins:
 - **Never destroy the data lake settings.** Deleting them removes every
   admin. The emitted Terraform uses `prevent_destroy` and the
   CloudFormation uses `DeletionPolicy: Retain`.
+- **Users in a shared role.** When many people assume one IAM role and
+  their attributes arrive as IdP session tags, declare the role as an
+  entity type (`entity User in [Role]`) and add:
+
+  ```yaml
+  role_type: Role                                   # role_arn's {id} is now the Role id
+  session_tags:                                     # every User attribute a data rule reads
+    department: {source: "saml:https://idp.example.com/metadata"}
+    clearance: {source: "saml:https://idp.example.com/metadata"}
+  ```
+
+  - The snapshot lists the roles; users appear only as fixtures.
+  - Access is granted to a role only where it holds for every session-tag
+    value; access that depends on a tag is reported as a gap and not
+    granted.
+  - Each tag's `source` is the IdP that asserts it. The role's trust
+    policy must let only that IdP set those keys (`sts:TagSession`). A
+    user who can set their own tag chooses their own access. Lint L8
+    fails on a rule that reads an undeclared tag.
+- **Lakehouse accounts.** If `terraform-aws-lakehouse` manages the
+  account, do not deploy this target there: the module owns every Lake
+  Formation resource
+  ([ADR-0004](../adr/0004-lakehouse-policy-authority.md)). Use a
+  `lakehouse-abac` target instead (§5.5).
 
 ### 5.2 Amazon Bedrock AgentCore Policy (`kind: agentcore`)
 
@@ -347,6 +371,158 @@ finding:
 --config targets/keto.yml` runs the same checks on their own. It needs
 the source, because the required read depth comes from the translation. The tool owns every tuple. Applications must not write tuples:
 drift reports them as excess grants.
+
+### 5.5 terraform-aws-lakehouse tenant (`kind: lakehouse-abac`)
+
+For accounts managed by `terraform-aws-lakehouse`. The target writes no
+Lake Formation resources: it generates the tenant's `attribute_mappings`
+as `tenants/<tenant>.abac.auto.tfvars.json`
+([ADR-0004](../adr/0004-lakehouse-policy-authority.md)). Start from
+[`tests/fixtures/lakehouse/lakehouse.yaml`](../../tests/fixtures/lakehouse/lakehouse.yaml).
+
+- `labels` binds the lakehouse labels (`domain`, `sensitivity`,
+  `regulation:<name>`) to resource attributes. `sensitivity` is required.
+- Bind `tenant` and `zone` too, when the catalog carries them
+  ([example](../../tests/fixtures/lakehouse-tenants/lakehouse.yaml)). Write
+  rules within a tenant, never across: do not compare a principal
+  attribute with the resource's tenant or zone (lint L10). The report
+  then proves `TENANT.<target>`, "never cross-tenant", on the generated
+  mappings.
+- `session_tags` gives, per user attribute, the tag key, the IdP that
+  asserts it (`source`, also the mapping's `trusted_tag_sources`), the
+  label it drives, and how IdP values encode Cedar values.
+- Session tags are single strings, so `values` fixes an encoding per
+  attribute type ([example](../../tests/fixtures/lakehouse-encodings/lakehouse.yaml)):
+
+  | Cedar type | `values` | Example |
+  |---|---|---|
+  | enum entity | tag value -> enum id; default: the ids themselves | `Marketing: marketing` |
+  | `String` | tag value -> string (required) | `Senior: senior` |
+  | `Long` rank | tag value -> integer, or a `sensitivity` name; default when the tag drives `sensitivity`: the sensitivity names | `Top: confidential`, `L1: 1` |
+  | `Set` of enums or strings | tag value -> list of members: a closed set of tag values, each standing for a whole set | `SalesMarketing: [sales, marketing]` |
+
+  Write ranks as `resource.classification <= principal.clearance`: the
+  translator then maps `internal` to `[public, internal]` (the downward
+  closure). Records, decimals, IP addresses and sets of other types have
+  no encoding: the target refuses them and lint L9 fails a rule that
+  reads one. One tag key per set member (`Domain_sales=true`) is not
+  offered, because the lakehouse module refuses several keys driving one
+  label (004 FR-004). Keep the closed values few: each is decided
+  separately.
+- A rule that needs two session tags at once (department **and** level)
+  becomes one mapping with `require_session_tags`, under `native_grant`.
+  Under `attribute_role` it is reported and not granted. Keep the number
+  of tag values small: each combination is decided separately (at most 64
+  per rule).
+- A session tag without `drives` is condition-only: it never drives a
+  label and only appears in `require_session_tags`. Use it for gates such
+  as `employment` in "contractors never read confidential data".
+- Some rules cannot become mappings and are folded closed: row filters
+  such as regional rows, gates on attributes that are not session tags
+  (`pii_access`), and writes. List them in `acknowledged`
+  once you accept the lost access; until then the verdict fails. Keep
+  tables with row filters apart with a regulation label (presence of
+  the filter column), so they do not block every other table's reads.
+- The report lists the tfvars file as an attested subject. Never edit it
+  by hand: copy it from a signed release-profile bundle into the lakehouse
+  repository, and let the lakehouse deployment pipeline verify it before
+  `terraform plan` (§5.5.1).
+- The module must accept the generated variable (default
+  `abac_attribute_mappings`, set `variable` to change it), merge it
+  into the tenant's mappings, and AND `require_session_tags` into the
+  mapping's grant condition.
+- Set `account_state:` to the file `authztools lakehouse account-state`
+  writes from the module's `tenants` input and `attribute_mappings`
+  output. I6 then proves the tenant's static personas, row filters and
+  mappings made elsewhere together with the generated mappings: Lake
+  Formation adds every grant together. Without it, the report assumes no
+  other grant reaches the tenant's data (`T-LH-ACCOUNT`). Regenerate it
+  whenever the tenant definition changes. `describe_action` names the
+  source action that DESCRIBE stands for (default `describe`), so
+  metadata personas are proved for it alone.
+- Set `desired:` to the `desired.json` the module renders into the
+  reconciler package (`native_grant`). The report checks it carries
+  exactly the proved mappings and attests it; the lakehouse pipeline
+  verifies it before packaging the reconciler. The report also proves the
+  reconciler's grant algorithm against the model (`RECON.<target>`,
+  [design](../design/lakehouse-reconciler-proof.md)).
+- The nightly drift check runs `authztools lakehouse drift` on
+  `ListPermissions` output for the tenant's resources. A marked grant is
+  owned only if it goes to `<account>:IAMPrincipals` (the reconciler's
+  grantee), with SELECT or DESCRIBE and no grant option, and its
+  condition is what the reconciler writes for one of the tenant's native
+  mappings. An unmarked grant is declared only for a persona or platform
+  principal of the account state, within the persona's permissions.
+  Anything else fails open. The tables a grant covers are not compared
+  (that needs the live table tags).
+
+#### 5.5.1 The lakehouse deployment pipeline (consumer side)
+
+The policy repository proves and signs; the lakehouse repository deploys.
+Hand the tfvars file over through a signed bundle, never by hand:
+
+1. The policy repository's push to `main` produces a release-profile
+   bundle (`authztools report --profile release`), signed keylessly by
+   `authz-check.yml`. Its subjects include
+   `plans/<target>/tenants/<tenant>.abac.auto.tfvars.json`.
+2. A pull request to the lakehouse repository copies that file to
+   `tenants/<tenant>.abac.auto.tfvars.json` and records the bundle (an
+   artifact or release asset of the policy repository's run).
+3. The lakehouse deployment workflow verifies, **before `terraform plan`**,
+   that the signature is the policy repository's and that the committed
+   file is byte-identical to the attested one:
+
+   ```yaml
+   - uses: kbrockhoff/authorization-aidlc-tools/.github/actions/setup-authztools@<sha> # vX.Y.Z
+   - run: >
+       authztools attestation verify --bundle authz-bundle/
+       --certificate-identity-regexp '^https://github\.com/kbrockhoff/authorization-aidlc-tools/\.github/workflows/authz-check\.yml@refs/tags/v'
+       --certificate-oidc-issuer https://token.actions.githubusercontent.com
+       --certificate-github-workflow-repository my-org/authz-policy
+       --certificate-github-workflow-ref refs/heads/main
+       --deployed tenants/sales.abac.auto.tfvars.json
+   - run: terraform plan -out tfplan
+   ```
+
+   `--deployed` finds the subject by path suffix and fails (exit 1) on a
+   file that was edited, is stale, or comes from another run. Verify
+   every tenant's file the plan reads (one `--deployed` per file).
+
+   Terraform does not load `tenants/*.abac.auto.tfvars.json` by itself: it
+   auto-loads `*.auto.tfvars.json` only from the root directory, and does
+   not merge one variable across files. The root module loads them, as the
+   module's README ("Generated Mappings") shows, so `terraform plan` reads
+   exactly the files verified above:
+
+   ```hcl
+   locals {
+     abac_files = fileset("${path.root}/tenants", "*.abac.auto.tfvars.json")
+     abac_attribute_mappings = merge([
+       for f in local.abac_files : jsondecode(file("${path.root}/tenants/${f}")).abac_attribute_mappings
+     ]...)
+   }
+
+   module "lakehouse" {
+     # ...
+     abac_attribute_mappings = local.abac_attribute_mappings
+   }
+   ```
+
+   A standalone tenant pipeline passes its one file to `modules/tenant`
+   with `terraform plan -var-file=tenants/<tenant>.abac.auto.tfvars.json`.
+   Do not pass one `-var-file` per tenant to the root module: a later file
+   replaces the earlier `abac_attribute_mappings` instead of merging.
+4. Under `native_grant`, once the module has rendered the reconciler's
+   `desired.json`, check it too:
+   `authztools lakehouse check-desired --plan authz-bundle/plans/<target>
+   --desired <rendered desired.json> [--account-state <account state>]`
+   (exit 1 on an unproved plan, or an unproved, missing or changed
+   mapping). Pass the account state the plan was proved with whenever the
+   tenant has `native_grant` mappings outside the plan (hand-written
+   `attribute_mappings`): without it they count as unproved.
+
+A key-signed bundle works the same with `--key cosign.pub` instead of the
+certificate checks.
 
 ## 6. Continuous integration
 
@@ -565,7 +741,9 @@ access) fails open.
 - **New table or column:** add it to the snapshot with every ranked
   attribute (`L4` fails on a missing one). Its LF-Tags are generated.
 - **New principal:** add it to the snapshot. Lake Formation also needs
-  its IAM role (`role_arn` pattern). Google role-class mode needs it in
+  its IAM role (`role_arn` pattern). With `role_type`, add the role to
+  the snapshot instead; a new user needs nothing unless you want them as
+  a fixture. Google role-class mode needs it in
   a `members` list.
 - **New agent tool:** add the action to the schema, and to the tool
   group if it belongs to one. Then write the rule that permits it.
@@ -578,7 +756,7 @@ access) fails open.
 
 | Output | Meaning | What to do |
 |---|---|---|
-| `L1`…`L7` lint error | the rule is unsafe or outside what can be proved | fix the located rule; the README lists each code |
+| `L1`…`L10` lint error | the rule is unsafe or outside what can be proved | fix the located rule; the README lists each code |
 | invariant `refuted` | a real request breaks the property | `authztools explain --bundle out/audit --counterexample <id>` replays it; fix the rule or, if the access is intended, the envelope |
 | invariant `unknown` / `timeout` | not proved | treated as a failure; simplify the rule or split the invariant |
 | target soundness failed | the generated config would allow something the policy denies | report it as a bug in `authztools`; do not deploy |

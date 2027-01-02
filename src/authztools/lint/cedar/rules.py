@@ -18,6 +18,10 @@ configuration instead of being hard-coded.
   set literal `[]` (SymCC cannot type it; use `.isEmpty()`).
 - L7 (warning): a wildcard `like` over a principal attribute where it
   widens access. Claims can over-match (hole 8b.4).
+- L8 (error): session-tag provenance (authztools-ngl.3). With users in a
+  shared role (Lake Formation `role_type`), a data-plane policy reads a
+  principal attribute that is not declared as a session tag with its
+  trusted source. Such a tag could come from the user (hole 8a.10).
 
 Duplicate `@id` values need no rule: Cedar rejects them (L0).
 
@@ -28,7 +32,7 @@ entity uid. `authztools.lint.cedar` runs the toolchain and adds locations.
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, cast
 
@@ -49,12 +53,31 @@ class Finding:
 
 
 @dataclass(frozen=True)
+class SessionTags:
+    """Users in a shared role: principal attributes that arrive as session tags.
+    `sources`: attribute -> its trusted source. `resource_types`: the catalog
+    entity types whose access those attributes may drive."""
+
+    principal_type: str
+    resource_types: frozenset[str]
+    sources: Mapping[str, str]
+    # lakehouse targets: the lakehouse.yaml text, and declared tags with no
+    # session-tag encoding -> why (L9; filled in by `lint` from the schema)
+    lakehouse: str | None = None
+    unencodable: Mapping[str, str] = field(default_factory=dict[str, str])
+    # lakehouse isolation labels: `tenant` / `zone` -> the resource attribute bound to it (L10)
+    isolation: Mapping[str, str] = field(default_factory=dict[str, str])
+
+
+@dataclass(frozen=True)
 class LintConfig:
     """`ranks`: attribute name -> inclusive (low, high). `tool_group`: the
-    action group whose members are agent tools (None: no tool plane)."""
+    action group whose members are agent tools (None: no tool plane).
+    `session`: session-tag declarations (None: principals are not users in a role)."""
 
     ranks: Mapping[str, tuple[int, int]] = field(default_factory=dict[str, tuple[int, int]])
     tool_group: str | None = None
+    session: SessionTags | None = None
 
 
 def _o(v: object) -> dict[str, Any]:
@@ -234,7 +257,99 @@ def lint_policies(est: Mapping[str, Any], schema: SchemaView, cfg: LintConfig) -
         if rule.effect == "permit":
             out.extend(_open_set(rule, subject, pid, schema, tools, tool_resources))
         out.extend(_like(rule, subject, pid))
+        if cfg.session is not None:
+            out.extend(_session_provenance(rule, raw, subject, pid, cfg.session))
     return out
+
+
+def _principal_attrs(cond: object) -> set[str]:
+    """Attributes read directly off `principal` (`principal.a`, `principal has a`)."""
+    out: set[str] = set()
+    for d in _walk(cond):
+        for op in (".", "has"):
+            e = _o(d.get(op))
+            if _o(e.get("left")).get("Var") == "principal" and "attr" in e:
+                out.add(str(e["attr"]))
+    return out
+
+
+def _session_provenance(
+    rule: Rule, raw: dict[str, Any], subject: str, pid: str, st: SessionTags
+) -> Iterator[Finding]:
+    if not (
+        _resource_may_be(rule.principal, {st.principal_type})
+        and _resource_may_be(rule.resource, set(st.resource_types))
+    ):
+        return
+    read = _principal_attrs(raw.get("conditions"))
+    yield from _isolation(raw, subject, pid, st, read)
+    for attr in sorted(read & set(st.unencodable)):
+        yield Finding(
+            "L9",
+            "error",
+            subject,
+            f"reads principal.{attr}, a session tag with no lakehouse encoding: {st.unencodable[attr]}",
+            key=pid,
+            hole_class="8a.10",
+        )
+    for attr in sorted(read - set(st.sources)):
+        yield Finding(
+            "L8",
+            "error",
+            subject,
+            f"reads principal.{attr}, which is not a declared session tag. Users in a shared role "
+            "carry no other attributes, and a tag without a trusted source may come from the user: "
+            f"declare `{attr}: {{source: <IdP>}}` in session_tags",
+            key=pid,
+            hole_class="8a.10",
+        )
+
+
+_COMPARE = ("==", "!=", "in", "contains", "containsAll", "containsAny", "<", "<=", ">", ">=", "like")
+
+
+def _reads(node: object, root: str, attrs: Collection[str] | None = None) -> bool:
+    """Whether `node` reads an attribute (one of `attrs`, if given) off a path from `root`."""
+
+    def rooted(n: object) -> bool:
+        d = _o(n)
+        if d.get("Var") == root:
+            return True
+        return rooted(_o(d.get(".")).get("left")) if "." in d else False
+
+    for d in _walk(node):
+        e = _o(d.get("."))
+        if e and rooted(e.get("left")) and (attrs is None or e.get("attr") in attrs):
+            return True
+    return False
+
+
+def _isolation(
+    raw: dict[str, Any], subject: str, pid: str, st: SessionTags, read: set[str]
+) -> Iterator[Finding]:
+    """L10: tenant and zone come from the role and namespace, never from a session tag."""
+    if not st.isolation:
+        return
+    names = set(st.isolation.values())
+    why = (
+        "Tenant and zone come from the role and the catalog namespace, never from a session tag "
+        "(lakehouse 004 FR-003, FR-009): grant within the tenant and let the module add the tenant term"
+    )
+    for attr in sorted(read & (names | set(st.isolation))):
+        msg = f"reads principal.{attr}, an isolation label taken from a principal attribute. {why}"
+        yield Finding("L10", "error", subject, msg, key=pid, hole_class="8a.10")
+    for d in _walk(raw.get("conditions")):
+        for op in _COMPARE:
+            e = _o(d.get(op))
+            sides = [e.get("left"), e.get("right") if "right" in e else e.get("pattern")]
+            if not e or not all(sides):
+                continue
+            for a, b in (sides, sides[::-1]):
+                if _reads(a, "principal") and _reads(b, "resource", names):
+                    label = next(lb for lb, n in st.isolation.items() if _reads(b, "resource", [n]))
+                    msg = f"compares a principal attribute with the resource's {label} (`{op}`). {why}"
+                    yield Finding("L10", "error", subject, msg, key=pid, hole_class="8a.10")
+                    break
 
 
 def _tools(schema: SchemaView, cfg: LintConfig, out: list[Finding]) -> set[tuple[str, str]]:
