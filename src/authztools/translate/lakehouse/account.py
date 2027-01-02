@@ -73,8 +73,11 @@ class LakehouseAccount:
     data: Mapping[str, Any]  # the loaded document, normalised (written back as the account-state file)
     principals: Mapping[str, str] = field(default_factory=dict[str, str])  # arn -> persona or mapping kind
 
-    def grants(self, lh: LakehouseConfig) -> list[ExternalGrant]:
+    def grants(self, lh: LakehouseConfig, native: Sequence[str] | None = None) -> list[ExternalGrant]:
         """Every persona and external mapping as grants, over-approximated where needed.
+
+        `native`: the tenant's eligible principals under native_grant; a native mapping reaches
+        all of them (one eligibility tag per tenant), not only its own.
 
         An omitted `zones` is every zone of the tenant, not the generated mappings' zones:
         the account state does not say which zones the tenant has, and a wider external
@@ -115,7 +118,7 @@ class LakehouseAccount:
                 ExternalGrant(f"row_filters.{name}", str(r["principal_arn"]), False, tuple(iso([f["zone"]])))
             )
         for name, m in sorted(_o(self.data.get("attribute_mappings")).items()):
-            out += _mapping_grants(lh, name, m, iso(m.get("zones")))
+            out += _mapping_grants(lh, name, m, iso(m.get("zones")), native)
         return out
 
 
@@ -127,7 +130,11 @@ def _regulations(lh: LakehouseConfig, listed: Sequence[str]) -> list[tuple[str, 
 
 
 def _mapping_grants(
-    lh: LakehouseConfig, name: str, m: Mapping[str, Any], iso: list[tuple[str, tuple[str, ...]]]
+    lh: LakehouseConfig,
+    name: str,
+    m: Mapping[str, Any],
+    iso: list[tuple[str, tuple[str, ...]]],
+    native: Sequence[str] | None = None,
 ) -> list[ExternalGrant]:
     where = f"attribute_mappings.{name}"
     label = str(m.get("label", ""))
@@ -145,7 +152,13 @@ def _mapping_grants(
         for k, v in sorted(_o(m.get("require_session_tags")).items())
     )
     out: list[ExternalGrant] = []
-    for arn in _strs(m.get("eligible_principals"), f"{where}.eligible_principals"):
+    own = _strs(m.get("eligible_principals"), f"{where}.eligible_principals")
+    reach = (
+        sorted({*own, *native})
+        if native is not None and m.get("method", "native_grant") == "native_grant"
+        else own
+    )
+    for arn in reach:
         for tv, lv in sorted(values.items()):
             labels = (*statics, (label, tuple(_strs(lv, f"{where}.values.{tv}"))))
             session = ((str(m.get("session_tag_key", "")), (str(tv),)), *require)
@@ -228,7 +241,9 @@ def _strip(m: Mapping[str, Any]) -> dict[str, Any]:
 # --------------------------------------------------------------------------- Cedar
 
 
-def render_external(account: LakehouseAccount, lh: LakehouseConfig, src: Source) -> tuple[str, list[str]]:
+def render_external(
+    account: LakehouseAccount, lh: LakehouseConfig, src: Source, native: Sequence[str] | None = None
+) -> tuple[str, list[str]]:
     """The account's grants as Cedar permits for the I6 model, and the grants refuted
     outright (a principal that is not a source role: the source grants it nothing)."""
     cfg = src.cfg
@@ -236,7 +251,7 @@ def render_external(account: LakehouseAccount, lh: LakehouseConfig, src: Source)
     describe = [a for a in cfg.permissions if a == lh.describe_action] or list(cfg.permissions)
     out = ["// GENERATED: grants in the account outside the plan (account state, authztools-ngl.9)"]
     refuted: list[str] = []
-    for g in account.grants(lh):
+    for g in account.grants(lh, native):
         role = roles.get(g.principal_arn)
         if role is None:
             refuted.append(
@@ -256,7 +271,7 @@ def render_external(account: LakehouseAccount, lh: LakehouseConfig, src: Source)
         for a in describe if g.describe_only else cfg.permissions:
             for lv in sorted(src.applies(a)):
                 cs = conds + [tag_cond(cfg, tag_of(cfg, k), lv, list(vals)) for k, vals in bound]
-                pol = permit(f"account.{g.name}.{a}.{lv}", cfg.scope(role), a, cfg.types[lv], cs)
+                pol = permit(f"account.{g.name}.{role}.{a}.{lv}", cfg.scope(role), a, cfg.types[lv], cs)
                 if pol:
                     out.append(f"// {g.name} ({g.principal_arn})\n{pol}")
     return "\n\n".join(out) + "\n", refuted

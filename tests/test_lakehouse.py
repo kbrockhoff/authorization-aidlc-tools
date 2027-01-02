@@ -4,6 +4,7 @@ policy, proved against the module's semantics (authztools-ngl.4, ADR-0004)."""
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -554,3 +555,23 @@ def test_folding_compares_sets_as_sets() -> None:
     assert _same([m, s], [s, m]) and _same([m, s, s], [s, m])
     assert not _same([s], [s, m])
     assert not _same(True, 1) and not _same([True], [1])
+
+
+@pytest.mark.toolchain
+def test_native_grant_mappings_reach_every_eligible_role(toolchain: Toolchain, tmp_path: Path) -> None:
+    """authztools-1tm: the released reconciler grants to IAMPrincipals with one eligibility tag per
+    tenant, so a mapping the source allows only one role is not granted (the others would get it)."""
+    pol = re.sub(
+        r'(@id\("SENIOR\.(?:table|column)"\)\npermit \()principal is User',
+        r'\1principal in Role::"analyst"',
+        (F / "policies.cedar").read_text(),
+    )
+    assert pol.count('principal in Role::"analyst"') == 2
+    (tmp_path / "policies.cedar").write_text(pol)
+    p = translate(
+        toolchain, F / "schema.cedarschema", tmp_path / "policies.cedar", F / "entities.json", CONFIG
+    )
+    assert p.i6 is ProofStatus.PROVED, p.i6_failing
+    assert all(set(m.roles) == {"analyst", "analyst_eu"} for m in p.mappings)
+    assert not any(m.require for m in p.mappings)  # the senior mapping is analyst-only: dropped
+    assert any("native_grant reaches every eligible principal" in g and "analyst_eu" in g for g in p.gaps)

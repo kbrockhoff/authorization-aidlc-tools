@@ -2,7 +2,7 @@
   "PrincipalResourcePermissions": [
     {
       "Principal": {
-        "DataLakePrincipalIdentifier": "arn:aws:iam::111122223333:role/analyst"
+        "DataLakePrincipalIdentifier": "111122223333:IAMPrincipals"
       },
       "Resource": {
         "Table": {
@@ -12,17 +12,16 @@
         }
       },
       "Permissions": [
-        "SELECT",
-        "DESCRIBE"
+        "SELECT"
       ],
       "PermissionsWithGrantOption": [],
       "Condition": {
-        "Expression": "context.iam.principalTags.hasTag(\"Level\") && [\"Junior\", \"Senior\"].contains(context.iam.principalTags.getTag(\"Level\")) && \"lakehouse-abac:sales\" == \"lakehouse-abac:sales\""
+        "Expression": "context.iam.principalTags.hasTag(\"lakehouse:abac-eligible:sales\") && [\"true\"].contains(context.iam.principalTags.getTag(\"lakehouse:abac-eligible:sales\")) && context.iam.principalTags.hasTag(\"Level\") && [\"Junior\", \"Senior\"].contains(context.iam.principalTags.getTag(\"Level\")) && \"lakehouse-abac:sales\" == \"lakehouse-abac:sales\""
       }
     },
     {
       "Principal": {
-        "DataLakePrincipalIdentifier": "arn:aws:iam::111122223333:role/analyst_eu"
+        "DataLakePrincipalIdentifier": "111122223333:IAMPrincipals"
       },
       "Resource": {
         "Table": {
@@ -32,12 +31,11 @@
         }
       },
       "Permissions": [
-        "SELECT",
-        "DESCRIBE"
+        "SELECT"
       ],
       "PermissionsWithGrantOption": [],
       "Condition": {
-        "Expression": "context.iam.principalTags.hasTag(\"Department\") && [\"Sales\"].contains(context.iam.principalTags.getTag(\"Department\")) && \"lakehouse-abac:sales\" == \"lakehouse-abac:sales\""
+        "Expression": "context.iam.principalTags.hasTag(\"lakehouse:abac-eligible:sales\") && [\"true\"].contains(context.iam.principalTags.getTag(\"lakehouse:abac-eligible:sales\")) && context.iam.principalTags.hasTag(\"Department\") && [\"Sales\"].contains(context.iam.principalTags.getTag(\"Department\")) && \"lakehouse-abac:sales\" == \"lakehouse-abac:sales\""
       }
     },
     {

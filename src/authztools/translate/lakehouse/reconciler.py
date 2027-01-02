@@ -5,41 +5,48 @@ Under `native_grant` the module's reconciler Lambda makes the grants at run time
 steps 3 and 4). So the attested tfvars file is not the grant set Lake Formation
 enforces (integration analysis D10). This module:
 
-1. **Implements the algorithm as specified**, as a reference (`desired_grants`): for
-   each native mapping, eligible principal and table of the tenant,
-   - the tag values whose translated labels the table's effective labels match
-     (driven label among the value's translations; sensitivity, domains and zones
-     within the static dimensions; data labelled yes for a regulation only if the
-     mapping lists it; the tenant term);
-   - DESCRIBE on the table, conditioned on those tag values (R2);
-   - SELECT on `TableWithColumns` for the columns whose effective labels (the
-     table's, overridden by the column's own) match, one grant per distinct column
-     set, conditioned on the tag values that select it (R4);
-   - the condition `context.iam.principalTags.hasTag("K") && [...].contains(
-     context.iam.principalTags.getTag("K"))` for the driving tag and each
-     `require_session_tags` entry, ending with the ownership marker (R1, R5).
+1. **Implements the released algorithm** as a reference (`desired_grants`, equal grant for
+   grant to terraform-aws-lakehouse v0.6.0 `modules/abac-reconciler/src/reconciler.py`, which
+   `tests/test_lakehouse_reconciler.py` runs on every label combination): for each native
+   mapping,
+   - DESCRIBE on each mapping zone's database, conditioned on every tag value;
+   - per table, the columns each tag value selects (effective labels: the table's,
+     overridden by the column's own; driven label among the value's translations;
+     `sensitivity_values`, required unless sensitivity is driven, and `domains` as static
+     dimensions; regulation keys `no` unless the mapping lists the regulation; the tenant
+     tag and the mapping zones), and SELECT on `TableWithColumns` for each distinct
+     column set, conditioned on the tag values that select it. No DESCRIBE on tables;
+   - every grant goes to `<account>:IAMPrincipals`. Its condition is the tenant's
+     eligibility term (`lakehouse:abac-eligible:<tenant>` = `true`, a role tag on every
+     eligible principal), the mapped tag, each `require_session_tags` entry (values
+     sorted and de-duplicated), and the ownership marker. So each native grant reaches
+     every eligible principal of every native mapping of the tenant.
 
 2. **Proves it once per plan** (`prove_reconciler`): the algorithm runs on the label
-   lattice, one synthetic table per combination of database and table label values
-   with one column per combination of column label values, so on every table the
-   reconciler could ever see, not only the snapshot's. Its grants, as Cedar
-   named-resource permits, must allow nothing the lakehouse model denies for every
-   eligible role, every combination of declared session-tag values (and absent
+   lattice, one synthetic table per combination of database and table label values with
+   one column per combination of column label values, so on every table the reconciler
+   could ever see, not only the snapshot's. Its grants, as Cedar named-resource permits
+   for every eligible role of the tenant (over-approximated: column SELECT also allows
+   every mapped action on the table), must allow nothing the lakehouse model denies for
+   every eligible role, every combination of declared session-tag values (and absent
    optional tags), every mapped action, and every synthetic table and column. Then
-   reconciler grants => model, and I6 proves model => source, so the reconciler's
-   output never allows more than the source. Where the model allows more (a table
-   none of whose columns match gets no SELECT), access is lost, not gained: those
-   requests are reported. Rows are read through table grants in both, so they are
-   not compared separately.
+   reconciler grants => model, and I6 proves model => source, so the reconciler's output
+   never allows more than the source. Where the model allows more (a table none of whose
+   columns match gets no SELECT), access is lost, not gained: those requests are
+   reported. Rows are read through table grants in both, so they are not compared
+   separately.
 
 3. **Checks `desired.json`** (`check_desired`): the file the module renders into the
-   reconciler package must carry this tenant and exactly the proved native mappings
-   (the plan's and the account state's). It is then an attested subject.
+   reconciler package must carry this tenant, its eligibility tag, and exactly the
+   proved native mappings (the plan's and the account state's), compared on the fields
+   the module renders with its defaults (omitted zones are the tenant's). It is then an
+   attested subject.
 
-What stays outside: the reconciler code itself (its unit tests and the 004
-equivalence harness compare it with `desired_grants`), Lake Formation's evaluation
-of the condition (sandbox S1), and the live tags matching the catalog's labels
-(the data binding I6 already assumes).
+What stays outside: the reconciler's AWS calls (listing, revoking, granting), its row
+filters (RLS policies: they only narrow rows, and authztools emits none), Lake
+Formation's evaluation of the condition (sandbox S1), the eligibility tag being on
+exactly the eligible principals and never settable by a session, and the live tags
+matching the catalog's labels (the data binding I6 already assumes).
 """
 
 from __future__ import annotations
@@ -83,81 +90,131 @@ class Table:
 
 @dataclass(frozen=True)
 class NamedGrant:
-    principal: str
-    table: str
-    columns: tuple[str, ...] | None  # None: the table itself (DESCRIBE)
+    """One grant to `<account>:IAMPrincipals`: SELECT on a table's columns, or DESCRIBE on a
+    zone's database (`table` None)."""
+
+    zone: str | None  # the zone of the database; None: the lattice has no zone label
+    table: str | None  # None: the database
+    columns: tuple[str, ...] | None  # None: the database grant
     permissions: tuple[str, ...]
     mapping: str
-    session: tuple[tuple[str, tuple[str, ...]], ...]  # (tag key, values): the driving tag first
+    session: tuple[tuple[str, tuple[str, ...]], ...]  # (tag key, values): the mapped tag first
     condition: str
 
 
+def eligibility_tag(tenant: str) -> str:
+    """The tenant's eligibility tag key: a role tag on every eligible principal (FR-007)."""
+    return f"lakehouse:abac-eligible:{tenant}"
+
+
+def _quote(value: str) -> str:
+    """The reconciler's string quoting (not JSON: non-ASCII stays as is)."""
+    return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def tag_term(key: str, values: Sequence[str]) -> str:
+    vals = ", ".join(_quote(v) for v in sorted(set(values)))
+    return f"{TAGS}.hasTag({_quote(key)}) && [{vals}].contains({TAGS}.getTag({_quote(key)}))"
+
+
 def condition(tenant: str, session: Sequence[tuple[str, Sequence[str]]]) -> str:
-    """The Lake Formation grant condition, ending with the ownership marker."""
-    parts = [
-        f"{TAGS}.hasTag({json.dumps(k)}) && {json.dumps(list(vs))}.contains({TAGS}.getTag({json.dumps(k)}))"
-        for k, vs in session
-    ]
-    return " && ".join([*parts, marker(tenant)])
+    """The grant condition: the eligibility term, the mapped tag, each required tag (sorted by
+    key, as the reconciler writes them), then the ownership marker."""
+    terms = [tag_term(eligibility_tag(tenant), ["true"]), *(tag_term(k, vs) for k, vs in session)]
+    return " && ".join([*terms, marker(tenant)])
 
 
-def matches(m: Mapping[str, Any], tenant: str, tv: str, labels: Mapping[str, str]) -> bool:
-    """Do these effective labels fall in the mapping's box for tag value `tv`?"""
-    driven = str(m["label"])
-    regs = set(_strs(m.get("regulations")))
+def native_eligible(desired: Mapping[str, Any]) -> list[str]:
+    """Every eligible principal of the tenant's native mappings: each native grant reaches all of
+    them, since they share the tenant's eligibility tag."""
+    return sorted(
+        {
+            str(p)
+            for m in _o(desired.get("mappings")).values()
+            if _o(m).get("method", "native_grant") == "native_grant"
+            for p in _strs(_o(m).get("eligible_principals"))
+        }
+    )
+
+
+def _regulation_ok(m: Mapping[str, Any], labels: Mapping[str, str], driven: str | None) -> bool:
+    listed = set(_strs(m.get("regulations")))
     for lb, v in labels.items():
-        if lb == driven:
-            ok = v in _strs(_o(m["values"]).get(tv))
-        elif lb == "sensitivity":
-            ok = m.get("sensitivity_values") is None or v in _strs(m["sensitivity_values"])
-        elif lb == "domain":
-            ok = m.get("domains") is None or v in _strs(m["domains"])
-        elif lb == "zone":
-            ok = m.get("zones") is None or v in _strs(m["zones"])
-        elif lb == "tenant":
-            ok = v == tenant
-        elif lb.startswith("regulation:"):
-            ok = v != "true" or lb.split(":", 1)[1] in regs
-        else:
-            ok = True
-        if not ok:
+        if not lb.startswith("regulation:"):
+            continue
+        reg = lb.split(":", 1)[1]
+        if v not in (("true", "false") if reg == driven or reg in listed else ("false",)):
             return False
     return True
 
 
+def matches(m: Mapping[str, Any], tenant: str, lv: str, labels: Mapping[str, str]) -> bool:
+    """Is a resource with these effective labels inside the mapping for label value `lv`?
+    The released reconciler's `matches`, over lakehouse label names."""
+    if "tenant" in labels and labels["tenant"] != tenant:
+        return False
+    if "zone" in labels and m.get("zones") is not None and labels["zone"] not in _strs(m["zones"]):
+        return False
+    label = str(m["label"])
+    if label == "sensitivity":
+        if labels.get("sensitivity") != lv:
+            return False
+    elif labels.get("sensitivity") not in _strs(m.get("sensitivity_values")):  # required (Rule 8)
+        return False
+    if label == "domain":
+        if labels.get("domain") != lv:
+            return False
+    elif m.get("domains") is not None and labels.get("domain") not in _strs(m["domains"]):
+        return False
+    if label == "regulation" and f"regulation:{lv}" not in labels:
+        return False
+    return _regulation_ok(m, labels, lv if label == "regulation" else None)
+
+
 def desired_grants(desired: Mapping[str, Any], tables: Sequence[Table]) -> list[NamedGrant]:
-    """Steps 3 and 4 of the reconciler, for `native_grant` mappings."""
+    """The released reconciler's `desired_grants` (terraform-aws-lakehouse v0.6.0), for
+    `native_grant` mappings: DESCRIBE on each mapping zone's database with every tag value,
+    and SELECT on the columns each group of tag values selects."""
     tenant = str(desired["tenant"])
     out: list[NamedGrant] = []
     for name, m in sorted(_o(desired.get("mappings")).items()):
         if m.get("method", "native_grant") != "native_grant":
             continue  # attribute roles are LF-TBAC grants the module makes with Terraform
         key = str(m["session_tag_key"])
-        require = [(str(k), _strs(v)) for k, v in sorted(_o(m.get("require_session_tags")).items())]
-        tvs = sorted(_o(m["values"]))
+        require = [
+            (str(k), tuple(sorted(set(_strs(v)))))
+            for k, v in sorted(_o(m.get("require_session_tags")).items())
+        ]
+        values = {str(tv): _strs(lvs) for tv, lvs in _o(m["values"]).items()}
+        zones: list[str | None] = [*_strs(m["zones"])] if m.get("zones") is not None else [None]
+        for z in zones:
+            session = ((key, tuple(sorted(values))), *require)
+            out.append(
+                NamedGrant(z, None, None, ("DESCRIBE",), str(name), session, condition(tenant, session))
+            )
         for t in tables:
-            on_table = [tv for tv in tvs if matches(m, tenant, tv, t.labels)]
-            if not on_table:
-                continue
             by_cols: dict[tuple[str, ...], list[str]] = {}
-            for tv in on_table:
+            for tv, lvs in values.items():
                 cols = tuple(
-                    c for c, cl in sorted(t.columns.items()) if matches(m, tenant, tv, {**t.labels, **cl})
+                    c
+                    for c, cl in sorted(t.columns.items())
+                    if any(matches(m, tenant, lv, {**t.labels, **cl}) for lv in lvs)
                 )
                 if cols:
                     by_cols.setdefault(cols, []).append(tv)
-            for p in _strs(m.get("eligible_principals")):
-                session = ((key, tuple(on_table)), *((k, tuple(v)) for k, v in require))
+            for cols, tvs in sorted(by_cols.items()):
+                session = ((key, tuple(sorted(set(tvs)))), *require)
                 out.append(
-                    NamedGrant(p, t.name, None, ("DESCRIBE",), str(name), session, condition(tenant, session))
-                )
-                for cols, sel in sorted(by_cols.items()):
-                    session = ((key, tuple(sel)), *((k, tuple(v)) for k, v in require))
-                    out.append(
-                        NamedGrant(
-                            p, t.name, cols, ("SELECT",), str(name), session, condition(tenant, session)
-                        )
+                    NamedGrant(
+                        t.labels.get("zone"),
+                        t.name,
+                        cols,
+                        ("SELECT",),
+                        str(name),
+                        session,
+                        condition(tenant, session),
                     )
+                )
     return out
 
 
@@ -203,18 +260,22 @@ def lattice_tables(lh: LakehouseConfig, keys: Sequence[str], col_keys: Sequence[
     ]
 
 
-def render_grants(grants: Sequence[NamedGrant], lh: LakehouseConfig, src: Source) -> str:
-    """Named-resource grants as Cedar (principal-tag conditions read as session attributes)."""
+def render_grants(
+    grants: Sequence[NamedGrant], lh: LakehouseConfig, src: Source, eligible: Sequence[str]
+) -> str:
+    """The grants as Cedar, for every eligible role (the grants go to `IAMPrincipals` with the
+    tenant's eligibility tag; principal-tag conditions read as session attributes).
+
+    Over-approximated: SELECT on columns allows every mapped action on those columns and on their
+    table (Lake Formation shows a table to a principal with column permissions). The database
+    DESCRIBE grants allow nothing the source names (no action applies to a database)."""
     cfg = src.cfg
-    roles = {cfg.arn(r): r for r in src.principals}
+    roles = [r for r in src.principals if cfg.arn(r) in set(eligible)]
     by_key = {st.key: st for st in lh.session.values()}
-    describe = [a for a in cfg.permissions if a == lh.describe_action]
-    select = [a for a in cfg.permissions if a not in describe] or list(cfg.permissions)
-    out = ["// GENERATED: the reconciler's named grants over the label lattice"]
+    out = ["// GENERATED: the reconciler's grants over the label lattice"]
     for n, g in enumerate(grants):
-        role = roles.get(g.principal)
-        if role is None:
-            continue  # a principal the source does not know: nothing to compare (I6 refutes it)
+        if g.table is None:
+            continue
         conds: list[str] = []
         for k, vs in g.session:
             st = by_key.get(k)
@@ -223,22 +284,20 @@ def render_grants(grants: Sequence[NamedGrant], lh: LakehouseConfig, src: Source
             alts = [f"principal.{st.attribute} == {st.literal(v)}" for v in vs]
             cond = alts[0] if len(alts) == 1 else "(" + " || ".join(alts) + ")"
             conds.append(f"principal has {st.attribute} && {cond}" if st.optional else cond)
-        if g.columns is None:  # DESCRIBE on the table
-            acts = [(a, "table") for a in (describe or list(cfg.permissions))]
-        else:  # SELECT on TableWithColumns: those columns (read and seen), and the table read
-            acts = [(a, "column") for a in cfg.permissions] + [(a, "table") for a in select]
-        for a, lv in acts:
-            if lv not in src.applies(a):
-                continue
-            if lv == "table":
-                res = [*conds, f"resource == {uid(cfg.types['table'], g.table)}"]
-            else:
-                res = [
-                    *conds,
-                    f"[{', '.join(uid(cfg.types['column'], c) for c in g.columns or ())}].contains(resource)",
-                ]
-            if pol := permit(f"reconciler.{n}.{a}.{lv}", cfg.scope(role), a, cfg.types[lv], res):
-                out.append(pol)
+        for role in roles:
+            for a in cfg.permissions:
+                for lv in ("table", "column"):
+                    if lv not in src.applies(a):
+                        continue
+                    if lv == "table":
+                        res = [*conds, f"resource == {uid(cfg.types['table'], g.table)}"]
+                    else:
+                        cols = ", ".join(uid(cfg.types["column"], c) for c in g.columns or ())
+                        res = [*conds, f"[{cols}].contains(resource)"]
+                    if pol := permit(
+                        f"reconciler.{n}.{role}.{a}.{lv}", cfg.scope(role), a, cfg.types[lv], res
+                    ):
+                        out.append(pol)
     return "\n\n".join(out) + "\n"
 
 
@@ -288,7 +347,7 @@ def prove_reconciler(
         ents.write_text(json.dumps([*src.entities, *known, *users]))
         mf, rf = work / "model.cedar", work / "reconciler.cedar"
         mf.write_text(model)
-        rf.write_text(render_grants(grants, lh, src))
+        rf.write_text(render_grants(grants, lh, src, native_eligible(desired)))
         m = _decide(tc, mf, ents, src, reqs)
         r = _decide(tc, rf, ents, src, reqs)
     wider = [q for q in reqs if r[q] is not None and m[q] is None]  # fail open: refutes
@@ -330,28 +389,73 @@ def _decide(
 # --------------------------------------------------------------------------- desired.json
 
 
-def check_desired(
-    desired: Mapping[str, Any], plan: Mapping[str, Any], account: Mapping[str, Any] | None
-) -> list[str]:
-    """Problems with a module-rendered desired.json: tenant and native mappings must be
-    exactly the proved ones (the plan's and the account state's), and the plan's proofs
-    must have passed."""
-    from authztools.translate.lakehouse.translator import proof_gates  # noqa: PLC0415 - import cycle
+DESIRED_FIELDS = (
+    "session_tag_key", "label", "values", "zones", "eligible_principals", "sensitivity_values",
+    "regulations", "domains", "require_session_tags", "row_filter",
+)  # fmt: skip
 
-    problems = [f"the plan is not proved: {g}" for g in proof_gates(plan)]
-    tenant = plan.get("tenant")
-    if desired.get("tenant") != tenant:
-        problems.append(f"desired.json is for tenant {desired.get('tenant')!r}, the plan for {tenant!r}")
-    proved: dict[str, dict[str, Any]] = {
+
+def _sorted(v: object) -> list[str] | None:
+    return None if v is None else sorted(set(_strs(v)))
+
+
+def desired_mapping(m: Mapping[str, Any], tenant_zones: Sequence[str] | None) -> dict[str, Any]:
+    """A mapping as the tenant module renders it into desired.json (v0.6.0 locals): its fields
+    only, omitted zones as the tenant's zones, and values, lists and sets normalised."""
+    label = str(m.get("label"))
+    zones = m.get("zones")
+    return {
+        "session_tag_key": m.get("session_tag_key"),
+        "label": label,
+        "values": {str(tv): sorted(set(_strs(lv))) for tv, lv in _o(m.get("values")).items()},
+        "zones": _sorted(zones if zones is not None else tenant_zones),
+        "eligible_principals": _sorted(m.get("eligible_principals")) or [],
+        "sensitivity_values": None if label == "sensitivity" else _sorted(m.get("sensitivity_values")),
+        "regulations": _sorted(m.get("regulations")) or [],
+        "domains": _sorted(m.get("domains")),
+        "require_session_tags": {
+            str(k): sorted(set(_strs(v))) for k, v in _o(m.get("require_session_tags")).items()
+        },
+        "row_filter": m.get("row_filter"),
+    }
+
+
+def _proved(plan: Mapping[str, Any], account: Mapping[str, Any] | None) -> dict[str, dict[str, Any]]:
+    """The proved native mappings: the plan's, then the account state's."""
+    out: dict[str, dict[str, Any]] = {
         str(m["name"]): {k: v for k, v in _o(m).items() if k not in ("name", "source_rules")}
         for m in cast("list[dict[str, Any]]", plan.get("mappings") or [])
         if _o(m).get("method", plan.get("method")) == "native_grant"
     }
     for n, m in _o(_o(account).get("attribute_mappings")).items():
         if _o(m).get("method", "native_grant") == "native_grant":
-            proved.setdefault(str(n), _o(m))
+            out.setdefault(str(n), _o(m))
+    return out
+
+
+def check_desired(
+    desired: Mapping[str, Any], plan: Mapping[str, Any], account: Mapping[str, Any] | None
+) -> list[str]:
+    """Problems with a module-rendered desired.json (terraform-aws-lakehouse v0.6.0): the plan's
+    proofs must have passed, and the file must carry this tenant, its eligibility tag, and
+    exactly the proved native mappings (the plan's and the account state's). Other keys
+    (catalog ids, LF-tag keys, name prefix) are not checked."""
+    from authztools.translate.lakehouse.translator import proof_gates  # noqa: PLC0415 - import cycle
+
+    problems = [f"the plan is not proved: {g}" for g in proof_gates(plan)]
+    tenant = str(plan.get("tenant"))
+    if desired.get("tenant") != tenant:
+        problems.append(f"desired.json is for tenant {desired.get('tenant')!r}, the plan for {tenant!r}")
+    if "version" in desired and desired["version"] != 1:
+        problems.append(f"desired.json version {desired['version']!r} is not 1")
+    if "eligibility_tag" in desired and desired["eligibility_tag"] != eligibility_tag(tenant):
+        problems.append(
+            f"desired.json eligibility_tag {desired['eligibility_tag']!r} is not {eligibility_tag(tenant)!r}"
+        )
+    tenant_zones = sorted(_o(desired.get("zones"))) if "zones" in desired else None
+    proved = {n: desired_mapping(m, tenant_zones) for n, m in _proved(plan, account).items()}
     got = {
-        str(n): _o(m)
+        str(n): desired_mapping(_o(m), tenant_zones)
         for n, m in _o(desired.get("mappings")).items()
         if _o(m).get("method", "native_grant") == "native_grant"
     }
@@ -360,22 +464,21 @@ def check_desired(
     for n in sorted(set(proved) - set(got)):
         problems.append(f"desired.json lacks the proved mapping {n} (access is lost, not gained)")
     for n in sorted(set(got) & set(proved)):
-        if got[n] != proved[n]:
-            problems.append(f"desired.json mapping {n} differs from the proved one")
+        if diff := sorted(k for k in DESIRED_FIELDS if got[n][k] != proved[n][k]):
+            problems.append(f"desired.json mapping {n} differs from the proved one ({', '.join(diff)})")
     return problems
 
 
-def desired_from_plan(plan: Mapping[str, Any], account: Mapping[str, Any] | None = None) -> dict[str, Any]:
-    """The mapping part of desired.json for this plan (what the module must render)."""
-    maps = {
-        str(m["name"]): {k: v for k, v in _o(m).items() if k not in ("name", "source_rules")}
-        for m in cast("list[dict[str, Any]]", plan.get("mappings") or [])
-        if _o(m).get("method", plan.get("method")) == "native_grant"
-    }
-    for n, m in _o(_o(account).get("attribute_mappings")).items():
-        if _o(m).get("method", "native_grant") == "native_grant":
-            maps.setdefault(str(n), _o(m))
-    return {"tenant": plan.get("tenant"), "mappings": maps}
+def desired_from_plan(
+    plan: Mapping[str, Any], account: Mapping[str, Any] | None = None, zones: Sequence[str] | None = None
+) -> dict[str, Any]:
+    """The part of desired.json the proofs depend on: the tenant, its eligibility tag, and the
+    proved native mappings as the module renders them (omitted zones are the tenant's
+    `zones`, when known)."""
+    tenant = str(plan.get("tenant"))
+    maps = {n: desired_mapping(m, zones) for n, m in _proved(plan, account).items()}
+    out: dict[str, Any] = {"version": 1, "tenant": tenant, "eligibility_tag": eligibility_tag(tenant)}
+    return out | {"mappings": maps}
 
 
 __all__: Sequence[str] = (
@@ -387,7 +490,10 @@ __all__: Sequence[str] = (
     "condition",
     "desired_from_plan",
     "desired_grants",
+    "desired_mapping",
+    "eligibility_tag",
     "matches",
+    "native_eligible",
     "prove_reconciler",
     "render_grants",
 )

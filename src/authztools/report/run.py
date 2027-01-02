@@ -1274,11 +1274,13 @@ def _reconciler_property(
     )
     b.add_assumption(
         f"T-LH-RECON.{t.id}", "platform-model",
-        "the reconciler implements the 004 grant algorithm as authztools' reference does (desired_grants), "
-        "and Lake Formation evaluates its principal-tag conditions as Cedar string equality",
+        "the deployed reconciler is terraform-aws-lakehouse v0.6.0's, whose desired_grants equals "
+        "authztools' reference grant for grant, and its AWS calls make exactly those grants; exactly the "
+        "native mappings' eligible principals carry the tenant's eligibility tag (a role tag no session "
+        "can set); Lake Formation evaluates the principal-tag conditions as Cedar string equality",
         "unvalidated", target=t.id,
-        method="the reconciler's unit tests and the 004 equivalence harness against the reference; "
-        "sandbox S1",
+        method="differential test against the released reconciler (tests/test_lakehouse_reconciler.py); "
+        "the module's abac-eligible-check; sandbox S1",
     )  # fmt: skip
 
 

@@ -178,6 +178,9 @@ class LakehousePlan:
                     d["domains"] = list(vals)
             elif "true" in vals:  # regulation:<r>: data labelled yes is readable
                 regulations.append(label.split(":", 1)[1])
+        if m.label != "sensitivity" and "sensitivity_values" not in d and "sensitivity" in c.labels:
+            # every value: the module requires the dimension unless sensitivity is driven (Rule 8)
+            d["sensitivity_values"] = list(tag_of(c.lf, c.labels["sensitivity"]).values)
         d["regulations"] = sorted(regulations)
         if m.require:  # one condition over several tags (native_grant); needs the module amendment
             d["require_session_tags"] = {c.session[a].key: list(tvs) for a, tvs in m.require}
@@ -226,7 +229,11 @@ class LakehousePlan:
             "not proved; `authztools lakehouse drift` checks the account against it"
         )
         return [
-            {"kind": "platform-model", "text": MODULE_MODEL},
+            {
+                "kind": "platform-model",
+                "text": MODULE_MODEL
+                + (NATIVE_MODEL.format(tenant=c.tenant) if c.method == "native_grant" else ""),
+            },
             {"kind": "platform-model", "text": outside},
             {
                 "kind": "data-binding",
@@ -276,6 +283,12 @@ def proof_gates(plan: Mapping[str, Any]) -> list[str]:
     return out
 
 
+NATIVE_MODEL = (
+    "; under native_grant the reconciler grants to IAMPrincipals with the tenant's eligibility tag "
+    "(lakehouse:abac-eligible:{tenant}=true), so every native mapping reaches every eligible principal of "
+    "every native mapping of the tenant; exactly those principals carry the tag, as a role tag that no "
+    "session can set"
+)
 MODULE_MODEL = (
     "terraform-aws-lakehouse 004 semantics: a mapping lets a session of an eligible principal whose tag "
     "carries a listed value SELECT and DESCRIBE the tenant's tables and columns in the mapping zones "
@@ -1001,10 +1014,13 @@ def _mapping(
 def render_model(plan: LakehousePlan, src: Source) -> str:
     lh, cfg = plan.config, src.cfg
     out = ["// GENERATED: lakehouse attribute mappings as Cedar (trust base: lakehouse module model)"]
+    # native_grant: every mapping reaches every eligible principal of the tenant (one eligibility tag)
+    native = _eligible_arns(plan)
+    tenant_wide = None if native is None else [r for r in src.principals if cfg.arn(r) in set(native)]
     for m in plan.mappings:
         st = lh.session[m.attribute]
         dkey = lh.labels[m.label]
-        for role in m.roles:
+        for role in m.roles if tenant_wide is None else tenant_wide:
             for i, (tv, dvals) in enumerate(m.values):
                 labels = [(dkey, dvals), *m.statics]
                 for a in cfg.permissions:
@@ -1269,6 +1285,52 @@ def _lattice_of(src: Source) -> _Lattice:
     return lat
 
 
+def _eligible_arns(plan: LakehousePlan) -> list[str] | None:
+    """Under native_grant, the tenant's eligible principals (the plan's and the account
+    state's native mappings): every native mapping reaches all of them."""
+    c = plan.config
+    if c.method != "native_grant":
+        return None
+    arns = {c.lf.arn(r) for m in plan.mappings for r in m.roles}
+    if plan.account is not None:
+        arns |= {
+            str(p)
+            for m in _o(plan.account.data.get("attribute_mappings")).values()
+            if _o(m).get("method", "native_grant") == "native_grant"
+            for p in cast("list[object]", _o(m).get("eligible_principals") or [])
+        }
+    return sorted(arns)
+
+
+def _tenant_wide(
+    mappings: list[AttributeMapping], gaps: list[str], src: Source, account: LakehouseAccount | None
+) -> tuple[list[AttributeMapping], list[str]]:
+    """native_grant: one eligibility tag per tenant, so each mapping reaches every eligible
+    principal of the tenant's native mappings. A mapping is kept only if the source allows it
+    for all of them (fail closed: the others are reported)."""
+    cfg = src.cfg
+    arn_role = {cfg.arn(r): r for r in src.principals}
+    everyone = {r for m in mappings for r in m.roles}
+    if account is not None:
+        for m in _o(account.data.get("attribute_mappings")).values():
+            if _o(m).get("method", "native_grant") == "native_grant":
+                everyone |= {
+                    arn_role.get(str(p), str(p))
+                    for p in cast("list[object]", _o(m).get("eligible_principals") or [])
+                }
+    kept = [m for m in mappings if set(m.roles) >= everyone]
+    gaps = list(gaps)
+    for m in mappings:
+        if m not in kept:
+            missing = ", ".join(sorted(everyone - set(m.roles)))
+            gaps.append(
+                f"mapping {m.name} ({', '.join(m.roles)}): native_grant reaches every eligible principal "
+                f"of the tenant (one eligibility tag), and the source does not allow it for {missing}; "
+                "not granted"
+            )
+    return kept, gaps
+
+
 def translate(
     tc: Toolchain, schema: Path, policies: Path, entities: Path, config_text: str, *, prove: bool = True,
     account: LakehouseAccount | None = None,
@@ -1281,6 +1343,8 @@ def translate(
         work = Path(d)
         decided = _decide(tc, src, lh, schema, policies, lat, work)
         mappings, gaps = _mappings(src, lh, lat, decided)
+        if lh.method == "native_grant":
+            mappings, gaps = _tenant_wide(mappings, gaps, src, account)
         report = _report(
             src, lh, mappings, src.rules, decided.row_rules, _gates(tc.cedar.translate_policy(policies), lh)
         )
@@ -1290,7 +1354,7 @@ def translate(
             if account.tenant != lh.tenant:
                 raise LakehouseError(f"account state is for tenant {account.tenant!r}, not {lh.tenant!r}")
             plan.account = account
-            plan.external, plan.external_refuted = render_external(account, lh, src)
+            plan.external, plan.external_refuted = render_external(account, lh, src, _eligible_arns(plan))
             plan.model += "\n" + plan.external
         plan.bindings = render_bindings(src)
         plan.envelope = render_envelope(lh, src)
@@ -1298,8 +1362,9 @@ def translate(
             prove_i6(tc, plan, src, schema, policies, work)
             prove_tenant(tc, plan, src, schema, work)
             if lh.method == "native_grant" and plan.mappings:
+                acct = account.data if account is not None else None
                 plan.reconciler = prove_reconciler(
-                    tc, lh, src, desired_from_plan(plan.to_json()), render_model(plan, src),
+                    tc, lh, src, desired_from_plan(plan.to_json(), acct), plan.model,
                     (lat.keys, lat.col_keys, lat.points, lat.columns, lat.entities),
                 )  # fmt: skip
             plan.completeness = check_completeness(tc, plan, src, policies, entities, work)

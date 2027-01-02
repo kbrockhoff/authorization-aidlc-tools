@@ -448,8 +448,9 @@ as `tenants/<tenant>.abac.auto.tfvars.json`
   [design](../design/lakehouse-reconciler-proof.md)).
 - The nightly drift check runs `authztools lakehouse drift` on
   `ListPermissions` output for the tenant's resources. A marked grant is
-  owned only if its permissions (SELECT, DESCRIBE, no grant option) and
-  its condition are what the reconciler writes for one of the principal's
+  owned only if it goes to `<account>:IAMPrincipals` (the reconciler's
+  grantee), with SELECT or DESCRIBE and no grant option, and its
+  condition is what the reconciler writes for one of the tenant's native
   mappings. An unmarked grant is declared only for a persona or platform
   principal of the account state, within the persona's permissions.
   Anything else fails open. The tables a grant covers are not compared

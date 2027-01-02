@@ -79,7 +79,7 @@ def test_account_state_refusals() -> None:
 def test_declared_grants_within_the_source_are_proved(toolchain: Toolchain) -> None:
     p = _translate(toolchain, _account())
     assert p.i6 is ProofStatus.PROVED, p.i6_failing
-    assert "account.readers.everyone_public.read.table" in p.external
+    assert "account.readers.everyone_public.analyst.read.table" in p.external
     assert "account.attribute_mappings.hand_made_public.Sales" in p.external
     assert p.to_json()["account_state"] == {"grants": 3, "refuted": []}
     assert (p.completeness or {})["lf_allows_source_denies"] == []
@@ -186,6 +186,17 @@ def test_drift_kinds() -> None:
     assert [i.kind for i in r2.items].count("owned-exceeds") == 1
 
 
+def test_drift_owned_grants_go_to_iam_principals() -> None:
+    """authztools-1tm: the released reconciler grants to `<account>:IAMPrincipals`; a marked grant
+    to a role is not its own."""
+    perms = load_permissions(json.loads((A / "permissions.json").read_text()))
+    to_role = perms[0] | {"Principal": {"DataLakePrincipalIdentifier": f"{ARN}analyst"}}
+    other_account = perms[0] | {"Principal": {"DataLakePrincipalIdentifier": "444455556666:IAMPrincipals"}}
+    for g in (to_role, other_account):
+        r = drift([g], _plan(), load_account(_account()))
+        assert [i.kind for i in r.items if i.fails_open] == ["owned-unexpected"]
+
+
 def test_drift_checks_what_a_grant_allows() -> None:
     """A marker and an eligible principal are not enough (PR #18 review): the permissions and the
     condition must be the reconciler's, and declared principals hold no more than declared."""
@@ -194,13 +205,19 @@ def test_drift_checks_what_a_grant_allows() -> None:
     acct = load_account(_account())
     wide = owned | {"Permissions": ["ALL"], "PermissionsWithGrantOption": ["ALL"]}
     bare = eu | {"Condition": {"Expression": marker("sales")}}  # no session-tag restriction
+    no_elig = eu | {"Condition": {"Expression": eu["Condition"]["Expression"].split(" && ", 2)[2]}}
     other = owned | {"Condition": {"Expression": condition("sales", [("Level", ("Intern",))])}}
     extra = owned | {"Condition": {"Expression": condition("sales", [("Level", ("Junior",)), ("X", ("y",))])}}
-    for g in (wide, bare, other, extra):
+    for g in (wide, bare, no_elig, other, extra):
         r = drift([g], _plan(), acct)
         assert [i.kind for i in r.items if i.fails_open] == ["owned-exceeds"], g
-    unmarked_eu = {k: v for k, v in eu.items() if k != "Condition"}  # analyst_eu: only a mapping's
-    reader_all = {k: v for k, v in owned.items() if k != "Condition"} | {"Permissions": ["ALL"]}
+
+    def to(arn: str, g: dict[str, Any], **kw: Any) -> dict[str, Any]:
+        unmarked = {k: v for k, v in g.items() if k != "Condition"}
+        return unmarked | {"Principal": {"DataLakePrincipalIdentifier": arn}} | kw
+
+    unmarked_eu = to(f"{ARN}analyst_eu", eu)  # analyst_eu: only a mapping's
+    reader_all = to(f"{ARN}analyst", owned, Permissions=["ALL"])
     r = drift([unmarked_eu, reader_all], _plan(), acct)
     assert {i.kind for i in r.items if i.fails_open} == {"undeclared-grant", "declared-exceeds"}
 

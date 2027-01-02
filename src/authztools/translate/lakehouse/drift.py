@@ -4,15 +4,16 @@ Input is what `ListPermissions` returns (`PrincipalResourcePermissions`), listed
 tenant's resources as the reconciler lists them (004 plan R5). Each grant is one of:
 
 - **owned**: its condition carries the reconciler's ownership marker for this tenant,
-  `"lakehouse-abac:<tenant>" == "lakehouse-abac:<tenant>"`, its principal is
-  eligible for a `native_grant` mapping (the plan's, or the account state's), its
-  permissions are SELECT or DESCRIBE without grant option, and its condition is the
-  reconciler's for one of that principal's mappings (the driving tag with some of the
-  mapping's values, then its `require_session_tags`). Not drift.
-- **owned-exceeds** (fails open): marked and eligible, but with other permissions, a
-  grant option, or a condition no mapping of the principal produces.
-- **owned-unexpected** (fails open): marked for this tenant, but no mapping makes its
-  principal eligible; the reconciler revokes it on its next run.
+  `"lakehouse-abac:<tenant>" == "lakehouse-abac:<tenant>"`, it goes to
+  `<account>:IAMPrincipals` (the released reconciler's grantee, terraform-aws-lakehouse
+  v0.6.0), its permissions are SELECT or DESCRIBE without grant option, and its
+  condition is the reconciler's for one of the tenant's native mappings: the tenant's
+  eligibility term, the mapped tag with some of the mapping's values, its
+  `require_session_tags`, the marker. Not drift.
+- **owned-exceeds** (fails open): marked and to IAMPrincipals, but with other
+  permissions, a grant option, or a condition no native mapping produces.
+- **owned-unexpected** (fails open): marked for this tenant, but to another principal
+  (the reconciler grants only to IAMPrincipals), or with no native mapping at all.
 - **other-tenant-marker** (fails open): marked by another tenant's reconciler, on this
   tenant's resources.
 - **declared**: unmarked, to a persona or a platform principal the account state
@@ -92,17 +93,16 @@ def load_permissions(doc: object) -> list[dict[str, Any]]:
     return [_o(e) for e in cast("list[object]", raw)]
 
 
-def eligible(plan: Mapping[str, Any], account: LakehouseAccount | None) -> set[str]:
-    """Principals a native_grant mapping (the plan's or the account's) makes eligible."""
-    maps = [_o(m) for m in cast("list[object]", plan.get("mappings") or [])]
-    if account is not None:
-        maps += [_o(m) for m in _o(account.data.get("attribute_mappings")).values()]
-    return {
-        str(p)
-        for m in maps
-        if m.get("method", plan.get("method")) == "native_grant"
+def iam_principals(plan: Mapping[str, Any], account: LakehouseAccount | None) -> set[str]:
+    """`<account>:IAMPrincipals` for the accounts of the native mappings' eligible principals: the
+    reconciler's grantee (it grants to IAMPrincipals, gated by the tenant's eligibility tag)."""
+    accounts = {
+        str(p).split(":")[4]
+        for m in _native(plan, account)
         for p in cast("list[object]", m.get("eligible_principals") or [])
+        if str(p).startswith("arn:") and len(str(p).split(":")) > 5
     }
+    return {f"{a}:IAMPrincipals" for a in accounts}
 
 
 READ_ONLY = {"reader": {"SELECT", "DESCRIBE"}, "metadata_reader": {"DESCRIBE"}}
@@ -117,7 +117,8 @@ def _native(plan: Mapping[str, Any], account: LakehouseAccount | None) -> list[d
 
 
 def _session(expr: str, tenant: str) -> list[tuple[str, tuple[str, ...]]] | None:
-    """The (tag key, values) parts of a condition of exactly the reconciler's form, or None."""
+    """The mapped and required (tag key, values) terms of a condition of exactly the
+    reconciler's form (the eligibility term first, the marker last), or None."""
     from authztools.translate.lakehouse.reconciler import TAGS, condition  # noqa: PLC0415 - import cycle
 
     q = r'"(?:[^"\\]|\\.)*"'
@@ -134,13 +135,17 @@ def _session(expr: str, tenant: str) -> list[tuple[str, tuple[str, ...]]] | None
         ]
     except json.JSONDecodeError:
         return None
+    session = session[1:]  # the eligibility term; condition() writes it back
     return session if session and condition(tenant, session) == expr else None
 
 
 def _mapping_condition(session: Sequence[tuple[str, tuple[str, ...]]], m: Mapping[str, Any]) -> bool:
     """Could the reconciler write this session condition for mapping m?"""
     (key, vals), rest = session[0], list(session[1:])
-    require = [(str(k), tuple(map(str, v))) for k, v in sorted(_o(m.get("require_session_tags")).items())]
+    require = [
+        (str(k), tuple(sorted(set(map(str, v)))))
+        for k, v in sorted(_o(m.get("require_session_tags")).items())
+    ]
     return (
         key == m.get("session_tag_key")
         and bool(vals)
@@ -157,14 +162,14 @@ def _owned_problems(
     principal: str,
     native: Sequence[Mapping[str, Any]],
 ) -> str:
-    """Why a marked grant to an eligible principal is not one the reconciler writes ("" if it is)."""
+    """Why a marked grant to IAMPrincipals is not one the reconciler writes ("" if it is)."""
+    del principal  # every native mapping reaches every eligible principal (one eligibility tag)
     why: list[str] = []
     if not set(perms) <= OWNED_PERMISSIONS or grant_option:
         why.append("the reconciler grants only SELECT and DESCRIBE, without grant option")
     session = _session(expr, tenant)
-    mine = [m for m in native if principal in cast("list[object]", m.get("eligible_principals") or [])]
-    if session is None or not any(_mapping_condition(session, m) for m in mine):
-        why.append("the condition is not the reconciler's for any mapping of this principal")
+    if session is None or not any(_mapping_condition(session, m) for m in native):
+        why.append("the condition is not the reconciler's for any native mapping")
     return "; ".join(why)
 
 
@@ -174,7 +179,7 @@ def drift(
     tenant = str(plan.get("tenant") or "")
     if account is not None and account.tenant != tenant:
         raise LakehouseError(f"account state is for tenant {account.tenant!r}, the plan for {tenant!r}")
-    ok = eligible(plan, account)
+    ok = iam_principals(plan, account)
     known = dict(account.principals) if account is not None else {}
     out = DriftResult(
         not_checked=[
@@ -212,8 +217,7 @@ def drift(
                     DriftItem(
                         "owned-unexpected",
                         True,
-                        detail
-                        | {"why": "marked for this tenant, but no native_grant mapping makes it eligible"},
+                        detail | {"why": "marked for this tenant, but not to the reconciler's IAMPrincipals"},
                     )
                 )
         elif tenants:

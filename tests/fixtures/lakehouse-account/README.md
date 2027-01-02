@@ -10,5 +10,6 @@ Account state and drift for the `tests/fixtures/lakehouse` tenant `sales`
   of the account state) and one made by hand.
 - `account-state.json`: what `authztools lakehouse account-state` writes from them.
 - `permissions.json`: `ListPermissions` output for the tenant's resources: the
-  reconciler's marked grants, the personas' grants and the IAM-only default
-  removed. No drift.
+  reconciler's marked grants (to `111122223333:IAMPrincipals`, with the
+  released reconciler's conditions), the personas' grants and the IAM-only
+  default removed. No drift.

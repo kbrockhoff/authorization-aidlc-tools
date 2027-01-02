@@ -641,16 +641,20 @@ session_tags:                                     # Cedar attribute -> its sessi
 - `tenants/<tenant>.abac.auto.tfvars.json` sets
   `abac_attribute_mappings = {<tenant> = {...}}` (`variable` in the
   config). It is written only for proved mappings, and `authztools report`
-  lists it as an attested subject. The lakehouse module must accept this
-  variable and merge it into the tenant's `attribute_mappings`, and must
-  AND a mapping's `require_session_tags` into its grant condition; do not
-  edit the file by hand.
+  lists it as an attested subject. terraform-aws-lakehouse v0.6.0 merges
+  this variable into the tenant's `attribute_mappings` and ANDs a
+  mapping's `require_session_tags` into its grant condition; do not edit
+  the file by hand.
 - The module renders the reconciler's `desired.json` from the mappings, so
   this target does not write it. Under `native_grant` the reconciler makes
   the grants at run time, so the translation also runs authztools'
-  reference of its grant algorithm on every combination of label values
-  and checks it allows nothing the model denies (`reconciler-proof.json`,
-  report property `RECON.<target>`). `authztools lakehouse check-desired`
+  reference of its grant algorithm (equal to the released v0.6.0
+  reconciler, grant for grant) on every combination of label values and
+  checks it allows nothing the model denies (`reconciler-proof.json`,
+  report property `RECON.<target>`). Its grants go to `IAMPrincipals`
+  with one eligibility tag per tenant, so under `native_grant` every
+  mapping reaches every eligible role of the tenant: a mapping the source
+  allows only some of them is not granted, and is reported. `authztools lakehouse check-desired`
   checks a rendered `desired.json` carries exactly the proved mappings, and
   `desired:` on the report target attests it
   ([design](docs/design/lakehouse-reconciler-proof.md)).
@@ -675,9 +679,12 @@ session_tags:                                     # Cedar attribute -> its sessi
   perms.json --account-state data/lakehouse-account-state.json` classifies
   `aws lakeformation list-permissions` output, listed by the tenant's
   resources. A grant whose condition ends with the reconciler's marker
-  `"lakehouse-abac:<tenant>" == "lakehouse-abac:<tenant>"` is owned, not
-  foreign, if a `native_grant` mapping makes its principal eligible.
-  Unmarked grants to principals the account state lists are declared.
+  `"lakehouse-abac:<tenant>" == "lakehouse-abac:<tenant>"` is owned if it
+  goes to `<account>:IAMPrincipals` with SELECT or DESCRIBE, no grant
+  option, and a condition the reconciler writes for one of the tenant's
+  native mappings (the eligibility term first). Unmarked grants to the
+  account state's personas and platform principals are declared, within
+  a reader's permissions.
   Everything else, `IAM_ALLOWED_PRINCIPALS` and another tenant's marker
   fail open (exit 1). Missing reconciler grants are not checked: the
   reconciler works them out from live table tags.
