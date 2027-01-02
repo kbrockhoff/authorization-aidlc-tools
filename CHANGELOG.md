@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.2.0](https://github.com/kbrockhoff/authorization-aidlc-tools/compare/v0.1.1...v0.2.0) (2027-01-02)
+
+
+### Features
+
+* **attest:** verify deployed copies of attested files, for the lakehouse pipeline ([98ea42f](https://github.com/kbrockhoff/authorization-aidlc-tools/commit/98ea42f5931dfe97bba007d01f9d33e9683b7d81))
+* **lakehouse:** account state in the I6 proof and drift with reconciler-owned grants ([b2b64ab](https://github.com/kbrockhoff/authorization-aidlc-tools/commit/b2b64ab47fe3ecc0195192ecbe19a766c9c45ed4))
+* **lakehouse:** condition-only session tags, faster combination decisions ([ed48e58](https://github.com/kbrockhoff/authorization-aidlc-tools/commit/ed48e580420c920d7de32b2ce405661b509f1999))
+* **lakehouse:** fold row filters and attribute gates closed, report them as untranslatable ([db9bc44](https://github.com/kbrockhoff/authorization-aidlc-tools/commit/db9bc4452f7808757662d77940837f4216291c80))
+* **lakehouse:** prove the reconciler's grant algorithm and attest desired.json ([cd9ce55](https://github.com/kbrockhoff/authorization-aidlc-tools/commit/cd9ce55ff94f3d354db9b52b1507595dfce27314))
+* **lakehouse:** rules combining session tags as one conditioned mapping ([365b211](https://github.com/kbrockhoff/authorization-aidlc-tools/commit/365b2118dc746c17ab268f0f344146c5001f482e))
+* **lakehouse:** session-tag ABAC for terraform-aws-lakehouse accounts ([ad1d5f1](https://github.com/kbrockhoff/authorization-aidlc-tools/commit/ad1d5f1142fe831a42c6124a080f7d4d0ae7461d))
+* **lakehouse:** session-tag ABAC for terraform-aws-lakehouse accounts ([7e99da6](https://github.com/kbrockhoff/authorization-aidlc-tools/commit/7e99da64b4ce96aa68f2df80c48ce055e84b2136))
+* **lakehouse:** session-tag encodings for sets and ranks, lint L9 ([d611bcb](https://github.com/kbrockhoff/authorization-aidlc-tools/commit/d611bcb4ed43ab2eb74db3c48ae878582e40e315))
+* **lakehouse:** tenant and zone isolation, never-cross-tenant invariant, lint L10 ([ea574c2](https://github.com/kbrockhoff/authorization-aidlc-tools/commit/ea574c27fc44de62e98196bf8dfd70e1819cee9a))
+* **lakehouse:** translate the reference policy with set and rank session tags ([11ae3dd](https://github.com/kbrockhoff/authorization-aidlc-tools/commit/11ae3ddb51b74b5e31ac0334e888c1353446ad6d))
+
+
+### Bug Fixes
+
+* **lakehouse:** address PR [#18](https://github.com/kbrockhoff/authorization-aidlc-tools/issues/18) review findings ([239da2d](https://github.com/kbrockhoff/authorization-aidlc-tools/commit/239da2d22183f3c5982588b72e0cf8d5e4ba3888))
+* **lakehouse:** follow the released terraform-aws-lakehouse v0.6.0 reconciler ([fbd4fd5](https://github.com/kbrockhoff/authorization-aidlc-tools/commit/fbd4fd5ce11e021adb6db29a71526078bfe8be9c))
+
+
+### Documentation
+
+* **lakehouse:** record terraform-aws-lakehouse v0.6.0 and per-member keys as won't-do ([14b8953](https://github.com/kbrockhoff/authorization-aidlc-tools/commit/14b89533cf874fa5f4c882bf904e385390d0b228))
+
 ## [0.1.1](https://github.com/kbrockhoff/authorization-aidlc-tools/compare/v0.1.0...v0.1.1) (2026-12-24)
 
 
